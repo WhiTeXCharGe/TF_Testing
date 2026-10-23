@@ -440,6 +440,10 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
     e.preventDefault();
     e.stopPropagation();
 
+    // A previous drag whose mouseup was missed (alt-tab, release outside the
+    // window) must not leave its listeners behind.
+    tripDragCleanupRef.current?.();
+
     tripDragRef.current = {
       trip,
       end,

@@ -42,6 +42,7 @@ export const UI = {
   tripFixedLabel: '固定',
   tripFlexibleLabel: '可変',
   tripAutoLabel: '自動',
+  tripPopupAriaLabel: '出入国バーの編集',
   tripPopupFiLabel: 'FI日',
   tripPopupFoLabel: 'FO日',
   tripPopupOk: 'OK',

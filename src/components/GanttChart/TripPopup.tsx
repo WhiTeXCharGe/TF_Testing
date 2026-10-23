@@ -34,18 +34,28 @@ export function TripPopup({ trip, x, y, workerName, regionName, readOnly, onSave
     !trip.derived && trip.planFlexibility === 'Fixed' ? 'Fixed' : 'Flexible',
   );
   const ref = useRef<HTMLDivElement>(null);
+  const fiInputRef = useRef<HTMLInputElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Focus the first editable control (or 閉じる when read-only) on open.
+  useEffect(() => {
+    (readOnly ? closeButtonRef.current : fiInputRef.current)?.focus();
+  }, [readOnly]);
 
   useEffect(() => {
+    // Capture phase: React handlers that stopPropagation (assignment bars,
+    // unavailable bars, trip drag zones) would otherwise hide the event from
+    // a bubble-phase document listener.
     const onDocMouseDown = (ev: MouseEvent) => {
       if (ref.current && !ref.current.contains(ev.target as Node)) onClose();
     };
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') onClose();
     };
-    document.addEventListener('mousedown', onDocMouseDown);
+    document.addEventListener('mousedown', onDocMouseDown, true);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('mousedown', onDocMouseDown);
+      document.removeEventListener('mousedown', onDocMouseDown, true);
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [onClose]);
@@ -91,6 +101,7 @@ export function TripPopup({ trip, x, y, workerName, regionName, readOnly, onSave
     <div
       ref={ref}
       role="dialog"
+      aria-label={UI.tripPopupAriaLabel}
       data-testid="trip-popup"
       onContextMenu={e => e.preventDefault()}
       style={{
@@ -116,6 +127,7 @@ export function TripPopup({ trip, x, y, workerName, regionName, readOnly, onSave
       <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
         <span>{UI.tripPopupFiLabel}</span>
         <input
+          ref={fiInputRef}
           type="date"
           value={startDate}
           disabled={readOnly}
@@ -142,7 +154,7 @@ export function TripPopup({ trip, x, y, workerName, regionName, readOnly, onSave
       )}
       <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
         {readOnly ? (
-          <button type="button" onClick={onClose} style={buttonStyle}>{UI.tripPopupClose}</button>
+          <button ref={closeButtonRef} type="button" onClick={onClose} style={buttonStyle}>{UI.tripPopupClose}</button>
         ) : (
           <>
             {!trip.derived && (

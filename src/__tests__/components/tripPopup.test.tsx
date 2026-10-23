@@ -278,15 +278,150 @@ describe('TripPopup', () => {
 
     it('has no drag zones and a drag attempt dispatches nothing', () => {
       renderGantt(role, status);
+      const scheduleBefore = latest.schedule;
       const before = tripList();
       expect(screen.queryByTestId('trip-drag-fi')).toBeNull();
       expect(screen.queryByTestId('trip-drag-fo')).toBeNull();
-      fireEvent.mouseDown(storedBar(), { clientX: 100 });
-      fireEvent.mouseMove(window, { clientX: 100 + CELL * 2 });
-      fireEvent.mouseUp(window);
-      expect(screen.queryByTestId('trip-drag-preview')).toBeNull();
+      expect(storedBar().querySelectorAll('[data-testid^="trip-drag-"]')).toHaveLength(0);
+      // Where the FO zone would be in the editable case: bar's right edge,
+      // on the bar itself and on each of its children.
+      for (const target of [storedBar(), ...Array.from(storedBar().children) as HTMLElement[]]) {
+        fireEvent.mouseDown(target, { clientX: 100, button: 0 });
+        fireEvent.mouseMove(window, { clientX: 100 + CELL * 2 });
+        expect(screen.queryByTestId('trip-drag-preview')).toBeNull();
+        fireEvent.mouseUp(window);
+      }
       expect(tripList()).toBe(before);
+      expect(latest.schedule).toBe(scheduleBefore); // no action reached the reducer
     });
+  });
+});
+
+describe('popup outside-click close (capture phase)', () => {
+  it('closes on mousedown on an assignment bar (whose handler stops propagation), a trip drag zone, and document.body; not on a mousedown inside', () => {
+    renderGantt();
+
+    openPopup(storedBar());
+    fireEvent.mouseDown(screen.getByLabelText(UI.tripPopupFiLabel));
+    fireEvent.mouseDown(screen.getByTestId('trip-popup'));
+    expect(screen.getByTestId('trip-popup')).toBeTruthy();
+
+    fireEvent.mouseDown(screen.getAllByTestId('assignment-bar')[0], { clientX: 5, button: 0 });
+    fireEvent.mouseUp(window);
+    expect(screen.queryByTestId('trip-popup')).toBeNull();
+
+    openPopup(storedBar());
+    fireEvent.mouseDown(within(autoBar()).getByTestId('trip-drag-fo'), { clientX: 5, button: 0 });
+    fireEvent.mouseUp(window);
+    expect(screen.queryByTestId('trip-popup')).toBeNull();
+
+    openPopup(storedBar());
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByTestId('trip-popup')).toBeNull();
+  });
+
+  it('the popup takes focus on open: FI input when editable, 閉じる when read-only', () => {
+    const { unmount } = renderGantt();
+    openPopup(storedBar());
+    expect(document.activeElement).toBe(fiInput());
+    expect(screen.getByRole('dialog', { name: UI.tripPopupAriaLabel })).toBeTruthy();
+    unmount();
+
+    renderGantt('view');
+    openPopup(storedBar());
+    expect(document.activeElement).toBe(btn(UI.tripPopupClose));
+  });
+});
+
+describe('trip edit edge cases', () => {
+  it('materialising gets the ~2 id when a stored trip already uses the deterministic id', () => {
+    renderGantt();
+    act(() => {
+      // Stored trip for w2 elsewhere that already owns the id the derived trip would take.
+      dispatchRef({
+        type: 'UPSERT_TRIP',
+        payload: { _id: 'trip:w2:r1:2026-01-07', worker: 'w2', region: 'r1', startDate: '2026-01-13', endDate: '2026-01-14', planFlexibility: 'Flexible' },
+      });
+    });
+    openPopup(autoBar());
+    setDate(foInput(), '2026-01-11');
+    fireEvent.click(btn(UI.tripPopupOk));
+    const ids = tripList().map(t => t._id).sort();
+    expect(ids).toEqual(['trip:w1:r1:2026-01-07', 'trip:w2:r1:2026-01-07', 'trip:w2:r1:2026-01-07~2']);
+    const t = tripList().find(x => x._id === 'trip:w2:r1:2026-01-07~2')!;
+    expect(t.startDate).toBe('2026-01-07');
+    expect(t.endDate).toBe('2026-01-11');
+    // The pre-existing stored trip is untouched.
+    expect(tripList().find(x => x._id === 'trip:w2:r1:2026-01-07')!.endDate).toBe('2026-01-14');
+  });
+
+  it('dragging an end past the last/first visible date clamps to it', () => {
+    renderGantt();
+    const zoneFo = within(storedBar()).getByTestId('trip-drag-fo');
+    fireEvent.mouseDown(zoneFo, { clientX: 100, button: 0 });
+    fireEvent.mouseMove(window, { clientX: 100 + CELL * 40 });
+    expect(screen.getByTestId('trip-drag-preview').getAttribute('data-end-date')).toBe('2026-01-15');
+    fireEvent.mouseUp(window);
+    expect(tripList()[0]).toEqual({ ...STORED, endDate: '2026-01-15' });
+
+    const zoneFi = within(storedBar()).getByTestId('trip-drag-fi');
+    fireEvent.mouseDown(zoneFi, { clientX: 100, button: 0 });
+    fireEvent.mouseMove(window, { clientX: 100 - CELL * 40 });
+    expect(screen.getByTestId('trip-drag-preview').getAttribute('data-start-date')).toBe('2026-01-05');
+    fireEvent.mouseUp(window);
+    expect(tripList()[0]).toEqual({ ...STORED, startDate: '2026-01-05', endDate: '2026-01-15' });
+  });
+
+  it('a negative FO move works (shortens the trip)', () => {
+    renderGantt();
+    fireEvent.mouseDown(within(storedBar()).getByTestId('trip-drag-fo'), { clientX: 100, button: 0 });
+    fireEvent.mouseMove(window, { clientX: 100 - CELL * 2 });
+    fireEvent.mouseUp(window);
+    expect(tripList()[0]).toEqual({ ...STORED, endDate: '2026-01-08' });
+  });
+
+  it('unmounting during a drag removes the window listeners and dispatches nothing', () => {
+    const removeSpy = jest.spyOn(window, 'removeEventListener');
+    const { unmount } = renderGantt();
+    const scheduleBefore = latest.schedule;
+    fireEvent.mouseDown(within(storedBar()).getByTestId('trip-drag-fo'), { clientX: 100, button: 0 });
+    fireEvent.mouseMove(window, { clientX: 100 + CELL * 2 });
+    expect(screen.getByTestId('trip-drag-preview')).toBeTruthy();
+    removeSpy.mockClear();
+    unmount();
+    const removed = removeSpy.mock.calls.map(c => c[0]);
+    expect(removed).toContain('mousemove');
+    expect(removed).toContain('mouseup');
+    fireEvent.mouseMove(window, { clientX: 100 + CELL * 5 });
+    fireEvent.mouseUp(window);
+    expect(latest.schedule).toBe(scheduleBefore);
+    removeSpy.mockRestore();
+  });
+
+  it('a new drag first cleans up a previous one whose mouseup was missed', () => {
+    const removeSpy = jest.spyOn(window, 'removeEventListener');
+    renderGantt();
+    fireEvent.mouseDown(within(storedBar()).getByTestId('trip-drag-fo'), { clientX: 100, button: 0 });
+    fireEvent.mouseMove(window, { clientX: 100 + CELL });
+    removeSpy.mockClear();
+    fireEvent.mouseDown(within(storedBar()).getByTestId('trip-drag-fi'), { clientX: 100, button: 0 });
+    expect(removeSpy.mock.calls.map(c => c[0])).toEqual(expect.arrayContaining(['mousemove', 'mouseup']));
+    fireEvent.mouseMove(window, { clientX: 100 - CELL });
+    fireEvent.mouseUp(window);
+    expect(tripList()[0]).toEqual({ ...STORED, startDate: '2026-01-06' }); // only the second drag counts
+    removeSpy.mockRestore();
+  });
+
+  it('becoming read-only mid-drag: mouse up dispatches nothing', () => {
+    renderGantt();
+    const scheduleBefore = latest.schedule;
+    fireEvent.mouseDown(within(storedBar()).getByTestId('trip-drag-fo'), { clientX: 100, button: 0 });
+    fireEvent.mouseMove(window, { clientX: 100 + CELL * 2 });
+    act(() => {
+      dispatchRef({ type: 'SET_SESSION', payload: { id: 's1', name: 'T', role: 'view', connectionStatus: 'connected', participants: [], status: 'open' } });
+    });
+    fireEvent.mouseUp(window);
+    expect(latest.schedule).toBe(scheduleBefore);
   });
 });
 
