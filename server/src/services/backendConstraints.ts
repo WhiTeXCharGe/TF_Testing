@@ -562,8 +562,10 @@ function computeFlightStintsMultiRegion(
 // actually fall in each year toward that year's annual total.
 function splitStayByYear(flightInDate: string, flightOutDate: string): Map<string, number> {
   const result = new Map<string, number>();
+  if (!isRealDate(flightInDate) || !isRealDate(flightOutDate)) return result;
   let cursor = flightInDate;
-  while (cursor < flightOutDate) {
+  // hard cap: a valid range advances one calendar year per iteration
+  for (let guard = 0; cursor < flightOutDate && guard < 200; guard++) {
     const year = cursor.slice(0, 4);
     const nextYearStart = `${Number(year) + 1}-01-01`;
     const segmentEnd = nextYearStart < flightOutDate ? nextYearStart : flightOutDate;
@@ -573,15 +575,24 @@ function splitStayByYear(flightInDate: string, flightOutDate: string): Map<strin
   return result;
 }
 
+// True for a real calendar date in strict YYYY-MM-DD form (rejects "garbage",
+// "2026/09/01" and "2026-02-30").
+function isRealDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00`);
+  return !Number.isNaN(d.getTime()) && addDays(s, 0) === s;
+}
+
 // One stay to be checked: [flightInDate, flightOutDate] as shown in messages.
-// `days` is the stay length compared with maxStayOn; `yearSplit` the per-calendar-
-// year day counts used for maxAnnualStay.
+// `days` is the stay length compared with maxStayOn; `yearSplit` computes the
+// per-calendar-year day counts used for maxAnnualStay (lazily: only called when
+// the region has that limit).
 interface StayItem {
   regionId: string;
   flightInDate: string;
   flightOutDate: string;
   days: number;
-  yearSplit: Map<string, number>;
+  yearSplit: () => Map<string, number>;
   indices: number[];
 }
 
@@ -625,6 +636,8 @@ function checkStayDuration(envConfig: EnvConfig, schedule: ScheduleData): Violat
   const staysByWorker = new Map<string, StayItem[]>();
   if (schedule.tripList !== undefined) {
     for (const trip of schedule.tripList) {
+      // malformed or inverted trips cannot be checked meaningfully: skip them
+      if (!isRealDate(trip.startDate) || !isRealDate(trip.endDate) || trip.endDate < trip.startDate) continue;
       const assignments = workerRegionAssignments.get(trip.worker) ?? [];
       const list = staysByWorker.get(trip.worker) ?? [];
       list.push({
@@ -634,7 +647,7 @@ function checkStayDuration(envConfig: EnvConfig, schedule: ScheduleData): Violat
         // FI and FO both count: FO - FI + 1
         days: daysBetween(trip.startDate, trip.endDate) + 1,
         // [FI, FO + 1 day) is half-open, so FO itself is included
-        yearSplit: splitStayByYear(trip.startDate, addDays(trip.endDate, 1)),
+        yearSplit: () => splitStayByYear(trip.startDate, addDays(trip.endDate, 1)),
         indices: assignments
           .filter(a => a.regionId === trip.region && a.startDate <= trip.endDate && a.endDate >= trip.startDate)
           .map(a => a.idx),
@@ -648,7 +661,7 @@ function checkStayDuration(envConfig: EnvConfig, schedule: ScheduleData): Violat
         flightInDate: stint.flightInDate,
         flightOutDate: stint.flightOutDate,
         days: daysBetween(stint.flightInDate, stint.flightOutDate),
-        yearSplit: splitStayByYear(stint.flightInDate, stint.flightOutDate),
+        yearSplit: () => splitStayByYear(stint.flightInDate, stint.flightOutDate),
         indices: stint.indices,
       })));
     }
@@ -676,7 +689,7 @@ function checkStayDuration(envConfig: EnvConfig, schedule: ScheduleData): Violat
       }
 
       if (region.maxAnnualStay != null && region.maxAnnualStay > 0) {
-        for (const [year, days] of stay.yearSplit.entries()) {
+        for (const [year, days] of stay.yearSplit().entries()) {
           const key = `${stay.regionId}::${year}`;
           const entry = annualTotals.get(key) ?? { regionId: stay.regionId, year, days: 0, indices: new Set<number>() };
           entry.days += days;

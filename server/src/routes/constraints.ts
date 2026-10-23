@@ -39,10 +39,11 @@ const WorkflowTaskSchema = z.object({
   region: z.string().optional(),
   phaseTaskList: z.array(PhaseTaskSchema),
 });
+const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const TripSchema = z.object({
   worker: z.string(),
-  startDate: z.string(),
-  endDate: z.string(),
+  startDate: IsoDate,
+  endDate: IsoDate,
   region: z.string(),
   planFlexibility: z.string().optional(),
 });

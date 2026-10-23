@@ -63,6 +63,17 @@ describe('POST /api/check-constraints', () => {
     expect(res.status).toBe(400);
   });
 
+  it.each([
+    ['garbage endDate', { startDate: '2026-09-01', endDate: 'garbage' }],
+    ['garbage startDate', { startDate: 'garbage', endDate: '2026-09-11' }],
+    ['slash dates', { startDate: '2026/09/01', endDate: '2026/09/11' }],
+  ])('rejects a trip with a malformed date (%s) with 400 and does not hang', async (_n, dates) => {
+    const res = await request(app)
+      .post('/api/check-constraints')
+      .send({ envConfig, schedule: { ...schedule([]), tripList: [{ worker: 'w1', region: 'r1', ...dates }] } });
+    expect(res.status).toBe(400);
+  }, 5000);
+
   it('still rejects a structurally invalid body', async () => {
     const res = await request(app).post('/api/check-constraints').send({ envConfig });
     expect(res.status).toBe(400);

@@ -161,6 +161,30 @@ describe('checkStayDuration with tripList', () => {
   });
 });
 
+describe('checkStayDuration with malformed trips', () => {
+  const env = () => makeEnv({ maxStayOn: 1, maxAnnualStay: 1 });
+  it.each([
+    ['garbage FO', trip('w1', '2026-09-01', 'garbage', 'r1')],
+    ['garbage FI', trip('w1', 'garbage', '2026-09-11', 'r1')],
+    ['slash dates', trip('w1', '2026/09/01', '2026/09/11', 'r1')],
+    ['impossible date', trip('w1', '2026-02-30', '2026-03-05', 'r1')],
+    ['FO before FI', trip('w1', '2026-09-11', '2026-09-01', 'r1')],
+  ])('skips %s without hanging', (_n, bad) => {
+    expect(stay(env(), makeSchedule([], [bad]))).toEqual([]);
+  }, 5000);
+
+  it('still checks the valid trips next to a malformed one', () => {
+    const v = stay(env(), makeSchedule([], [trip('w1', '2026-09-01', 'garbage', 'r1'), trip('w1', '2026-09-01', '2026-09-03', 'r1')]));
+    expect(v.map(x => x.message)).toContain('滞在期間超過: worker=Alice region=r1 2026-09-01〜2026-09-03 滞在=3日 上限=1日');
+  });
+
+  it('does not compute the year split for a region without maxAnnualStay', () => {
+    // a 150-year trip is fine when only maxStayOn is set
+    const v = stay(makeEnv({ maxStayOn: 10 }), makeSchedule([], [trip('w1', '2026-01-01', '2176-01-01', 'r1')]));
+    expect(v).toHaveLength(1);
+  }, 5000);
+});
+
 describe('checkStayDuration without tripList (old client)', () => {
   it('derives stints from the assignments: FO - FI as before', () => {
     // work 09-02..09-10 -> stint FI 09-01, FO 09-11, 10 days (FO - FI)
