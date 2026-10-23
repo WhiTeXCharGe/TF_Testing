@@ -1019,10 +1019,6 @@ export function TripBar({
         width,
         bottom: 1,
         height: 6,
-        borderRadius: 3,
-        backgroundColor: color,
-        boxSizing: 'border-box',
-        ...look,
         pointerEvents: 'auto',
         cursor: 'default',
         zIndex: 1,
@@ -1030,6 +1026,19 @@ export function TripBar({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
+      {/* The faded part: opacity lives here so labels and tooltip stay opaque. */}
+      <div
+        data-testid="trip-bar-fill"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          borderRadius: 3,
+          boxSizing: 'border-box',
+          backgroundColor: color,
+          pointerEvents: 'none',
+          ...look,
+        }}
+      />
       {showFI && (
         <span style={{
           position: 'absolute',

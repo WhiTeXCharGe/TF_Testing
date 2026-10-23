@@ -34,13 +34,14 @@ describe('TripBar look', () => {
   it('Fixed: solid colour, opacity 1, 2px darker solid border, lock glyph at FI', () => {
     renderBar(trip());
     const bar = screen.getByTestId('trip-bar');
+    const fill = screen.getByTestId('trip-bar-fill');
     expect(bar.getAttribute('data-flex')).toBe('fixed');
     expect(bar.getAttribute('data-trip-id')).toBe('trip:w1:r1:2026-01-07');
-    expect(bar.style.opacity).toBe('1');
-    expect(bar.style.borderWidth).toBe('2px');
-    expect(bar.style.borderStyle).toBe('solid');
-    expect(bar.style.borderColor).not.toBe('');
-    expect(bar.style.borderColor).not.toBe(bar.style.backgroundColor);
+    expect(fill.style.opacity).toBe('1');
+    expect(fill.style.borderWidth).toBe('2px');
+    expect(fill.style.borderStyle).toBe('solid');
+    expect(fill.style.borderColor).not.toBe('');
+    expect(fill.style.borderColor).not.toBe(fill.style.backgroundColor);
     expect(bar.style.pointerEvents).toBe('auto');
     expect(bar.textContent).toContain('🔒');
     expect(bar.textContent).toContain('FI');
@@ -50,22 +51,53 @@ describe('TripBar look', () => {
   it('Flexible (stored): opacity 0.55, 2px dashed border in the region colour, no lock', () => {
     renderBar(trip({ planFlexibility: 'Flexible' }));
     const bar = screen.getByTestId('trip-bar');
+    const fill = screen.getByTestId('trip-bar-fill');
     expect(bar.getAttribute('data-flex')).toBe('flexible');
-    expect(bar.style.opacity).toBe('0.55');
-    expect(bar.style.borderWidth).toBe('2px');
-    expect(bar.style.borderStyle).toBe('dashed');
-    expect(bar.style.borderColor).toBe(COLOR.toLowerCase());
+    expect(fill.style.opacity).toBe('0.55');
+    expect(fill.style.borderWidth).toBe('2px');
+    expect(fill.style.borderStyle).toBe('dashed');
+    expect(fill.style.borderColor).toBe(COLOR.toLowerCase());
     expect(bar.textContent).not.toContain('🔒');
   });
 
   it('automatic (derived): opacity 0.35, dashed border', () => {
     renderBar(trip({ _id: 'auto:w1:r1:2026-01-07', planFlexibility: 'Flexible', derived: true }));
     const bar = screen.getByTestId('trip-bar');
+    const fill = screen.getByTestId('trip-bar-fill');
     expect(bar.getAttribute('data-flex')).toBe('auto');
-    expect(bar.style.opacity).toBe('0.35');
-    expect(bar.style.borderStyle).toBe('dashed');
-    expect(bar.style.borderWidth).toBe('2px');
+    expect(fill.style.opacity).toBe('0.35');
+    expect(fill.style.borderStyle).toBe('dashed');
+    expect(fill.style.borderWidth).toBe('2px');
     expect(bar.textContent).not.toContain('🔒');
+  });
+
+  it('opacity, background and border are on the fill only; the outer bar carries none', () => {
+    renderBar(trip({ _id: 'auto:w1:r1:x', derived: true, planFlexibility: 'Flexible' }));
+    const bar = screen.getByTestId('trip-bar');
+    expect(bar.style.opacity).toBe('');
+    expect(bar.style.backgroundColor).toBe('');
+    expect(bar.style.border).toBe('');
+    expect(bar.style.pointerEvents).toBe('auto');
+    const fill = screen.getByTestId('trip-bar-fill');
+    expect(fill.parentElement).toBe(bar);
+    expect(fill.children).toHaveLength(0);
+    expect(fill.style.opacity).toBe('0.35');
+  });
+
+  it('labels and tooltip are not inside the faded element and are not faded themselves', () => {
+    renderBar(trip({ _id: 'auto:w1:r1:x', derived: true, planFlexibility: 'Flexible' }));
+    const fill = screen.getByTestId('trip-bar-fill');
+    const bar = screen.getByTestId('trip-bar');
+    fireEvent.mouseEnter(bar);
+    const label = screen.getByText('FI');
+    const tip = screen.getByText(/Kansai/);
+    for (const el of [label, tip]) {
+      expect(fill.contains(el)).toBe(false);
+      for (let n: HTMLElement | null = el; n; n = n.parentElement) {
+        const op = n.style.opacity;
+        expect(op === '' || op === '1').toBe(true);
+      }
+    }
   });
 
   it('a derived trip is "auto" even if its planFlexibility says Fixed', () => {
@@ -101,11 +133,11 @@ describe('TripBar tooltip', () => {
   it('is hidden until hovered', () => {
     renderBar(trip());
     const bar = screen.getByTestId('trip-bar');
-    expect(bar.children).toHaveLength(2); // FI, FO labels only
+    expect(bar.children).toHaveLength(3); // fill, FI, FO
     fireEvent.mouseEnter(bar);
-    expect(bar.children).toHaveLength(3);
+    expect(bar.children).toHaveLength(4);
     fireEvent.mouseLeave(bar);
-    expect(bar.children).toHaveLength(2);
+    expect(bar.children).toHaveLength(3);
   });
 });
 

@@ -54,11 +54,18 @@ export function lightenColor(hex: string, amount = 20): string {
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
 }
 
-// Darken a hex color (e.g. for the border of a Fixed trip bar)
+// Darken a hex color (#rgb, #rrggbb or #rrggbbaa; e.g. for the border of a
+// Fixed trip bar). An alpha part is kept unchanged. Anything that is not a hex
+// colour is returned unchanged.
 export function darkenColor(hex: string, amount = 40): string {
-  const num = parseInt(hex.slice(1), 16);
+  const m = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.exec(hex);
+  if (!m) return hex;
+  let digits = m[1];
+  if (digits.length === 3) digits = digits.split('').map(c => c + c).join('');
+  const num = parseInt(digits.slice(0, 6), 16);
+  const alpha = digits.slice(6);
   const r = Math.max(0, (num >> 16) - amount);
   const g = Math.max(0, ((num >> 8) & 0xff) - amount);
   const b = Math.max(0, (num & 0xff) - amount);
-  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
+  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}${alpha}`;
 }
