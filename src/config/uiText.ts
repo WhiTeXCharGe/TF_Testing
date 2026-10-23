@@ -39,6 +39,9 @@ export const UI = {
   checkingLabel: '⏳ チェック中...',
   constraintCheckBtn: '☑ 制約チェック',
   flightStintsBtn: '✈ 出入国バー',
+  tripFixedLabel: '固定',
+  tripFlexibleLabel: '可変',
+  tripAutoLabel: '自動',
   sendToSchedulerBtn: '▶ 計画管理ツールへ送信',
 
   // Toolbar — view toggle

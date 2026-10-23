@@ -1,7 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { WorkerTimelineRow, HeaderMonthGroup, WorkerSegment, FlightStint } from './workerViewModel';
+import { WorkerTimelineRow, HeaderMonthGroup, WorkerSegment, TripView } from './workerViewModel';
 import { UI } from '../../config/uiText';
 import { getRangeOverlayGeom } from '../../utils/dateUtils';
+import { darkenColor } from '../../utils/colorUtils';
 
 const HEADER_HEIGHT = 26;
 const ROW_HEIGHT = 34;
@@ -934,13 +935,13 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
                 />
               )}
 
-              {showFlightStints && row.flightStints.map((stint, si) => (
-                <FlightStintBar
-                  key={`${row.workerId}_stint_${si}`}
-                  stint={stint}
+              {showFlightStints && row.trips.map(trip => (
+                <TripBar
+                  key={trip._id}
+                  trip={trip}
                   dates={dates}
-                  color={regionColorMap.get(stint.regionId) ?? '#90A4AE'}
-                  regionName={regionNameMap.get(stint.regionId) ?? stint.regionId}
+                  color={regionColorMap.get(trip.region) ?? '#90A4AE'}
+                  regionName={regionNameMap.get(trip.region) ?? trip.region}
                 />
               ))}
             </div>
@@ -951,13 +952,15 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
   );
 });
 
-function FlightStintBar({
-  stint,
+type TripFlex = 'fixed' | 'flexible' | 'auto';
+
+export function TripBar({
+  trip,
   dates,
   color,
   regionName,
 }: {
-  stint: FlightStint;
+  trip: TripView;
   dates: string[];
   color: string;
   regionName: string;
@@ -966,8 +969,14 @@ function FlightStintBar({
   const lastDateInView = dates[dates.length - 1] ?? '';
   const firstDateInView = dates[0] ?? '';
 
-  const fiDate = stint.flightInDate < firstDateInView ? firstDateInView : stint.flightInDate;
-  const foDate = stint.flightOutDate > lastDateInView ? lastDateInView : stint.flightOutDate;
+  const flightInDate = trip.startDate;
+  const flightOutDate = trip.endDate;
+
+  // Completely outside the visible range (before or after): draw nothing
+  if (flightOutDate < firstDateInView || flightInDate > lastDateInView) return null;
+
+  const fiDate = flightInDate < firstDateInView ? firstDateInView : flightInDate;
+  const foDate = flightOutDate > lastDateInView ? lastDateInView : flightOutDate;
 
   const fiIdx = dates.indexOf(fiDate);
   const foIdx = dates.indexOf(foDate);
@@ -981,14 +990,29 @@ function FlightStintBar({
   const left = startIdx * DATE_CELL_WIDTH;
   const width = (endIdx - startIdx + 1) * DATE_CELL_WIDTH;
 
-  const showFI = stint.flightInDate >= firstDateInView && fiIdx !== -1;
-  const showFO = stint.flightOutDate <= lastDateInView && foIdx !== -1;
-  const sameDate = stint.flightInDate === stint.flightOutDate;
+  const showFI = flightInDate >= firstDateInView && fiIdx !== -1;
+  const showFO = flightOutDate <= lastDateInView && foIdx !== -1;
+  const sameDate = flightInDate === flightOutDate;
 
-  const tooltipText = `${regionName}  ${stint.flightInDate} → ${stint.flightOutDate}`;
+  const flex: TripFlex = trip.derived ? 'auto' : trip.planFlexibility === 'Fixed' ? 'fixed' : 'flexible';
+  const flexLabel = flex === 'fixed' ? UI.tripFixedLabel : flex === 'auto' ? UI.tripAutoLabel : UI.tripFlexibleLabel;
+  const locked = flex === 'fixed';
+
+  const tooltipText = `${locked ? '🔒 ' : ''}${regionName}  ${flightInDate} → ${flightOutDate}  ${flexLabel}`;
+
+  // Fixed: solid + darker border. Flexible (stored): faded + dashed. Automatic: fainter + dashed.
+  const look: React.CSSProperties =
+    flex === 'fixed'
+      ? { opacity: 1, border: `2px solid ${darkenColor(color)}` }
+      : flex === 'flexible'
+        ? { opacity: 0.55, border: `2px dashed ${color}` }
+        : { opacity: 0.35, border: `2px dashed ${color}` };
 
   return (
     <div
+      data-testid="trip-bar"
+      data-trip-id={trip._id}
+      data-flex={flex}
       style={{
         position: 'absolute',
         left,
@@ -997,7 +1021,8 @@ function FlightStintBar({
         height: 6,
         borderRadius: 3,
         backgroundColor: color,
-        opacity: 0.85,
+        boxSizing: 'border-box',
+        ...look,
         pointerEvents: 'auto',
         cursor: 'default',
         zIndex: 1,
@@ -1017,7 +1042,7 @@ function FlightStintBar({
           pointerEvents: 'none',
           lineHeight: 1,
         }}>
-          {sameDate ? 'FI/FO' : 'FI'}
+          {locked ? '🔒' : ''}{sameDate ? 'FI/FO' : 'FI'}
         </span>
       )}
       {showFO && !sameDate && (

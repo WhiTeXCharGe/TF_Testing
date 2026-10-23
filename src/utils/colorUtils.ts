@@ -53,3 +53,12 @@ export function lightenColor(hex: string, amount = 20): string {
   const b = Math.min(255, (num & 0xff) + amount);
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
 }
+
+// Darken a hex color (e.g. for the border of a Fixed trip bar)
+export function darkenColor(hex: string, amount = 40): string {
+  const num = parseInt(hex.slice(1), 16);
+  const r = Math.max(0, (num >> 16) - amount);
+  const g = Math.max(0, ((num >> 8) & 0xff) - amount);
+  const b = Math.max(0, (num & 0xff) - amount);
+  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
+}
