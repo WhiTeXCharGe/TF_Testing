@@ -33,10 +33,20 @@ export interface WorkflowTask {
   region?: string;
   phaseTaskList: PhaseTask[];
 }
+export interface Trip {
+  worker: string;
+  startDate: string; // FI
+  endDate: string; // FO
+  region: string;
+  planFlexibility?: string;
+}
 export interface ScheduleData {
   planRange: { startDate: string; endDate: string };
   workflowTaskList: WorkflowTask[];
   assignmentList: Assignment[];
+  // Effective trips (stored + automatic) sent by the client. Undefined = old
+  // client: the stay checks fall back to deriving stints from the assignments.
+  tripList?: Trip[];
 }
 
 export interface Operation {

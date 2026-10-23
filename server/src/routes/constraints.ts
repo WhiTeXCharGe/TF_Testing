@@ -39,10 +39,18 @@ const WorkflowTaskSchema = z.object({
   region: z.string().optional(),
   phaseTaskList: z.array(PhaseTaskSchema),
 });
+const TripSchema = z.object({
+  worker: z.string(),
+  startDate: z.string(),
+  endDate: z.string(),
+  region: z.string(),
+  planFlexibility: z.string().optional(),
+});
 const ScheduleSchema = z.object({
   planRange: z.object({ startDate: z.string(), endDate: z.string() }),
   workflowTaskList: z.array(WorkflowTaskSchema),
   assignmentList: z.array(AssignmentSchema),
+  tripList: z.array(TripSchema).optional(),
 });
 
 const WorkerSchema = z.object({

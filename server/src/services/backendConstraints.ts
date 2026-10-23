@@ -471,15 +471,21 @@ function checkTravelDays(envConfig: EnvConfig, schedule: ScheduleData): Violatio
 }
 
 // ── 滞在期間制約: max_stay_on / max_annual_stay per region ──
-// Reuses the worker-view's FI/FO flight-stint logic (see
-// computeFlightStintsMultiRegion in src/components/GanttChart/workerViewModel.ts):
-// consecutive same-region assignments for a worker are merged into one stint
-// when the gap between them is within the region's stayOffInterval; the stint's
-// flightInDate/flightOutDate are firstWorkDate-1 / lastWorkDate+1. maxStayOn caps
-// a single stint's FO-FI span (works like a visa). maxAnnualStay caps the total
-// stint-days a worker spends in a region within one calendar year — a stint that
+// Primary source: schedule.tripList, the client's effective trips (stored +
+// automatic, see effectiveTrips in src/utils/trips.ts). Each trip is one stay:
+// FI = startDate, FO = endDate, BOTH days count (stay = FO - FI + 1). maxStayOn
+// caps a single trip's stay (works like a visa). maxAnnualStay caps the total
+// trip-days a worker spends in a region within one calendar year — a trip that
 // straddles a Dec/Jan boundary has its days split between the two years instead
-// of being attributed entirely to either one.
+// of being attributed entirely to either one. A trip counts even when no task
+// lies inside it (e.g. the user moved its FO). The violation's indices are the
+// worker's assignments in the trip's region that intersect [FI, FO].
+//
+// Fallback (schedule.tripList undefined = old client): stints are derived from
+// the assignments as before — consecutive same-region assignments for a worker
+// are merged into one stint when the gap between them is within the region's
+// stayOffInterval; flightInDate/flightOutDate are firstWorkDate-1 / lastWorkDate+1
+// and the stay is FO - FI (the old client-side computeFlightStintsMultiRegion).
 function addDays(dateStr: string, n: number): string {
   const d = new Date(`${dateStr}T00:00:00`);
   d.setDate(d.getDate() + n);
@@ -567,6 +573,18 @@ function splitStayByYear(flightInDate: string, flightOutDate: string): Map<strin
   return result;
 }
 
+// One stay to be checked: [flightInDate, flightOutDate] as shown in messages.
+// `days` is the stay length compared with maxStayOn; `yearSplit` the per-calendar-
+// year day counts used for maxAnnualStay.
+interface StayItem {
+  regionId: string;
+  flightInDate: string;
+  flightOutDate: string;
+  days: number;
+  yearSplit: Map<string, number>;
+  indices: number[];
+}
+
 function checkStayDuration(envConfig: EnvConfig, schedule: ScheduleData): Violation[] {
   const violations: Violation[] = [];
 
@@ -603,35 +621,66 @@ function checkStayDuration(envConfig: EnvConfig, schedule: ScheduleData): Violat
     workerRegionAssignments.set(a.worker, list);
   });
 
-  for (const [workerId, assignments] of workerRegionAssignments.entries()) {
+  // worker → stays to check
+  const staysByWorker = new Map<string, StayItem[]>();
+  if (schedule.tripList !== undefined) {
+    for (const trip of schedule.tripList) {
+      const assignments = workerRegionAssignments.get(trip.worker) ?? [];
+      const list = staysByWorker.get(trip.worker) ?? [];
+      list.push({
+        regionId: trip.region,
+        flightInDate: trip.startDate,
+        flightOutDate: trip.endDate,
+        // FI and FO both count: FO - FI + 1
+        days: daysBetween(trip.startDate, trip.endDate) + 1,
+        // [FI, FO + 1 day) is half-open, so FO itself is included
+        yearSplit: splitStayByYear(trip.startDate, addDays(trip.endDate, 1)),
+        indices: assignments
+          .filter(a => a.regionId === trip.region && a.startDate <= trip.endDate && a.endDate >= trip.startDate)
+          .map(a => a.idx),
+      });
+      staysByWorker.set(trip.worker, list);
+    }
+  } else {
+    for (const [workerId, assignments] of workerRegionAssignments.entries()) {
+      staysByWorker.set(workerId, computeFlightStintsMultiRegion(assignments, regionStayOff).map(stint => ({
+        regionId: stint.regionId,
+        flightInDate: stint.flightInDate,
+        flightOutDate: stint.flightOutDate,
+        days: daysBetween(stint.flightInDate, stint.flightOutDate),
+        yearSplit: splitStayByYear(stint.flightInDate, stint.flightOutDate),
+        indices: stint.indices,
+      })));
+    }
+  }
+
+  for (const [workerId, stays] of staysByWorker.entries()) {
     const worker = workerById.get(workerId);
     const workerLabel = worker?.name ?? workerId;
-    const stints = computeFlightStintsMultiRegion(assignments, regionStayOff);
 
-    // worker+region+year → accumulated stint-days (for maxAnnualStay)
+    // worker+region+year → accumulated stay-days (for maxAnnualStay)
     const annualTotals = new Map<string, { regionId: string; year: string; days: number; indices: Set<number> }>();
 
-    for (const stint of stints) {
-      const region = regionById.get(stint.regionId);
+    for (const stay of stays) {
+      const region = regionById.get(stay.regionId);
       if (!region) continue;
-      const duration = daysBetween(stint.flightInDate, stint.flightOutDate);
+      const duration = stay.days;
 
       if (region.maxStayOn != null && region.maxStayOn > 0 && duration > region.maxStayOn) {
         violations.push({
           type: 'STAY_DURATION',
-          assignmentIndices: stint.indices,
+          assignmentIndices: stay.indices,
           severity: 'error',
-          message: `滞在期間超過: worker=${workerLabel} region=${stint.regionId} ${stint.flightInDate}〜${stint.flightOutDate} 滞在=${duration}日 上限=${region.maxStayOn}日`,
+          message: `滞在期間超過: worker=${workerLabel} region=${stay.regionId} ${stay.flightInDate}〜${stay.flightOutDate} 滞在=${duration}日 上限=${region.maxStayOn}日`,
         });
       }
 
       if (region.maxAnnualStay != null && region.maxAnnualStay > 0) {
-        const yearSplit = splitStayByYear(stint.flightInDate, stint.flightOutDate);
-        for (const [year, days] of yearSplit.entries()) {
-          const key = `${stint.regionId}::${year}`;
-          const entry = annualTotals.get(key) ?? { regionId: stint.regionId, year, days: 0, indices: new Set<number>() };
+        for (const [year, days] of stay.yearSplit.entries()) {
+          const key = `${stay.regionId}::${year}`;
+          const entry = annualTotals.get(key) ?? { regionId: stay.regionId, year, days: 0, indices: new Set<number>() };
           entry.days += days;
-          for (const i of stint.indices) entry.indices.add(i);
+          for (const i of stay.indices) entry.indices.add(i);
           annualTotals.set(key, entry);
         }
       }
