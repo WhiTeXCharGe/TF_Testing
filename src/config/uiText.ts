@@ -42,6 +42,15 @@ export const UI = {
   tripFixedLabel: '固定',
   tripFlexibleLabel: '可変',
   tripAutoLabel: '自動',
+  tripPopupFiLabel: 'FI日',
+  tripPopupFoLabel: 'FO日',
+  tripPopupOk: 'OK',
+  tripPopupCancel: 'キャンセル',
+  tripPopupDelete: '削除',
+  tripPopupClose: '閉じる',
+  tripPopupRangeError: 'FIはFOより前の日付にしてください',
+  tripDragFiTitle: 'ドラッグしてFI日を変更',
+  tripDragFoTitle: 'ドラッグしてFO日を変更',
   sendToSchedulerBtn: '▶ 計画管理ツールへ送信',
 
   // Toolbar — view toggle

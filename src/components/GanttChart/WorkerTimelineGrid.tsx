@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { WorkerTimelineRow, HeaderMonthGroup, WorkerSegment, TripView } from './workerViewModel';
 import { UI } from '../../config/uiText';
-import { getRangeOverlayGeom } from '../../utils/dateUtils';
+import { addDays, getRangeOverlayGeom } from '../../utils/dateUtils';
 import { darkenColor } from '../../utils/colorUtils';
 
 const HEADER_HEIGHT = 26;
@@ -89,6 +89,23 @@ interface UnavailDragPreview {
   endIndex: number;
 }
 
+type TripEnd = 'fi' | 'fo';
+
+interface TripDragState {
+  trip: TripView;
+  end: TripEnd;
+  startX: number;
+  /** The date of the dragged end when the drag began. */
+  originDate: string;
+}
+
+interface TripDragPreview {
+  workerId: string;
+  startDate: string;
+  endDate: string;
+  valid: boolean;
+}
+
 interface Props {
   dates: string[];
   rows: WorkerTimelineRow[];
@@ -128,6 +145,10 @@ interface Props {
   showFlightStints: boolean;
   scrollToSelectedAssignment: boolean;
   onClearScrollToAssignment: () => void;
+  /** Right-click on a trip bar (viewport coordinates of the click). */
+  onTripContextMenu?: (trip: TripView, x: number, y: number) => void;
+  /** A drag of one trip end finished with FI strictly before FO and a changed date. */
+  onTripDragCommit?: (trip: TripView, newStartDate: string, newEndDate: string) => void;
 }
 
 export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
@@ -167,6 +188,8 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
   showFlightStints,
   scrollToSelectedAssignment,
   onClearScrollToAssignment,
+  onTripContextMenu,
+  onTripDragCommit,
 }: Props) {
   // highlight mode is active when any global filter (non-date) is set
   const highlightModeActive = highlightedAssignmentIndices !== null || !!highlightBarName;
@@ -179,6 +202,18 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
   const unavailDragRef = useRef<UnavailDragState | null>(null);
   const unavailDragPreviewRef = useRef<UnavailDragPreview | null>(null);
   const [unavailDragPreview, setUnavailDragPreview] = useState<UnavailDragPreview | null>(null);
+  const tripDragRef = useRef<TripDragState | null>(null);
+  const tripDragPreviewRef = useRef<TripDragPreview | null>(null);
+  const tripDragCleanupRef = useRef<(() => void) | null>(null);
+  const [tripDragPreview, setTripDragPreview] = useState<TripDragPreview | null>(null);
+
+  // The commit handler is read at mouse-up time, so a drag that outlives a
+  // re-render (e.g. a collaborator's edit) still commits against current state.
+  const onTripDragCommitRef = useRef(onTripDragCommit);
+  onTripDragCommitRef.current = onTripDragCommit;
+
+  // Drop any in-flight trip drag listeners if the grid goes away mid-drag.
+  useEffect(() => () => { tripDragCleanupRef.current?.(); }, []);
 
   // Scroll timeline to show the selected assignment only when triggered from constraint dialog
   useEffect(() => {
@@ -393,6 +428,73 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
       window.removeEventListener('mouseup', onMouseUp);
     };
 
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  };
+
+  // Drag one end (FI or FO) of a trip bar. Same window-listener pattern and
+  // readOnly guard as startDrag. Only whole days; only the dragged end moves.
+  const startTripDrag = (e: React.MouseEvent, trip: TripView, end: TripEnd) => {
+    if (readOnly) return;
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    tripDragRef.current = {
+      trip,
+      end,
+      startX: e.clientX,
+      originDate: end === 'fi' ? trip.startDate : trip.endDate,
+    };
+    tripDragPreviewRef.current = null;
+
+    const firstDate = dates[0] ?? '';
+    const lastDate = dates[dates.length - 1] ?? '';
+
+    const onMouseMove = (ev: MouseEvent) => {
+      const drag = tripDragRef.current;
+      if (!drag) return;
+      const dayDelta = Math.round((ev.clientX - drag.startX) / DATE_CELL_WIDTH);
+      let moved = addDays(drag.originDate, dayDelta);
+      if (firstDate && moved < firstDate) moved = firstDate;
+      if (lastDate && moved > lastDate) moved = lastDate;
+      if (moved === drag.originDate) {
+        tripDragPreviewRef.current = null;
+        setTripDragPreview(null);
+        return;
+      }
+      const startDate = drag.end === 'fi' ? moved : drag.trip.startDate;
+      const endDate = drag.end === 'fo' ? moved : drag.trip.endDate;
+      const preview: TripDragPreview = {
+        workerId: drag.trip.worker,
+        startDate,
+        endDate,
+        valid: startDate < endDate,
+      };
+      tripDragPreviewRef.current = preview;
+      setTripDragPreview(preview);
+    };
+
+    const cleanup = () => {
+      tripDragRef.current = null;
+      tripDragPreviewRef.current = null;
+      tripDragCleanupRef.current = null;
+      setTripDragPreview(null);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+
+    const onMouseUp = () => {
+      const drag = tripDragRef.current;
+      const preview = tripDragPreviewRef.current;
+      // A drag that ends with FI >= FO, or that never moved, changes nothing.
+      if (drag && preview && preview.valid) {
+        onTripDragCommitRef.current?.(drag.trip, preview.startDate, preview.endDate);
+      }
+      cleanup();
+    };
+
+    tripDragCleanupRef.current = cleanup;
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
   };
@@ -942,8 +1044,38 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
                   dates={dates}
                   color={regionColorMap.get(trip.region) ?? '#90A4AE'}
                   regionName={regionNameMap.get(trip.region) ?? trip.region}
+                  onContextMenu={onTripContextMenu}
+                  onDragStart={readOnly ? undefined : startTripDrag}
                 />
               ))}
+              {showFlightStints && tripDragPreview && tripDragPreview.workerId === row.workerId && (() => {
+                const first = dates[0] ?? '';
+                const last = dates[dates.length - 1] ?? '';
+                const lo = tripDragPreview.startDate < first ? 0 : Math.max(0, dates.indexOf(tripDragPreview.startDate));
+                const hi = tripDragPreview.endDate > last ? dates.length - 1 : Math.max(0, dates.indexOf(tripDragPreview.endDate));
+                const lineColor = tripDragPreview.valid ? '#1565c0' : '#c62828';
+                return (
+                  <div
+                    data-testid="trip-drag-preview"
+                    data-start-date={tripDragPreview.startDate}
+                    data-end-date={tripDragPreview.endDate}
+                    data-valid={tripDragPreview.valid ? 'true' : 'false'}
+                    style={{
+                      position: 'absolute',
+                      left: lo * DATE_CELL_WIDTH,
+                      width: Math.max(4, (hi - lo + 1) * DATE_CELL_WIDTH),
+                      bottom: 1,
+                      height: 6,
+                      boxSizing: 'border-box',
+                      borderRadius: 3,
+                      border: `2px dashed ${lineColor}`,
+                      background: tripDragPreview.valid ? 'rgba(21, 101, 192, 0.15)' : 'rgba(198, 40, 40, 0.15)',
+                      pointerEvents: 'none',
+                      zIndex: 2,
+                    }}
+                  />
+                );
+              })()}
             </div>
           ))}
         </div>
@@ -959,11 +1091,17 @@ export function TripBar({
   dates,
   color,
   regionName,
+  onContextMenu,
+  onDragStart,
 }: {
   trip: TripView;
   dates: string[];
   color: string;
   regionName: string;
+  /** Right-click: open the trip popup at the click point. */
+  onContextMenu?: (trip: TripView, x: number, y: number) => void;
+  /** Mouse down on an FI/FO end zone. Omit when read-only: no zones are rendered. */
+  onDragStart?: (e: React.MouseEvent, trip: TripView, end: TripEnd) => void;
 }) {
   const [hovered, setHovered] = useState(false);
   const lastDateInView = dates[dates.length - 1] ?? '';
@@ -1025,6 +1163,11 @@ export function TripBar({
       }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onContextMenu={e => {
+        e.preventDefault();
+        e.stopPropagation();
+        onContextMenu?.(trip, e.clientX, e.clientY);
+      }}
     >
       {/* The faded part: opacity lives here so labels and tooltip stay opaque. */}
       <div
@@ -1068,6 +1211,22 @@ export function TripBar({
         }}>
           FO
         </span>
+      )}
+      {onDragStart && showFI && (
+        <span
+          data-testid="trip-drag-fi"
+          title={UI.tripDragFiTitle}
+          onMouseDown={e => onDragStart(e, trip, 'fi')}
+          style={{ position: 'absolute', left: 0, top: -3, bottom: 0, width: 6, cursor: 'ew-resize' }}
+        />
+      )}
+      {onDragStart && showFO && (
+        <span
+          data-testid="trip-drag-fo"
+          title={UI.tripDragFoTitle}
+          onMouseDown={e => onDragStart(e, trip, 'fo')}
+          style={{ position: 'absolute', right: 0, top: -3, bottom: 0, width: 6, cursor: 'ew-resize' }}
+        />
       )}
       {hovered && (
         <div style={{

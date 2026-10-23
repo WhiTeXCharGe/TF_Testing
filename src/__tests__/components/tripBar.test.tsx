@@ -141,6 +141,35 @@ describe('TripBar tooltip', () => {
   });
 });
 
+describe('TripBar edit hooks', () => {
+  it('renders no drag zones without onDragStart (read-only)', () => {
+    renderBar(trip());
+    expect(screen.queryByTestId('trip-drag-fi')).toBeNull();
+    expect(screen.queryByTestId('trip-drag-fo')).toBeNull();
+  });
+
+  it('renders a zone only for an end that is inside the visible range', () => {
+    const { rerender } = render(
+      <TripBar trip={trip({ startDate: '2026-01-02', endDate: '2026-01-07' })} dates={DATES} color={COLOR} regionName="K" onDragStart={() => {}} />,
+    );
+    expect(screen.queryByTestId('trip-drag-fi')).toBeNull();
+    expect(screen.getByTestId('trip-drag-fo')).toBeTruthy();
+    rerender(
+      <TripBar trip={trip({ startDate: '2026-01-13', endDate: '2026-01-20' })} dates={DATES} color={COLOR} regionName="K" onDragStart={() => {}} />,
+    );
+    expect(screen.getByTestId('trip-drag-fi')).toBeTruthy();
+    expect(screen.queryByTestId('trip-drag-fo')).toBeNull();
+  });
+
+  it('reports the right-click with the trip and click point, and prevents the browser menu', () => {
+    const onContextMenu = jest.fn();
+    render(<TripBar trip={trip()} dates={DATES} color={COLOR} regionName="K" onContextMenu={onContextMenu} />);
+    const notPrevented = fireEvent.contextMenu(screen.getByTestId('trip-bar'), { clientX: 12, clientY: 34 });
+    expect(notPrevented).toBe(false);
+    expect(onContextMenu).toHaveBeenCalledWith(expect.objectContaining({ _id: 'trip:w1:r1:2026-01-07' }), 12, 34);
+  });
+});
+
 describe('TripBar geometry', () => {
   it('spans the FI..FO cells at the bottom of the row and labels FI and FO', () => {
     const { container } = renderBar(trip());
