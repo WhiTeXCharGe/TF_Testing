@@ -1,6 +1,6 @@
 import { reducer } from '../../context/reducer';
 import { AppState, UndoEntry, DEFAULT_WORKER_VIEW_FILTER, DEFAULT_MODULE_VIEW_FILTER, DEFAULT_WORKER_COLUMN_FILTER } from '../../types/appState';
-import { ScheduleData } from '../../types/schedule';
+import { ScheduleData, Trip } from '../../types/schedule';
 import { EnvConfig } from '../../types/envConfig';
 import { generateId } from '../../utils/id';
 
@@ -622,5 +622,64 @@ describe('REVERT_MERGE', () => {
     expect(next.schedule!.assignmentList.some(a => a._id === 'a1')).toBe(true);
     expect(next.envConfig!.fabList.some(f => f.id === 'fab1')).toBe(true);
     expect(next.envConfig!.workerList.some(w => w.id === 'w001')).toBe(true);
+  });
+});
+// ── UPSERT_TRIP / DELETE_TRIP ─────────────────────────────────────────────────
+
+describe('UPSERT_TRIP / DELETE_TRIP', () => {
+  const trip = (over: Partial<Trip> = {}): Trip => ({
+    _id: 'trip:w001:r1:2025-09-01', worker: 'w001', startDate: '2025-09-01', endDate: '2025-09-10',
+    region: 'r1', planFlexibility: 'Flexible', ...over,
+  });
+  const withTrips = (tripList?: Trip[]): AppState => ({
+    ...BASE_STATE,
+    schedule: tripList ? { ...EMPTY_SCHEDULE, tripList } : EMPTY_SCHEDULE,
+  });
+
+  it('appends a new trip, creating the list when missing, with a new schedule object', () => {
+    const next = reducer(BASE_STATE, { type: 'UPSERT_TRIP', payload: trip() });
+    expect(next.schedule).not.toBe(BASE_STATE.schedule);
+    expect(next.schedule!.tripList).toEqual([trip()]);
+    expect(BASE_STATE.schedule!.tripList).toBeUndefined();
+  });
+
+  it('replaces the trip with the same _id in place (position kept)', () => {
+    const t1 = trip();
+    const t2 = trip({ _id: 'trip:w001:r2:2025-09-20', region: 'r2', startDate: '2025-09-20', endDate: '2025-09-25' });
+    const state = withTrips([t1, t2]);
+    const edited = trip({ endDate: '2025-09-15', planFlexibility: 'Fixed' });
+    const next = reducer(state, { type: 'UPSERT_TRIP', payload: edited });
+    expect(next.schedule!.tripList).toEqual([edited, t2]);
+    expect(next.schedule).not.toBe(state.schedule);
+  });
+
+  it('appends when the _id differs', () => {
+    const t1 = trip();
+    const t2 = trip({ _id: 'trip:w001:r1:2025-09-20', startDate: '2025-09-20', endDate: '2025-09-25' });
+    const next = reducer(withTrips([t1]), { type: 'UPSERT_TRIP', payload: t2 });
+    expect(next.schedule!.tripList).toEqual([t1, t2]);
+  });
+
+  it('ignores invalid trips (start >= end, empty worker or region) and a missing schedule', () => {
+    const state = withTrips([trip()]);
+    expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ startDate: '2025-09-10', endDate: '2025-09-10' }) })).toBe(state);
+    expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ startDate: '2025-09-11', endDate: '2025-09-10' }) })).toBe(state);
+    expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ worker: '' }) })).toBe(state);
+    expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ region: '' }) })).toBe(state);
+    const noSchedule = { ...BASE_STATE, schedule: null };
+    expect(reducer(noSchedule, { type: 'UPSERT_TRIP', payload: trip() })).toBe(noSchedule);
+  });
+
+  it('DELETE_TRIP removes by id, and is a no-op when the id is absent', () => {
+    const t1 = trip();
+    const t2 = trip({ _id: 'trip:w001:r1:2025-09-20', startDate: '2025-09-20', endDate: '2025-09-25' });
+    const state = withTrips([t1, t2]);
+    const next = reducer(state, { type: 'DELETE_TRIP', payload: t1._id });
+    expect(next.schedule!.tripList).toEqual([t2]);
+    expect(next.schedule).not.toBe(state.schedule);
+    expect(reducer(state, { type: 'DELETE_TRIP', payload: 'nope' })).toBe(state);
+    expect(reducer(BASE_STATE, { type: 'DELETE_TRIP', payload: 'nope' })).toBe(BASE_STATE);
+    const noSchedule = { ...BASE_STATE, schedule: null };
+    expect(reducer(noSchedule, { type: 'DELETE_TRIP', payload: 'x' })).toBe(noSchedule);
   });
 });

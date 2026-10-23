@@ -1,4 +1,4 @@
-import { ScheduleData, PhaseTask, PlanFlexibility } from './schedule';
+import { ScheduleData, PhaseTask, PlanFlexibility, Trip } from './schedule';
 import { EnvConfig, UnavailableDateEntry } from './envConfig';
 
 export type ViewMode = 'device' | 'worker';
@@ -17,6 +17,7 @@ export type UndoEntry =
   | { kind: 'planRange'; before: { startDate: string; endDate: string }; after: { startDate: string; endDate: string } }
   | { kind: 'workerUnavailable'; workerId: string; before: UnavailableDateEntry[]; after: UnavailableDateEntry[] }
   | { kind: 'bulkFlex'; changes: { assignmentId: string; before: PlanFlexibility; after: PlanFlexibility }[] }
+  | { kind: 'trip'; id: string; before: Trip | null; after: Trip | null }
   | { kind: 'addWorkflowTasks'; addedIds: string[] }
   | { kind: 'mergeData'; addedWorkflowTaskIds: string[]; addedAssignmentIds: string[]; addedEnvConfigIds: Record<string, string[]> };
 
@@ -202,6 +203,10 @@ export type ActionType =
   // Sets planFlexibility on every assignment of each listed operation task
   // (the module → 工程 → 作業 dialog resolves module/phase picks down to these).
   | { type: 'BULK_UPDATE_FLEXIBILITY_BY_TASK'; payload: { changes: { operationTaskId: string; flexibility: PlanFlexibility }[] } }
+  // Stored FI/FO trips (Schedule.yaml trip_list). The payload is a full Trip
+  // whose deterministic _id the editing client computed with tripIdFor.
+  | { type: 'UPSERT_TRIP'; payload: Trip }
+  | { type: 'DELETE_TRIP'; payload: string }
   | { type: 'SET_ERROR'; payload: string | null }
   | { type: 'OPEN_TASK_ADD_DIALOG' }
   | { type: 'CLOSE_TASK_ADD_DIALOG' }

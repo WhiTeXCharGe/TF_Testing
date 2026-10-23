@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { AppProvider, useAppContext } from '../../context/AppContext';
 import * as collabService from '../../services/collabService';
 import type { JoinCallbacks } from '../../services/collabService';
-import { ScheduleData } from '../../types/schedule';
+import { ScheduleData, Trip } from '../../types/schedule';
 import { EnvConfig } from '../../types/envConfig';
 import { UI } from '../../config/uiText';
 
@@ -567,6 +567,86 @@ describe('own-action, conflict-aware undo/redo', () => {
       expect(capturedApi!.state.schedule!.assignmentList[0].planFlexibility).toBe('Fixed');
       expect(capturedApi!.state.schedule!.assignmentList[1].planFlexibility).toBe('Reluctant');
       expect(screen.getByTestId('error-message')).toHaveTextContent(UI.undoBlockedError);
+    });
+  });
+
+  describe('trip edits (UPSERT_TRIP / DELETE_TRIP)', () => {
+    const TRIP: Trip = { _id: 'trip:w1:r1:2026-01-02', worker: 'w1', startDate: '2026-01-02', endDate: '2026-01-10', region: 'r1', planFlexibility: 'Flexible' };
+    const TRIP_SCHEDULE: ScheduleData = { ...RICH_SCHEDULE, tripList: [TRIP] };
+
+    it('solo: undo of an upsert restores the previous trip, redo re-applies it, nothing goes to the server', async () => {
+      renderApp();
+      act(() => capturedApi!.dispatch({ type: 'LOAD_FILES', payload: { schedule: TRIP_SCHEDULE, envConfig: ENV_CONFIG, envPath: 'e.yaml', schedulePath: 's.yaml' } }));
+      const edited: Trip = { ...TRIP, endDate: '2026-01-15', planFlexibility: 'Fixed' };
+
+      act(() => capturedApi!.dispatch({ type: 'UPSERT_TRIP', payload: edited }));
+      expect(capturedApi!.state.schedule!.tripList).toEqual([edited]);
+
+      act(() => capturedApi!.dispatch({ type: 'UNDO' }));
+      expect(capturedApi!.state.schedule!.tripList).toEqual([TRIP]);
+
+      act(() => capturedApi!.dispatch({ type: 'REDO' }));
+      expect(capturedApi!.state.schedule!.tripList).toEqual([edited]);
+      expect(mockedCollab.sendCollabAction).not.toHaveBeenCalled();
+    });
+
+    it('session: forwards UPSERT_TRIP and its undo (revert) to the server', async () => {
+      mockJoin((_isCreator, cb) => {
+        cb.onSyncInit('Mock Session', { schedule: TRIP_SCHEDULE, envConfig: ENV_CONFIG, currentView: 'worker' }, []);
+        cb.onStatusChange('connected');
+      });
+      renderApp();
+      await act(async () => { await userEvent.click(screen.getByText('join')); });
+      await waitFor(() => expect(screen.getByTestId('schedule-start')).toHaveTextContent('2026-01-01'));
+
+      const edited: Trip = { ...TRIP, endDate: '2026-01-15' };
+      act(() => capturedApi!.dispatch({ type: 'UPSERT_TRIP', payload: edited }));
+      expect(mockedCollab.sendCollabAction).toHaveBeenCalledWith('UPSERT_TRIP', edited);
+
+      mockedCollab.sendCollabAction.mockClear();
+      act(() => capturedApi!.dispatch({ type: 'UNDO' }));
+      expect(capturedApi!.state.schedule!.tripList).toEqual([TRIP]);
+      expect(mockedCollab.sendCollabAction).toHaveBeenCalledWith('UPSERT_TRIP', TRIP);
+      expect(screen.getByTestId('error-message')).toHaveTextContent('none');
+    });
+
+    it('session: undo is blocked when another participant changed the same trip since', async () => {
+      let capturedOnAction: ((a: { type: string; payload: unknown }) => void) | null = null;
+      mockJoin((_isCreator, cb) => {
+        cb.onSyncInit('Mock Session', { schedule: TRIP_SCHEDULE, envConfig: ENV_CONFIG, currentView: 'worker' }, []);
+        capturedOnAction = cb.onAction;
+        cb.onStatusChange('connected');
+      });
+      renderApp();
+      await act(async () => { await userEvent.click(screen.getByText('join')); });
+      await waitFor(() => expect(screen.getByTestId('schedule-start')).toHaveTextContent('2026-01-01'));
+
+      act(() => capturedApi!.dispatch({ type: 'UPSERT_TRIP', payload: { ...TRIP, endDate: '2026-01-15' } }));
+      const theirs: Trip = { ...TRIP, endDate: '2026-01-25' };
+      act(() => capturedOnAction!({ type: 'UPSERT_TRIP', payload: theirs }));
+      expect(capturedApi!.state.schedule!.tripList).toEqual([theirs]);
+
+      mockedCollab.sendCollabAction.mockClear();
+      act(() => capturedApi!.dispatch({ type: 'UNDO' }));
+      expect(capturedApi!.state.schedule!.tripList).toEqual([theirs]);
+      expect(screen.getByTestId('error-message')).toHaveTextContent(UI.undoBlockedError);
+      expect(mockedCollab.sendCollabAction).not.toHaveBeenCalled();
+    });
+
+    it('session: a remote DELETE_TRIP is applied locally', async () => {
+      let capturedOnAction: ((a: { type: string; payload: unknown }) => void) | null = null;
+      mockJoin((_isCreator, cb) => {
+        cb.onSyncInit('Mock Session', { schedule: TRIP_SCHEDULE, envConfig: ENV_CONFIG, currentView: 'worker' }, []);
+        capturedOnAction = cb.onAction;
+        cb.onStatusChange('connected');
+      });
+      renderApp();
+      await act(async () => { await userEvent.click(screen.getByText('join')); });
+      await waitFor(() => expect(screen.getByTestId('schedule-start')).toHaveTextContent('2026-01-01'));
+      expect(capturedApi!.state.schedule!.tripList).toEqual([TRIP]);
+
+      act(() => capturedOnAction!({ type: 'DELETE_TRIP', payload: TRIP._id }));
+      expect(capturedApi!.state.schedule!.tripList).toEqual([]);
     });
   });
 

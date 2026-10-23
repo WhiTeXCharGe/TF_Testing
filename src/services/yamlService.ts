@@ -1,6 +1,7 @@
 import * as yaml from 'js-yaml';
 import { ScheduleData, Assignment, WorkflowTask, PhaseTask, OperationTask, WorkDate, PlanFlexibility, Trip } from '../types/schedule';
 import { withTripIds } from '../utils/tripIds';
+import { effectiveTrips } from '../utils/trips';
 import { EnvConfig, Worker, WorkerCompany, Fab, Region, CustomerCompany, Workflow, Phase, Operation, UnavailableDateEntry, TransiteDayMap, AffinityTag } from '../types/envConfig';
 import { HOURS_PER_DAY } from '../config/appConfig';
 import { normalizeDate } from '../utils/dateUtils';
@@ -272,7 +273,10 @@ function emitUnavailDates(lines: string[], dates: UnavailableDateEntry[], indent
 
 // ── Schedule YAML stringify ──────────────────────────────────────────────────
 
-export function stringifyScheduleYaml(data: ScheduleData): string {
+// With `envConfig`, the written trip_list is stored + automatic trips (the
+// derived ones as Flexible); without it, stored trips only.
+export function stringifyScheduleYaml(data: ScheduleData, envConfig?: EnvConfig | null): string {
+  const trips = envConfig ? effectiveTrips(envConfig, data) : (data.tripList ?? []);
   const normalTasks = data.workflowTaskList.filter(wt => wt.phaseTaskList.length > 0);
   const miscTasks   = data.workflowTaskList.filter(wt => wt.phaseTaskList.length === 0);
   const L: string[] = [];
@@ -336,12 +340,12 @@ export function stringifyScheduleYaml(data: ScheduleData): string {
     p(`    description: ${ys(a.description)}`);
   }
 
-  if (data.tripList?.length) {
+  if (trips.length) {
     // Group by worker (first-seen order), trips by start date. `_id` is
     // session-local and never written.
     const workerOrder: string[] = [];
     const byWorker = new Map<string, Trip[]>();
-    for (const t of data.tripList) {
+    for (const t of trips) {
       let list = byWorker.get(t.worker);
       if (!list) { list = []; byWorker.set(t.worker, list); workerOrder.push(t.worker); }
       list.push(t);

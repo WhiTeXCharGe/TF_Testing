@@ -66,6 +66,9 @@ const SYNCABLE_ACTION_TYPES = new Set<ActionType['type']>([
   // everyone else's copy too.
   'REMOVE_WORKFLOW_TASKS_BY_ID', 'RESTORE_WORKER_UNAVAILABLE_DATES',
   'RESTORE_ASSIGNMENT_FIELDS', 'REVERT_MERGE',
+  // Stored FI/FO trips (also their own revert vehicles: undo of a trip edit is
+  // an UPSERT_TRIP/DELETE_TRIP keyed on the deterministic trip _id).
+  'UPSERT_TRIP', 'DELETE_TRIP',
 ]);
 
 interface ContextType {

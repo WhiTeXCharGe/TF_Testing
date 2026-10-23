@@ -1,3 +1,5 @@
+import type { ScheduleData } from '../../types/schedule';
+import type { EnvConfig } from '../../types/envConfig';
 import { parseScheduleYaml, parseEnvConfigYaml, stringifyScheduleYaml, stringifyEnvConfigYaml } from '../../services/yamlService';
 
 // ── Minimal valid YAML fixtures ────────────────────────────────────────────────
@@ -651,5 +653,61 @@ describe('ys() quoting edge cases (envConfig round-trip)', () => {
     const yaml = stringifyEnvConfigYaml(env);
     const roundTripped = parseEnvConfigYaml(yaml);
     expect(roundTripped.workerList[0].description?.['業務形態']).toBe(',');
+  });
+});
+
+describe('trip_list stringify with envConfig (stored + automatic trips)', () => {
+  const env = {
+    workflowList: [],
+    fabList: [{ id: 'fabA', region: 'r1', unavailableDates: [] }],
+    regionList: [{ id: 'r1', stayOffInterval: 3, unavailableDates: [] }],
+    customerCompanyList: [],
+    workerCompanyList: [],
+    workerList: [{ id: 'w1', unavailableDates: [] }],
+    transiteDayMap: [],
+  } as unknown as EnvConfig;
+
+  const withTask = (): ScheduleData => ({
+    planRange: { startDate: '2025-09-01', endDate: '2025-09-30' },
+    workflowTaskList: [{
+      id: 'tA', fab: 'fabA',
+      phaseTaskList: [{
+        id: 'tA-p', phase: 'ph', startDate: '2025-09-01', endDate: '2025-09-30',
+        operationTaskList: [{ id: 'tA-op', operation: 'o', workloadHours: 8 }],
+      }],
+    }],
+    assignmentList: [
+      { _id: 'a1', worker: 'w1', operationTask: 'tA-op', startDate: '2025-09-10', endDate: '2025-09-12', planFlexibility: 'Flexible', workDateList: [] },
+    ],
+  });
+
+  it('writes a derived trip_list (as Flexible) for tasks no stored trip covers', () => {
+    const out = stringifyScheduleYaml(withTask(), env);
+    expect(out).toContain(
+      '  trip_list:\n' +
+      '  - worker: w1\n' +
+      '    trips:\n' +
+      '    - start_date: 2025/09/09\n' +
+      '      end_date: 2025/09/13\n' +
+      '      region: r1\n' +
+      '      plan_flexibility: Flexible\n',
+    );
+    expect(out).not.toMatch(/auto:/);
+    // Without envConfig only stored trips are written.
+    expect(stringifyScheduleYaml(withTask())).not.toMatch(/trip_list/);
+  });
+
+  it('writes a stored trip unchanged and derives nothing for the days it covers', () => {
+    const data = withTask();
+    data.tripList = [{ _id: 'trip:w1:r1:2025-09-01', worker: 'w1', startDate: '2025-09-01', endDate: '2025-09-20', region: 'r1', planFlexibility: 'Fixed', description: 'keep' }];
+    const out = stringifyScheduleYaml(data, env);
+    const reparsed = parseScheduleYaml(out).tripList!;
+    expect(reparsed).toHaveLength(1);
+    expect(reparsed[0]).toMatchObject({ worker: 'w1', startDate: '2025-09-01', endDate: '2025-09-20', region: 'r1', planFlexibility: 'Fixed', description: 'keep' });
+  });
+
+  it('writes no trip_list when there are no trips and no tasks', () => {
+    const empty: ScheduleData = { planRange: { startDate: '2025-09-01', endDate: '2025-09-30' }, workflowTaskList: [], assignmentList: [] };
+    expect(stringifyScheduleYaml(empty, env)).not.toMatch(/trip_list/);
   });
 });

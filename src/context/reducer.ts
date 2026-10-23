@@ -422,6 +422,23 @@ export function reducer(state: AppState, action: ActionType): AppState {
       return { ...state, schedule: { ...state.schedule, assignmentList } };
     }
 
+    case 'UPSERT_TRIP': {
+      if (!state.schedule) return state;
+      const trip = action.payload;
+      if (!trip.worker || !trip.region || trip.startDate >= trip.endDate) return state;
+      const list = state.schedule.tripList ?? [];
+      const index = list.findIndex(t => t._id === trip._id);
+      const tripList = index >= 0 ? list.map((t, i) => (i === index ? trip : t)) : [...list, trip];
+      return { ...state, schedule: { ...state.schedule, tripList } };
+    }
+
+    case 'DELETE_TRIP': {
+      if (!state.schedule) return state;
+      const list = state.schedule.tripList ?? [];
+      if (!list.some(t => t._id === action.payload)) return state;
+      return { ...state, schedule: { ...state.schedule, tripList: list.filter(t => t._id !== action.payload) } };
+    }
+
     case 'SET_ERROR':
       return { ...state, errorMessage: action.payload };
 
