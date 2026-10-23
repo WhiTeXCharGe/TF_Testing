@@ -3,6 +3,7 @@ import { ScheduleData, PlanFlexibility } from '../types/schedule';
 import { EnvConfig } from '../types/envConfig';
 import { MAX_UNDO_STACK } from '../config/appConfig';
 import { generateDateRange } from '../utils/dateUtils';
+import { withTripIds } from '../utils/tripIds';
 
 function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
   const existingIds = new Set(existing.map(x => x.id));
@@ -38,7 +39,16 @@ function withAssignmentIds(assignmentList: ScheduleData['assignmentList']): Sche
   });
 }
 
-const DOW_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// Baseline for LOAD_FILES / SET_SESSION_BASELINE: assignment ids plus (when
+// present) deterministic trip ids. Computed ONCE by the caller so `schedule`
+// and `savedScheduleRef` stay the same object reference.
+function withScheduleIds(schedule: ScheduleData): ScheduleData {
+  const result: ScheduleData = { ...schedule, assignmentList: withAssignmentIds(schedule.assignmentList) };
+  if (schedule.tripList) result.tripList = withTripIds(schedule.tripList);
+  return result;
+}
+
+const DOW_NAMES =['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function getWeekdayName(dateStr: string): string {
   const d = new Date(`${dateStr}T00:00:00`);
@@ -72,7 +82,7 @@ export function reducer(state: AppState, action: ActionType): AppState {
   switch (action.type) {
 
     case 'LOAD_FILES': {
-      const schedule = { ...action.payload.schedule, assignmentList: withAssignmentIds(action.payload.schedule.assignmentList) };
+      const schedule = withScheduleIds(action.payload.schedule);
       return {
         ...state,
         envConfig: action.payload.envConfig,
@@ -654,7 +664,7 @@ export function reducer(state: AppState, action: ActionType): AppState {
       // replaces the working data with the session's current state. Undo/redo
       // and selection reset because they'd otherwise reference data from
       // before this client had any relationship to the session.
-      const schedule = { ...action.payload.schedule, assignmentList: withAssignmentIds(action.payload.schedule.assignmentList) };
+      const schedule = withScheduleIds(action.payload.schedule);
       return {
         ...state,
         schedule,

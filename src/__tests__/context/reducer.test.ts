@@ -470,6 +470,47 @@ describe('Assignment _id backfill', () => {
   });
 });
 
+// ── Trip _id backfill ─────────────────────────────────────────────────────────
+
+describe('Trip _id backfill', () => {
+  const tripSchedule = (): ScheduleData => ({
+    ...EMPTY_SCHEDULE,
+    assignmentList: [{ ...EMPTY_SCHEDULE.assignmentList[0] }],
+    tripList: [
+      { _id: '', worker: 'w1', startDate: '2025-09-07', endDate: '2025-09-13', region: 'r2', planFlexibility: 'Flexible' },
+      { _id: '', worker: 'w1', startDate: '2025-09-07', endDate: '2025-09-20', region: 'r2', planFlexibility: 'Fixed' },
+    ],
+  });
+  const expectedIds = ['trip:w1:r2:2025-09-07', 'trip:w1:r2:2025-09-07~2'];
+
+  it('LOAD_FILES assigns deterministic trip ids and keeps schedule === savedScheduleRef', () => {
+    const next = reducer(BASE_STATE, {
+      type: 'LOAD_FILES',
+      payload: { schedule: tripSchedule(), envConfig: EMPTY_ENV, envPath: 'e.yaml', schedulePath: 's.yaml' },
+    });
+    expect(next.schedule?.tripList?.map(t => t._id)).toEqual(expectedIds);
+    expect(next.schedule).toBe(next.savedScheduleRef);
+  });
+
+  it('SET_SESSION_BASELINE assigns deterministic trip ids and keeps schedule === savedScheduleRef', () => {
+    const next = reducer(BASE_STATE, {
+      type: 'SET_SESSION_BASELINE',
+      payload: { schedule: tripSchedule(), envConfig: EMPTY_ENV, currentView: 'worker' },
+    });
+    expect(next.schedule?.tripList?.map(t => t._id)).toEqual(expectedIds);
+    expect(next.schedule).toBe(next.savedScheduleRef);
+  });
+
+  it('leaves tripList absent when the schedule has none', () => {
+    const next = reducer(BASE_STATE, {
+      type: 'LOAD_FILES',
+      payload: { schedule: { ...EMPTY_SCHEDULE }, envConfig: EMPTY_ENV, envPath: 'e.yaml', schedulePath: 's.yaml' },
+    });
+    expect(next.schedule?.tripList).toBeUndefined();
+    expect('tripList' in next.schedule!).toBe(false);
+  });
+});
+
 // ── Undo/redo revert-vehicle actions (RESTORE_ASSIGNMENT_FIELDS,
 // REMOVE_WORKFLOW_TASKS_BY_ID, RESTORE_WORKER_UNAVAILABLE_DATES, REVERT_MERGE) ──
 // These are dispatched only by undoEntries.ts's buildRevertAction, but the

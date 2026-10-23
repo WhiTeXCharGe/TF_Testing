@@ -1,5 +1,6 @@
 import * as yaml from 'js-yaml';
-import { ScheduleData, Assignment, WorkflowTask, PhaseTask, OperationTask, WorkDate, PlanFlexibility } from '../types/schedule';
+import { ScheduleData, Assignment, WorkflowTask, PhaseTask, OperationTask, WorkDate, PlanFlexibility, Trip } from '../types/schedule';
+import { withTripIds } from '../utils/tripIds';
 import { EnvConfig, Worker, WorkerCompany, Fab, Region, CustomerCompany, Workflow, Phase, Operation, UnavailableDateEntry, TransiteDayMap, AffinityTag } from '../types/envConfig';
 import { HOURS_PER_DAY } from '../config/appConfig';
 import { normalizeDate } from '../utils/dateUtils';
@@ -20,6 +21,8 @@ function normalizeSchedule(data: Record<string, unknown>): ScheduleData {
   const miscAsWorkflow = ((data.misc_task_list ?? []) as unknown[]).map(parseMiscTask);
   const assignmentList = ((data.assignment_list ?? []) as unknown[]).map(parseAssignment);
 
+  const tripList = parseTripList(data.trip_list);
+
   return {
     planRange: {
       startDate: normalizeDate(planRange.start_date ?? ''),
@@ -27,6 +30,83 @@ function normalizeSchedule(data: Record<string, unknown>): ScheduleData {
     },
     workflowTaskList: [...workflowTaskList, ...miscAsWorkflow],
     assignmentList,
+    // undefined (key absent) when the file has no trip_list or an empty one
+    ...(tripList ? { tripList } : {}),
+  };
+}
+
+// trip_list: nested (`- worker: w1` + `trips: [...]`) or flat (`worker` on
+// each item). Invalid trips are skipped. Result is grouped by worker (first-seen
+// order), sorted by start date within a worker, and given deterministic ids.
+function parseTripList(raw: unknown): Trip[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+
+  const found: Array<Omit<Trip, '_id'>> = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Record<string, unknown>;
+    if (Array.isArray(r.trips)) {
+      for (const t of r.trips) {
+        const trip = parseTrip(t, r.worker);
+        if (trip) found.push(trip);
+      }
+    } else {
+      const trip = parseTrip(r, r.worker);
+      if (trip) found.push(trip);
+    }
+  }
+  if (found.length === 0) return undefined;
+
+  const workerOrder: string[] = [];
+  const byWorker = new Map<string, Array<Omit<Trip, '_id'>>>();
+  for (const t of found) {
+    let list = byWorker.get(t.worker);
+    if (!list) { list = []; byWorker.set(t.worker, list); workerOrder.push(t.worker); }
+    list.push(t);
+  }
+  const sorted: Trip[] = [];
+  for (const w of workerOrder) {
+    const list = byWorker.get(w)!;
+    list.sort((a, b) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0)); // stable
+    for (const t of list) sorted.push({ ...t, _id: '' });
+  }
+  return withTripIds(sorted);
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Returns a normalized YYYY-MM-DD, or null when missing/unparseable.
+function parseTripDate(v: unknown): string | null {
+  if (v == null || v === '') return null;
+  // `2025-09-07` (dash form) is loaded by js-yaml as a Date
+  const s = v instanceof Date
+    ? (isNaN(v.getTime()) ? '' : v.toISOString().slice(0, 10))
+    : normalizeDate(String(v).trim());
+  if (!ISO_DATE_RE.test(s)) return null;
+  const d = new Date(`${s}T00:00:00Z`);
+  if (isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) return null;
+  return s;
+}
+
+function parseTrip(raw: unknown, workerRaw: unknown): Omit<Trip, '_id'> | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const worker = workerRaw == null ? '' : String(workerRaw).trim();
+  const region = r.region == null ? '' : String(r.region).trim();
+  if (!worker || !region) return null;
+  const startDate = parseTripDate(r.start_date);
+  const endDate = parseTripDate(r.end_date);
+  if (!startDate || !endDate || startDate >= endDate) return null;
+  const flex = r.plan_flexibility ?? r.flexibility;
+  const planFlexibility: PlanFlexibility =
+    flex != null && String(flex).trim().toLowerCase() === 'fixed' ? 'Fixed' : 'Flexible';
+  return {
+    worker,
+    startDate,
+    endDate,
+    region,
+    planFlexibility,
+    description: r.description == null ? undefined : String(r.description),
   };
 }
 
@@ -254,6 +334,31 @@ export function stringifyScheduleYaml(data: ScheduleData): string {
     }
     p(`    plan_flexibility: ${a.planFlexibility}`);
     p(`    description: ${ys(a.description)}`);
+  }
+
+  if (data.tripList?.length) {
+    // Group by worker (first-seen order), trips by start date. `_id` is
+    // session-local and never written.
+    const workerOrder: string[] = [];
+    const byWorker = new Map<string, Trip[]>();
+    for (const t of data.tripList) {
+      let list = byWorker.get(t.worker);
+      if (!list) { list = []; byWorker.set(t.worker, list); workerOrder.push(t.worker); }
+      list.push(t);
+    }
+    p('  trip_list:');
+    for (const w of workerOrder) {
+      p(`  - worker: ${w}`);
+      p(`    trips:`);
+      const trips = [...byWorker.get(w)!].sort((a, b) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0));
+      for (const t of trips) {
+        p(`    - start_date: ${toYD(t.startDate)}`);
+        p(`      end_date: ${toYD(t.endDate)}`);
+        p(`      region: ${t.region}`);
+        p(`      plan_flexibility: ${t.planFlexibility}`);
+        p(`      description: ${ys(t.description)}`);
+      }
+    }
   }
 
   return L.join('\n') + '\n';

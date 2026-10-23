@@ -1,0 +1,70 @@
+import { tripIdFor, withTripIds } from '../../utils/tripIds';
+import type { Trip } from '../../types/schedule';
+
+const trip = (over: Partial<Trip> = {}): Trip => ({
+  _id: '',
+  worker: 'w1',
+  startDate: '2025-09-07',
+  endDate: '2025-09-13',
+  region: 'r2',
+  planFlexibility: 'Flexible',
+  ...over,
+});
+
+describe('tripIdFor', () => {
+  it('returns trip:<worker>:<region>:<startDate> when unused', () => {
+    expect(tripIdFor([], 'w1', 'r2', '2025-09-07')).toBe('trip:w1:r2:2025-09-07');
+  });
+
+  it('appends ~2, ~3 … on a clash', () => {
+    const base = 'trip:w1:r2:2025-09-07';
+    expect(tripIdFor([base], 'w1', 'r2', '2025-09-07')).toBe(`${base}~2`);
+    expect(tripIdFor([base, `${base}~2`], 'w1', 'r2', '2025-09-07')).toBe(`${base}~3`);
+  });
+
+  it('accepts any iterable (Set or array)', () => {
+    expect(tripIdFor(new Set(['trip:w1:r2:2025-09-07']), 'w1', 'r2', '2025-09-07')).toBe('trip:w1:r2:2025-09-07~2');
+  });
+});
+
+describe('withTripIds', () => {
+  it('assigns plain ids to distinct trips', () => {
+    const out = withTripIds([trip(), trip({ startDate: '2025-09-21', endDate: '2025-09-25' }), trip({ worker: 'w2' })]);
+    expect(out.map(t => t._id)).toEqual([
+      'trip:w1:r2:2025-09-07',
+      'trip:w1:r2:2025-09-21',
+      'trip:w2:r2:2025-09-07',
+    ]);
+  });
+
+  it('suffixes clashes in list order', () => {
+    const out = withTripIds([trip(), trip({ endDate: '2025-09-20' }), trip({ endDate: '2025-09-25' })]);
+    expect(out.map(t => t._id)).toEqual([
+      'trip:w1:r2:2025-09-07',
+      'trip:w1:r2:2025-09-07~2',
+      'trip:w1:r2:2025-09-07~3',
+    ]);
+  });
+
+  it('equal input gives equal output (deterministic across clients)', () => {
+    const make = () => [trip(), trip({ endDate: '2025-09-20' }), trip({ worker: 'w2' })];
+    expect(withTripIds(make())).toEqual(withTripIds(make()));
+  });
+
+  it('keeps an existing unused _id', () => {
+    const out = withTripIds([trip({ _id: 'keep-me' })]);
+    expect(out[0]._id).toBe('keep-me');
+  });
+
+  it('reassigns an existing _id that an earlier trip already uses', () => {
+    const out = withTripIds([trip({ _id: 'dup' }), trip({ _id: 'dup', worker: 'w2' })]);
+    expect(out[0]._id).toBe('dup');
+    expect(out[1]._id).toBe('trip:w2:r2:2025-09-07');
+  });
+
+  it('does not mutate its input', () => {
+    const input = [trip()];
+    withTripIds(input);
+    expect(input[0]._id).toBe('');
+  });
+});
