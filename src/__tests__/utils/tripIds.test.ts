@@ -86,4 +86,18 @@ describe('isValidTrip', () => {
     expect(isValidTrip(valid({ startDate: '2025-09-13', endDate: '2025-09-13' }))).toBe(false);
     expect(isValidTrip(valid({ startDate: '2025-09-14', endDate: '2025-09-13' }))).toBe(false);
   });
+
+  it('rejects a malformed date such as a 5-digit year', () => {
+    expect(isValidTrip(valid({ endDate: '20255-09-30' }))).toBe(false);
+    expect(isValidTrip(valid({ startDate: '20255-09-01', endDate: '20255-09-30' }))).toBe(false);
+    expect(isValidTrip(valid({ startDate: '2025/09/01' }))).toBe(false);
+    expect(isValidTrip(valid({ endDate: '' }))).toBe(false);
+  });
+
+  it('rejects null, undefined and non-object input without throwing', () => {
+    expect(isValidTrip(null)).toBe(false);
+    expect(isValidTrip(undefined)).toBe(false);
+    expect(isValidTrip('trip' as unknown as Trip)).toBe(false);
+    expect(isValidTrip(42 as unknown as Trip)).toBe(false);
+  });
 });

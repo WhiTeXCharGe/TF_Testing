@@ -216,6 +216,18 @@ describe('TripPopup', () => {
     expect(btn(UI.tripPopupOk)).toBeEnabled();
   });
 
+  it('a malformed 5-digit-year date disables OK and dispatches nothing', () => {
+    renderGantt();
+    const before = tripList();
+    openPopup(storedBar());
+    setDate(foInput(), '20265-01-10');
+    expect(screen.getByText(UI.tripPopupRangeError)).toBeTruthy();
+    expect(btn(UI.tripPopupOk)).toBeDisabled();
+    fireEvent.click(btn(UI.tripPopupOk));
+    expect(screen.getByTestId('trip-popup')).toBeTruthy();
+    expect(tripList()).toBe(before);
+  });
+
   it('an emptied date also disables OK', () => {
     renderGantt();
     openPopup(storedBar());

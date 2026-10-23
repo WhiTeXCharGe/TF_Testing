@@ -672,6 +672,13 @@ describe('UPSERT_TRIP / DELETE_TRIP', () => {
     expect(reducer(noSchedule, { type: 'UPSERT_TRIP', payload: trip() })).toBe(noSchedule);
   });
 
+  it('ignores a trip with a malformed (5-digit-year) date and a null payload', () => {
+    const state = withTrips([trip()]);
+    expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ endDate: '20255-09-30' }) })).toBe(state);
+    expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ startDate: '20255-09-01', endDate: '20255-09-30' }) })).toBe(state);
+    expect(reducer(state, { type: 'UPSERT_TRIP', payload: null as unknown as Trip })).toBe(state);
+  });
+
   it('DELETE_TRIP removes by id, and is a no-op when the id is absent', () => {
     const t1 = trip();
     const t2 = trip({ _id: 'trip:w001:r1:2025-09-20', startDate: '2025-09-20', endDate: '2025-09-25' });

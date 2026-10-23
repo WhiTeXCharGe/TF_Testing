@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { UI } from '../../config/uiText';
 import type { PlanFlexibility } from '../../types/schedule';
 import type { TripView } from './workerViewModel';
+import { isIsoDateString } from '../../utils/tripIds';
 
 const POPUP_WIDTH = 252;
 const POPUP_HEIGHT_ESTIMATE = 230;
@@ -60,7 +61,7 @@ export function TripPopup({ trip, x, y, workerName, regionName, readOnly, onSave
     };
   }, [onClose]);
 
-  const valid = !!startDate && !!endDate && startDate < endDate;
+  const valid = isIsoDateString(startDate) && isIsoDateString(endDate) && startDate < endDate;
 
   const left = Math.max(EDGE_MARGIN, Math.min(x, window.innerWidth - POPUP_WIDTH - EDGE_MARGIN));
   const top = Math.max(EDGE_MARGIN, Math.min(y, window.innerHeight - POPUP_HEIGHT_ESTIMATE - EDGE_MARGIN));
@@ -129,6 +130,8 @@ export function TripPopup({ trip, x, y, workerName, regionName, readOnly, onSave
         <input
           ref={fiInputRef}
           type="date"
+          min="0001-01-01"
+          max="9999-12-31"
           value={startDate}
           disabled={readOnly}
           onChange={e => setStartDate(e.target.value)}
@@ -138,6 +141,8 @@ export function TripPopup({ trip, x, y, workerName, regionName, readOnly, onSave
         <span>{UI.tripPopupFoLabel}</span>
         <input
           type="date"
+          min="0001-01-01"
+          max="9999-12-31"
           value={endDate}
           disabled={readOnly}
           onChange={e => setEndDate(e.target.value)}

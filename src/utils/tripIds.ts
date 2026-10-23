@@ -10,8 +10,21 @@ import type { Trip } from '../types/schedule';
 // The single validity rule for a stored trip: reducer UPSERT_TRIP, undo
 // capture and the dispatch wrapper all use it, so they ignore exactly the
 // same payloads.
-export function isValidTrip(t: Trip): boolean {
-  return !!t._id && !!t.worker && !!t.region && t.startDate < t.endDate;
+// Dates must be strict YYYY-MM-DD: <input type="date"> can yield a 5/6-digit
+// year (e.g. `20255-09-30`), which compares as a larger string but is rejected
+// by the constraint server and does not survive a YAML round trip.
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+export function isIsoDateString(d: unknown): d is string {
+  return typeof d === 'string' && ISO_DATE.test(d);
+}
+
+export function isValidTrip(t: Trip | null | undefined): boolean {
+  if (!t || typeof t !== 'object') return false;
+  return (
+    !!t._id && !!t.worker && !!t.region &&
+    isIsoDateString(t.startDate) && isIsoDateString(t.endDate) &&
+    t.startDate < t.endDate
+  );
 }
 
 export function tripIdFor(
