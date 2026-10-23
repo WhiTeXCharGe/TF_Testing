@@ -48,7 +48,7 @@ function withScheduleIds(schedule: ScheduleData): ScheduleData {
   return result;
 }
 
-const DOW_NAMES =['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DOW_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function getWeekdayName(dateStr: string): string {
   const d = new Date(`${dateStr}T00:00:00`);

@@ -374,6 +374,27 @@ describe('trip_list parsing', () => {
     expect(trips[0].startDate).toBe('2025-09-07');
   });
 
+  it('reads dates written unquoted with dashes (js-yaml loads them as Date objects)', () => {
+    const yamlText = `${TRIP_HEAD.trimEnd()}
+  trip_list:
+  - worker: w1
+    trips:
+    - start_date: 2025-09-07
+      end_date: 2025-09-13
+      region: r2
+      plan_flexibility: Fixed
+`;
+    const trips = parseScheduleYaml(yamlText).tripList!;
+    expect(trips).toHaveLength(1);
+    expect(trips[0]).toMatchObject({
+      worker: 'w1',
+      startDate: '2025-09-07',
+      endDate: '2025-09-13',
+      region: 'r2',
+      planFlexibility: 'Fixed',
+    });
+  });
+
   it('leaves tripList undefined when every trip is skipped', () => {
     const yamlText = `${TRIP_HEAD.trimEnd()}
   trip_list:
