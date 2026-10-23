@@ -354,8 +354,8 @@ export function stringifyScheduleYaml(data: ScheduleData, envConfig?: EnvConfig 
     for (const w of workerOrder) {
       p(`  - worker: ${w}`);
       p(`    trips:`);
-      const trips = [...byWorker.get(w)!].sort((a, b) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0));
-      for (const t of trips) {
+      const workerTrips = [...byWorker.get(w)!].sort((a, b) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0));
+      for (const t of workerTrips) {
         p(`    - start_date: ${toYD(t.startDate)}`);
         p(`      end_date: ${toYD(t.endDate)}`);
         p(`      region: ${t.region}`);

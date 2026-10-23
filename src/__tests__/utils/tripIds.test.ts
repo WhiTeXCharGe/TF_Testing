@@ -1,4 +1,4 @@
-import { tripIdFor, withTripIds } from '../../utils/tripIds';
+import { isValidTrip, tripIdFor, withTripIds } from '../../utils/tripIds';
 import type { Trip } from '../../types/schedule';
 
 const trip = (over: Partial<Trip> = {}): Trip => ({
@@ -66,5 +66,24 @@ describe('withTripIds', () => {
     const input = [trip()];
     withTripIds(input);
     expect(input[0]._id).toBe('');
+  });
+});
+
+describe('isValidTrip', () => {
+  const valid = (over: Partial<Trip> = {}) => trip({ _id: 'trip:w1:r2:2025-09-07', ...over });
+
+  it('accepts a trip with id, worker, region and start before end', () => {
+    expect(isValidTrip(valid())).toBe(true);
+  });
+
+  it('rejects an empty _id, worker or region', () => {
+    expect(isValidTrip(valid({ _id: '' }))).toBe(false);
+    expect(isValidTrip(valid({ worker: '' }))).toBe(false);
+    expect(isValidTrip(valid({ region: '' }))).toBe(false);
+  });
+
+  it('rejects start >= end', () => {
+    expect(isValidTrip(valid({ startDate: '2025-09-13', endDate: '2025-09-13' }))).toBe(false);
+    expect(isValidTrip(valid({ startDate: '2025-09-14', endDate: '2025-09-13' }))).toBe(false);
   });
 });

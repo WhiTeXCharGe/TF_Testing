@@ -13,6 +13,7 @@ import {
 import type { SessionBaseline } from '../types/appState';
 import { UI } from '../config/uiText';
 import { generateId } from '../utils/id';
+import { isValidTrip } from '../utils/tripIds';
 
 const initialState: AppState = {
   envConfig: null,
@@ -132,6 +133,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rawDispatch({ type: 'SET_ERROR', payload: UI.collabActiveLoadBlockedError });
       return;
     }
+    // The reducer ignores an invalid trip; do not record it for undo or send
+    // it to the server either.
+    if (action.type === 'UPSERT_TRIP' && !isValidTrip(action.payload)) return;
     const session = stateRef.current.session;
     const isSyncingEdit = session?.role === 'edit';
     const needsLiveConnection =

@@ -624,6 +624,7 @@ describe('REVERT_MERGE', () => {
     expect(next.envConfig!.workerList.some(w => w.id === 'w001')).toBe(true);
   });
 });
+
 // ── UPSERT_TRIP / DELETE_TRIP ─────────────────────────────────────────────────
 
 describe('UPSERT_TRIP / DELETE_TRIP', () => {
@@ -666,6 +667,7 @@ describe('UPSERT_TRIP / DELETE_TRIP', () => {
     expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ startDate: '2025-09-11', endDate: '2025-09-10' }) })).toBe(state);
     expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ worker: '' }) })).toBe(state);
     expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ region: '' }) })).toBe(state);
+    expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ _id: '' }) })).toBe(state);
     const noSchedule = { ...BASE_STATE, schedule: null };
     expect(reducer(noSchedule, { type: 'UPSERT_TRIP', payload: trip() })).toBe(noSchedule);
   });

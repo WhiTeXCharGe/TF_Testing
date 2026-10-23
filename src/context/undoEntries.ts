@@ -7,6 +7,7 @@
 // interpret an UndoEntry; AppContext.tsx's dispatch wrapper (Task 5) just
 // calls these three functions.
 import { reducer } from './reducer';
+import { isValidTrip } from '../utils/tripIds';
 import { AppState, ActionType, UndoEntry } from '../types/appState';
 import { Assignment, ScheduleData, PlanFlexibility, Trip } from '../types/schedule';
 import { EnvConfig, UnavailableDateEntry } from '../types/envConfig';
@@ -144,8 +145,12 @@ export function captureUndoEntry(type: ActionType['type'], payload: unknown, bef
     }
     case 'UPSERT_TRIP': {
       const trip = payload as Trip;
-      if (!before.schedule || !trip._id) return null;
-      return { kind: 'trip', id: trip._id, before: findTrip(before, trip._id), after: trip };
+      // Record exactly what the reducer would apply: nothing for a payload it
+      // ignores, nothing for an upsert that changes nothing.
+      if (!before.schedule || !isValidTrip(trip)) return null;
+      const existing = findTrip(before, trip._id);
+      if (existing && deepEqual(existing, trip)) return null;
+      return { kind: 'trip', id: trip._id, before: existing, after: trip };
     }
     case 'DELETE_TRIP': {
       const id = payload as string;

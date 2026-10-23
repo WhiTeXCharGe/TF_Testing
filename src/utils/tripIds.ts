@@ -7,6 +7,13 @@ import type { Trip } from '../types/schedule';
 // own identifying fields, so no network coordination is needed. A clash
 // (same worker+region+start date twice) gets a `~2`, `~3`, … suffix, which is
 // deterministic given list order. Never written to YAML.
+// The single validity rule for a stored trip: reducer UPSERT_TRIP, undo
+// capture and the dispatch wrapper all use it, so they ignore exactly the
+// same payloads.
+export function isValidTrip(t: Trip): boolean {
+  return !!t._id && !!t.worker && !!t.region && t.startDate < t.endDate;
+}
+
 export function tripIdFor(
   existingIds: Iterable<string>,
   worker: string,

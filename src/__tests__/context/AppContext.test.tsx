@@ -590,6 +590,41 @@ describe('own-action, conflict-aware undo/redo', () => {
       expect(mockedCollab.sendCollabAction).not.toHaveBeenCalled();
     });
 
+    it('an invalid UPSERT_TRIP or a no-op upsert records no undo entry and sends nothing to the server', async () => {
+      mockJoin((_isCreator, cb) => {
+        cb.onSyncInit('Mock Session', { schedule: TRIP_SCHEDULE, envConfig: ENV_CONFIG, currentView: 'worker' }, []);
+        cb.onStatusChange('connected');
+      });
+      renderApp();
+      await act(async () => { await userEvent.click(screen.getByText('join')); });
+      await waitFor(() => expect(screen.getByTestId('schedule-start')).toHaveTextContent('2026-01-01'));
+      mockedCollab.sendCollabAction.mockClear();
+
+      const invalid: Trip[] = [
+        { ...TRIP, _id: '' },
+        { ...TRIP, worker: '' },
+        { ...TRIP, region: '' },
+        { ...TRIP, startDate: '2026-01-10', endDate: '2026-01-10' },
+        { ...TRIP, startDate: '2026-01-11', endDate: '2026-01-10' },
+      ];
+      for (const payload of invalid) {
+        act(() => capturedApi!.dispatch({ type: 'UPSERT_TRIP', payload }));
+      }
+      expect(capturedApi!.state.myPendingUndo).toHaveLength(0);
+      expect(capturedApi!.state.schedule!.tripList).toEqual([TRIP]);
+      expect(mockedCollab.sendCollabAction).not.toHaveBeenCalled();
+
+      act(() => capturedApi!.dispatch({ type: 'UPSERT_TRIP', payload: { ...TRIP } })); // no-op
+      expect(capturedApi!.state.myPendingUndo).toHaveLength(0);
+
+      // A real edit afterwards is still undoable (the stack is not wedged).
+      act(() => capturedApi!.dispatch({ type: 'UPSERT_TRIP', payload: { ...TRIP, endDate: '2026-01-12' } }));
+      expect(capturedApi!.state.myPendingUndo).toHaveLength(1);
+      act(() => capturedApi!.dispatch({ type: 'UNDO' }));
+      expect(capturedApi!.state.schedule!.tripList).toEqual([TRIP]);
+      expect(screen.getByTestId('error-message')).toHaveTextContent('none');
+    });
+
     it('session: forwards UPSERT_TRIP and its undo (revert) to the server', async () => {
       mockJoin((_isCreator, cb) => {
         cb.onSyncInit('Mock Session', { schedule: TRIP_SCHEDULE, envConfig: ENV_CONFIG, currentView: 'worker' }, []);

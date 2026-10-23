@@ -3,7 +3,7 @@ import { ScheduleData, PlanFlexibility } from '../types/schedule';
 import { EnvConfig } from '../types/envConfig';
 import { MAX_UNDO_STACK } from '../config/appConfig';
 import { generateDateRange } from '../utils/dateUtils';
-import { withTripIds } from '../utils/tripIds';
+import { isValidTrip, withTripIds } from '../utils/tripIds';
 
 function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
   const existingIds = new Set(existing.map(x => x.id));
@@ -425,7 +425,7 @@ export function reducer(state: AppState, action: ActionType): AppState {
     case 'UPSERT_TRIP': {
       if (!state.schedule) return state;
       const trip = action.payload;
-      if (!trip.worker || !trip.region || trip.startDate >= trip.endDate) return state;
+      if (!isValidTrip(trip)) return state;
       const list = state.schedule.tripList ?? [];
       const index = list.findIndex(t => t._id === trip._id);
       const tripList = index >= 0 ? list.map((t, i) => (i === index ? trip : t)) : [...list, trip];
