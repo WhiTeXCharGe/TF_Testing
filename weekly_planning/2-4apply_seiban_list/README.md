@@ -35,7 +35,7 @@ The colour of the seiban cell tells what to do with a row:
 | other | unknown | skipped, listed in the report |
 
 For every valid white row:
-1. The customer, fab and region are found or added in the EnvConfig (matched by name; the same fab name under another customer is another fab). An empty Region is taken from `搬入先テーブル`.
+1. The customer, fab and region are found or added in the EnvConfig (matched by name; the same fab name under another customer is another fab). The region is the column `エリア` of the seiban list (older workbooks: `Region`). An empty one is taken from `搬入先テーブル` (its `Area` column; older workbooks: `Region`).
 2. The process template (`工程選択`) is matched to a workflow with the same operations and minimum / maximum workers. If there is none, a new workflow `wf<n>` (`wf<n>p<P>`, `wf<n>p<P>o<K>`) is created and the workers get skills for its operations (the highest level of the operations with the same work name).
 3. One workflow task is added with the next free id `e<n>`: a phase task per process of the template (start and end date from the row) and an operation task per work (man-hours from the template).
 

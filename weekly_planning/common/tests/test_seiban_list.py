@@ -339,6 +339,88 @@ class ModuleSites(unittest.TestCase):
         self.assertIn("Region", str(cm.exception))
 
 
+class AreaColumn(unittest.TestCase):
+    """The workbook of 2026/11: the region column of 製番リスト / 計画対象 is called エリア and holds the value of the "Area" column
+    of the delivery site table (which still has a coarser column "Region" as well)."""
+
+    PLAN = ["登録日時", "製番", "装置名称", "顧客", "Fab", "エリア", "出荷日", "搬入予定日", "完了予定日", "工程選択",
+            "工程1_開始可能日", "工程1_終了期限日"]
+    MASTER = ["計画対象", "製番", "装置名称", "顧客", "Fab", "エリア", "出荷日", "搬入予定日", "完了予定日", "工程選択"]
+    SITES = ["搬入先", "顧客", "Fab", "Region", "国", "Area", "備考"]
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.addCleanup(self.td.cleanup)
+        self.path = Path(self.td.name) / "list.xlsx"
+
+    def book(self, master_rows=(), plan_rows=(), sites=None, master_header=None, plan_header=None, site_header=None):
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "製番リスト"
+        ws.append(master_header or self.MASTER)
+        for r in master_rows:
+            ws.append(r)
+        plan = wb.create_sheet("計画対象")
+        plan.append(plan_header or self.PLAN)
+        for r in plan_rows:
+            plan.append(r)
+        if sites is not None:
+            s = wb.create_sheet("搬入先テーブル")
+            s.append(site_header or self.SITES)
+            for r in sites:
+                s.append(r)
+        wb.save(self.path)
+        return self.path
+
+    @staticmethod
+    def master(code="530N00001A", area="City X", customer="Cust A", fab="Fab A"):
+        return [True, code, "Tool_X", customer, fab, area, None, None, None, "工程テンプレート1"]
+
+    @staticmethod
+    def plan(code="530N00001A", area="City X"):
+        return [datetime(2026, 11, 1), code, "Tool_X", "Cust A", "Fab A", area, None, None, None, "工程テンプレート1",
+                datetime(2026, 12, 1), datetime(2026, 12, 10)]
+
+    def test_the_area_column_of_the_master_sheet_is_the_region(self):
+        got, warnings = sl.read_module_sites(self.book(master_rows=[self.master()]))
+        self.assertEqual({"customer": "Cust A", "fab": "Fab A", "region": "City X"}, got["530N00001A"])
+        self.assertEqual([], warnings)
+
+    def test_the_area_column_of_the_plan_sheet_is_the_region(self):
+        data = sl.read_seiban_list(self.book(plan_rows=[self.plan()]))
+        self.assertEqual("City X", data.rows[0].region)
+
+    def test_an_empty_area_comes_from_the_area_of_the_site_table_not_from_its_region(self):
+        path = self.book(master_rows=[self.master(area=None)], plan_rows=[self.plan(area=None)],
+                         sites=[["site", "Cust A", "Fab A", "Broad Region", "Country", "City S", None]])
+        got, _ = sl.read_module_sites(path)
+        self.assertEqual("City S", got["530N00001A"]["region"])
+        data = sl.read_seiban_list(path)
+        self.assertEqual("City S", data.site_region("Cust A", "Fab A"))
+        self.assertEqual([], data.warnings and [w for w in data.warnings if "搬入先テーブル" in w])
+
+    def test_two_sites_of_one_fab_in_the_same_broad_region_but_other_areas_are_reported(self):
+        sites = [["a", "Cust A", "Fab A", "Broad", "C", "City 1", None], ["b", "Cust A", "Fab A", "Broad", "C", "City 2", None]]
+        data = sl.read_seiban_list(self.book(sites=sites))
+        self.assertEqual("City 1", data.site_region("Cust A", "Fab A"))
+        self.assertTrue([w for w in data.warnings if "City 1" in w and "City 2" in w], data.warnings)
+
+    def test_the_header_may_also_be_area_in_latin_letters(self):
+        header = [("Area" if h == "エリア" else h) for h in self.MASTER]
+        got, _ = sl.read_module_sites(self.book(master_rows=[self.master()], master_header=header))
+        self.assertEqual("City X", got["530N00001A"]["region"])
+
+    def test_a_workbook_without_either_column_names_both_in_the_message(self):
+        header = [h for h in self.MASTER if h != "エリア"]
+        with self.assertRaises(sl.SeibanListError) as cm:
+            sl.read_module_sites(self.book(master_header=header))
+        self.assertIn("エリア", str(cm.exception))
+        self.assertIn("Region", str(cm.exception))
+        plan_header = [h for h in self.PLAN if h != "エリア"]
+        with self.assertRaisesRegex(sl.SeibanListError, "エリア"):
+            sl.read_seiban_list(self.book(plan_header=plan_header))
+
+
 class MatchKey(unittest.TestCase):
     def test_key_ignores_spaces_width_and_case(self):
         self.assertEqual(match_key("Cust"), match_key("Cust "))

@@ -3,9 +3,12 @@ The seiban list workbook (read by tools 2-4 and 2-2-3).  Nothing is decided here
 everything that looks wrong is kept as text in `problems`, so the caller can skip a row and put the reason into its report.
 
 Sheets (names are the defaults of the constants below):
-  製番リスト         every module with customer / Fab / Region (tool 2-2-3 only: read_module_sites)
+  製番リスト         every module with customer / Fab / region (tool 2-2-3 only: read_module_sites)
   計画対象          the rows to handle (one seiban per row; the colour of the seiban cell says add / keep / delete)
-  搬入先テーブル     delivery sites: customer, Fab, Region (used to fill an empty Region)
+  搬入先テーブル     delivery sites: customer, Fab, region (used to fill an empty region)
+
+The region of a module is the column エリア of 製番リスト / 計画対象 (older workbooks: Region).  The site table of the newer
+workbooks has the column "Area" for it and also a coarser column "Region", which is then not used.
   工程テンプレート<N> one sheet per process template: process number, work number, work name, man-hours, min / max workers
                     (tool 2-2-3 reads only these, with read_templates)
 
@@ -33,6 +36,10 @@ WHITE_RGB, GREY_RGB, PINK_RGB = "FFFFFF", "D9D9D9", "FFDCE6"
 COLOUR_KIND = {WHITE_RGB: ADD, GREY_RGB: KEEP, PINK_RGB: DELETE}
 
 BLANK_RUN_LIMIT = 100      # the sheet stops after this many empty rows in a row (formatting can make a sheet "very long")
+
+# the header of the region column, the one that wins first
+REGION_HEADERS = ("エリア", "Area", "Region")         # 製番リスト and 計画対象
+SITE_REGION_HEADERS = ("Area", "エリア", "Region")    # 搬入先テーブル: its エリア name is "Area"; "Region" there is a coarser grouping
 
 _TEMPLATE_NO = re.compile(re.escape(TEMPLATE_PREFIX) + r"\s*(\d+)")
 _PROCESS_HEADER = re.compile(r"工程(\d+)_(開始可能日|終了期限日)")
@@ -172,6 +179,14 @@ def _need(headers, names, where):
     return {n: headers[match_key(n)] for n in names}
 
 
+def _region_column(headers, names, where):
+    """The index of the region column: the first of `names` that the sheet has."""
+    for name in names:
+        if match_key(name) in headers:
+            return headers[match_key(name)]
+    raise SeibanListError(f"{where}: column {' / '.join(names)} not found in the first row")
+
+
 def _cell(row, idx):
     return row[idx] if idx is not None and idx < len(row) else None
 
@@ -207,7 +222,8 @@ def _read_plan(ws, blank_run_limit):
     if first is None:
         raise SeibanListError(f"sheet {ws.title}: empty")
     headers = _headers(first)
-    col = _need(headers, ["製番", "顧客", "Fab", "Region", "工程選択"], f"sheet {ws.title}")
+    col = _need(headers, ["製番", "顧客", "Fab", "工程選択"], f"sheet {ws.title}")
+    region_col = _region_column(headers, REGION_HEADERS, f"sheet {ws.title}")
     process_cols = {}
     for key, idx in headers.items():
         m = _PROCESS_HEADER.fullmatch(unicodedata.normalize("NFKC", key))
@@ -253,7 +269,7 @@ def _read_plan(ws, blank_run_limit):
                 problems.append(f"process {n} end: {p2}")
             phases[n] = (start, end)
         out.append(PlanRow(excel_row, kind, colour, code, raw_code,
-                           _text(_value(row, col["顧客"])), _text(_value(row, col["Fab"])), _text(_value(row, col["Region"])),
+                           _text(_value(row, col["顧客"])), _text(_value(row, col["Fab"])), _text(_value(row, region_col)),
                            template, template_text, phases, problems))
     return out
 
@@ -263,14 +279,15 @@ def _read_sites(ws, warnings):
     first = next(rows, None)
     headers = _headers(first) if first else {}
     try:
-        col = _need(headers, ["顧客", "Fab", "Region"], f"sheet {ws.title}")
+        col = _need(headers, ["顧客", "Fab"], f"sheet {ws.title}")
+        region_col = _region_column(headers, SITE_REGION_HEADERS, f"sheet {ws.title}")
     except SeibanListError as e:
         warnings.append(str(e))
         return []
     site_col = headers.get(match_key("搬入先"))
     sites, seen = [], {}
     for row in rows:
-        customer, fab, region = _text(_value(row, col["顧客"])), _text(_value(row, col["Fab"])), _text(_value(row, col["Region"]))
+        customer, fab, region = _text(_value(row, col["顧客"])), _text(_value(row, col["Fab"])), _text(_value(row, region_col))
         site = _text(_value(row, site_col))
         if not (site or customer or fab or region):
             continue
@@ -329,10 +346,10 @@ def _read_template(ws, number):
 # ----------------------------------------------------------------------------- entry points
 
 def read_module_sites(path, sheet=MASTER_SHEET, blank_run_limit=BLANK_RUN_LIMIT):
-    """Customer / Fab / Region of every module of the master list sheet (used by tool 2-2-3).
+    """Customer / Fab / region (column エリア) of every module of the master list sheet (used by tool 2-2-3).
 
     Returns ({code: {"customer", "fab", "region"}}, warnings).  The colour of a row and the 計画対象 flag are not looked at:
-    the sheet is only used to find where a module is.  An empty Region is taken from the delivery site table (same customer
+    the sheet is only used to find where a module is.  An empty region is taken from the delivery site table (same customer
     and Fab).  The first row of a module wins.  Raises SeibanListError when the sheet or one of its columns is missing."""
     wb = load_workbook(path, read_only=True, data_only=True)
     try:
@@ -342,13 +359,15 @@ def read_module_sites(path, sheet=MASTER_SHEET, blank_run_limit=BLANK_RUN_LIMIT)
         first = next(rows, None)
         if first is None:
             raise SeibanListError(f"sheet {sheet}: empty")
-        col = _need(_headers(first), ["製番", "顧客", "Fab", "Region"], f"sheet {sheet}")
+        headers = _headers(first)
+        col = _need(headers, ["製番", "顧客", "Fab"], f"sheet {sheet}")
+        region_col = _region_column(headers, REGION_HEADERS, f"sheet {sheet}")
         warnings = []
         sites = SeibanList([], _read_sites(wb[SITE_SHEET], warnings) if SITE_SHEET in wb.sheetnames else [], {}, [])
         out, blank_run = {}, 0
         for excel_row, row in enumerate(rows, start=2):
             raw = _text(_value(row, col["製番"]))
-            customer, fab, region = (_text(_value(row, col[k])) for k in ("顧客", "Fab", "Region"))
+            customer, fab, region = (_text(_value(row, i)) for i in (col["顧客"], col["Fab"], region_col))
             if not (raw or customer or fab or region):       # empty (other cells, such as the 計画対象 flag, may be filled in)
                 blank_run += 1
                 if blank_run >= blank_run_limit:
