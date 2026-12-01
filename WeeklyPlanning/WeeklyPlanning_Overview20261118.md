@@ -149,7 +149,7 @@ Two programs, split at the solver, so the user gives only two files:
 
 | Program | Runs | Status |
 |---|---|---|
-| `01_StartSchedule` | 2-2-3 → 2-4 → 2-5 → 2-6 | written; runs as a Python script and as an `.exe` (`01_StartSchedule/build_exe.py`) |
+| `01_StartSchedule` | 2-2-3 → 2-4 → 2-5 → 2-6 | written; runs as a Python script and as an `.exe` (`weekly_planning/build_exe.py`, which builds both exes with one command) |
 | `02_UpdateSchedule` | 3-1 → 3-2 → 3-3 | to be written by someone else, in `02_UpdateSchedule/` next to `01_StartSchedule/`, using the same `common` code |
 
 **What the user does:** open `01_StartSchedule`, pick the SU_Others workbook and the seiban list in a small window, press Start. Later, when the solver is done, run `02_UpdateSchedule`.
@@ -160,8 +160,8 @@ Two programs, split at the solver, so the user gives only two files:
 plan_assist/
 ├─ 01_StartSchedule.exe
 ├─ 02_UpdateSchedule.exe
-├─ plan_assist.config.txt        folders, online/local mode and address, solver minutes, year-specific sheet names
-├─ Weekly_planning/              a copy of the tools (so they can be updated without rebuilding the exe)
+├─ config/plan_assist.config.txt folders, online/local mode and address, solver minutes, year-specific sheet names
+├─ common/, 2-2-3..., ..., 3-3..., update_schedule/    the scripts (so they can be updated without rebuilding the exes)
 ├─ Master/                       first week only: skill workbook and EnvConfig_start.yaml
 └─ Work/
    └─ 20261117/                  one folder per week, named by the run date
@@ -181,6 +181,9 @@ plan_assist/
 - **Running a week again:** the old `steps/` and `logs/` are renamed (`steps_old_<time>`), never deleted. A week already sent to the solver asks first.
 - **No-send mode:** `--no-submit` (or `submit = false`) stops after the 03 files, for checking by hand.
 - **Command line** (no window): `python start_schedule.py --su-others <file> --seiban-list <file> [--no-submit] [--yes] [--date YYYYMMDD]`.
+
+### Files from SharePoint
+The SU_Others and the seiban list are shared by several planners, so they are meant to live on SharePoint. `01_StartSchedule` accepts a SharePoint link (or a path) for each of the two files and downloads a copy into `Work/<week>/input/`; it only reads, never renames or changes the SharePoint file. The sign-in is the user's own Microsoft account (asked once per run); the company's `tenant_id` / `client_id` are in `plan_assist.config.txt`. A file named `_SU_Others...` is refused (02_UpdateSchedule is writing its result). Code: `common/file_source.py` over `common/file_operation_sharepoint.py`. Not yet tried against a real SharePoint.
 
 ### Testing without the solver
 2-6 and 3-1 only need a server that speaks the solver API, not Timefold itself. `common/testing/stub_solver.py` is such a server (no solving), and a `run_info.json` can be prepared by hand for part 2. How, and what to write in the `config.txt` of 2-6 and 3-1: `WeeklyPlanning_TestWithoutTimefold20261119.md`.
@@ -203,7 +206,7 @@ Every tool is still a command line program with its own README, options and test
 
 ## 7. Things to know and open points
 
-- **The exe** (`01_StartSchedule.exe`, built with PyInstaller, one folder of about 80 MB) was tested on real input files without sending to the solver: same result as the Python program. It holds Python and the libraries; the tools are loaded from the `Weekly_planning` folder next to it, so a tool can be updated without a new build (a new library import needs one). It has no console: errors appear in a message box and in `plan_assist_error.txt`. `02_UpdateSchedule` has no exe yet.
+- **The exes** (`01_StartSchedule.exe` and `02_UpdateSchedule.exe`, built together with `python build_exe.py` in `weekly_planning`; PyInstaller, one folder each, about 180 MB in all). 01 was tested on real input files without sending to the solver (same result as the Python program); both windows open. They hold Python and the libraries; the scripts are loaded from the folders next to the exes, so a script can be updated without a new build (a new library import needs one). No console: errors appear in a message box and in `plan_assist_error.txt`. The window and messages of 01_StartSchedule are Japanese.
 - **`02_UpdateSchedule`** is not written; part 2 must write `FlexibleSchedule.yaml` and `EnvConfig.yaml` into the week folder, because that is how the next week finds its previous week.
 - **2-5 fixes a whole row** if any of its work is before the plan start, including the days after it. The earlier design split the row at the start date. Check with the author whether that is intended.
 - **3-2 drops a flexible trip** that has only Fixed module work inside; 3-3 then does not write its FI/FO.
