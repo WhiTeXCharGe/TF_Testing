@@ -11,13 +11,10 @@ import pandas as pd
 from openpyxl import load_workbook
 
 from .dates import to_ymd
-from .excel_colors import IGNORE_WHITE_TEXT, NO_BAR_COLORS, cell_color_hex, is_grey_cell, is_red_cell, load_theme_palette
+from .excel_colors import NO_BAR_COLORS, cell_color_hex, is_grey_cell, is_red_cell, load_theme_palette
 from .text import clean_text, extract_tool_code, norm_name, normalize_tool_code_in_text
+from .trips import read_mark
 from .worker_skills import split_slash
-
-
-# The text given to painted cells that follow an FI mark without any text of their own (they are a bar all the same).
-FI_BAR_TEXT = "FI（記載なし）"
 
 
 def find_date_header_ws(ws, max_scan_rows=12):
@@ -147,6 +144,24 @@ def read_skill_reference(wb, sheet_name):
     return out
 
 
+def _painted_run_before(row_cells, column, open_columns, theme_palette):
+    """The date columns of the painted cells without text that lead up to `column` (left to right): they all have the fill
+    colour of the cell next to `column`. open_columns: the date columns of this row that are not part of a bar yet."""
+    run, colour = [], None
+    c = column - 1
+    while c in open_columns:
+        cell = row_cells[c - 1]
+        here = cell_color_hex(cell, theme_palette)
+        has_text = isinstance(cell.value, str) and cell.value.strip() != ""
+        if (has_text or not here or here in NO_BAR_COLORS or (colour and here != colour)
+                or is_red_cell(cell) or is_grey_cell(cell)):
+            break
+        run.append(c)
+        colour = here
+        c -= 1
+    return run[::-1]
+
+
 def parse_su_others(path: str, sheet_names=("予定表_2026",), date_filter=None, skill_sheet=None,
                     workbook=None, skill_reference=None):
     """workbook: an already loaded openpyxl workbook of `path` (default: load it).
@@ -189,6 +204,7 @@ def parse_su_others(path: str, sheet_names=("予定表_2026",), date_filter=None
     worker_description = {}
     continued_cells = []       # (wid, dt) of blank cells read as part of the bar before them (see below)
     fi_bar_cells = []          # (wid, dt) of painted blank cells after an FI that became a bar of their own
+    fo_bar_cells = []          # (wid, dt) of painted blank cells before an FO that became a bar of their own
 
     plan_start = None
     plan_end = None
@@ -289,10 +305,13 @@ def parse_su_others(path: str, sheet_names=("予定表_2026",), date_filter=None
                     worker_description[wid] = desc
 
             # A bar is often written in its first cell only: the next days are blank but have the same fill colour. Those blank
-            # cells belong to the bar, so they get its text. `bar` = (text, colour, column) of the last cell with text.
-            # Painted blank cells straight after an FI mark are a bar too, although it has no text at all: the worker is booked.
-            # `fi_col` = the column of that FI mark.
+            # cells belong to the bar, so they get its text. `bar` = (text, colour, column, no_text) of the last cell of the bar.
+            # Painted blank cells straight after an FI mark are a bar too, although it has no text at all: the worker is booked,
+            # and the colour code (e.g. "FCA2A2") is the name of such a bar. `fi_col` = the column of that FI mark.
+            # The same holds for painted blank cells that lead up to an FO mark.
+            # A mark is whatever read_mark() takes for one, so that every FI / FO which makes a trip works this way.
             bar = fi_col = None
+            open_columns = set(date_cols)       # the date columns of this row that are not part of a bar yet
             for c in date_cols:
                 dt = dt_by_col[c]
                 cell = row_cells[c - 1]
@@ -303,27 +322,38 @@ def parse_su_others(path: str, sheet_names=("予定表_2026",), date_filter=None
                     continue
 
                 val = cell.value
-                text = normalize_tool_code_in_text(val.strip()) if isinstance(val, str) else ""
+                mark = read_mark(val)
 
-                if text.upper() in IGNORE_WHITE_TEXT:
+                if mark:                        # "FI", "FO" or "FO/FI": the mark itself is not a task
                     bar = None
-                    fi_col = c if "FI" in text.upper() else None
+                    fi_col = c if mark != "FO" else None
+                    if mark != "FI":
+                        for k in _painted_run_before(row_cells, c, open_columns, theme_palette):
+                            booked = (wid, dt_by_col[k])
+                            if booked in worker_date_map or booked in worker_personal_map:
+                                continue        # another row of the same worker says what is done that day
+                            colour = cell_color_hex(row_cells[k - 1], theme_palette)
+                            worker_date_map[booked] = worker_color_map[booked] = colour
+                            fo_bar_cells.append(booked)
                     continue
 
+                text = normalize_tool_code_in_text(val.strip()) if isinstance(val, str) else ""
                 color = cell_color_hex(cell, theme_palette)
                 if text:
-                    bar = (text, color, c)
+                    bar = (text, color, c, False)
                 elif bar and color and color not in NO_BAR_COLORS and color == bar[1] and c == bar[2] + 1:
-                    text = bar[0]
-                    bar = (text, color, c)
-                    (fi_bar_cells if text == FI_BAR_TEXT else continued_cells).append((wid, dt))
+                    text, no_text = bar[0], bar[3]
+                    bar = (text, color, c, no_text)
+                    (fi_bar_cells if no_text else continued_cells).append((wid, dt))
                 elif fi_col == c - 1 and color and color not in NO_BAR_COLORS and not is_grey_cell(cell):
-                    text = FI_BAR_TEXT
-                    bar = (text, color, c)          # the next cells of this colour continue it like any bar
+                    text = color
+                    bar = (text, color, c, True)    # the next cells of this colour continue it like any bar
                     fi_bar_cells.append((wid, dt))
                 else:
                     bar = None
                 fi_col = None
+                if text:
+                    open_columns.discard(c)
 
                 if is_grey_cell(cell):
                     if text and extract_tool_code(text):
@@ -366,4 +396,5 @@ def parse_su_others(path: str, sheet_names=("予定表_2026",), date_filter=None
         "worker_skill_raw": worker_skill_raw, "worker_status": worker_status,
         "worker_in_skill_sheet": worker_in_skill_sheet,
         "worker_description": worker_description, "continued_cells": continued_cells, "fi_bar_cells": fi_bar_cells,
+        "fo_bar_cells": fo_bar_cells,
     }

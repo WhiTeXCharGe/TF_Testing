@@ -20,8 +20,6 @@ GREY_INDEXED = {15, 22, 23, 24, 25, 26, 27, 28, 29}
 RED_INDEXED = {10}
 
 
-IGNORE_WHITE_TEXT = {"FI", "FO", "FO/FI", "FI/FO"}
-
 # A blank cell with one of these fill colours is background, not part of the bar before it (white is Excel's "no colour" that
 # some cells carry explicitly).
 NO_BAR_COLORS = {"FFFFFF"}

@@ -214,14 +214,16 @@ class PaintedCellsAfterFi(unittest.TestCase):
 
     def setUp(self):
         k1 = name_key("山田 太郎")
-        bar = {(k1, d): "FI（記載なし）" for d in days("2026/12/14", "2026/12/18")}
+        bar = {(k1, d): "FCA2A2" for d in days("2026/12/14", "2026/12/18")}
         self.out = ps.prepare(prev_flexible(), prev_env(),
-                              sheet(date_map=bar, personal_map={}, fifo={k1: {"2026/12/13": "FI"}}, fi_bar_cells=5),
+                              sheet(date_map=bar, color_map=dict(bar), personal_map={}, fifo={k1: {"2026/12/13": "FI"}},
+                                    fi_bar_cells=5, blank_bar_cells=set(bar)),
                               SEIBAN, "2026/10/10", default_trip_region=ps.NEUTRAL_REGION_ID)
         self.sch = self.out["schedule"]["schedule"]
 
-    def test_the_cells_are_a_misc_task_with_a_fixed_row(self):
-        task = next(t for t in self.sch["misc_task_list"] if t["name"] == "FI（記載なし）")
+    def test_the_cells_are_a_misc_task_named_by_the_colour_with_a_fixed_row(self):
+        task = next(t for t in self.sch["misc_task_list"] if t["name"] == "FCA2A2")
+        self.assertEqual(("misc_other_1", "r_other", "FCA2A2"), (task["id"], task["region"], task["color_code"]))
         row_ = next(r for r in self.sch["assignment_list"] if r["operation_task"] == task["id"])
         self.assertEqual(("w007", "2026/12/14", "2026/12/18", "Fixed"),
                          (row_["worker"], row_["start_date"], row_["end_date"], row_["plan_flexibility"]))
@@ -233,6 +235,82 @@ class PaintedCellsAfterFi(unittest.TestCase):
 
     def test_it_is_reported(self):
         self.assertTrue([line for line in self.out["report"] if "5 painted cells without any text after an FI" in line])
+
+
+class PaintedCellsBeforeFo(unittest.TestCase):
+    """Painted cells without text followed by FO: the cells are a misc task, and the trip starts with the bar."""
+
+    def setUp(self):
+        k1 = name_key("山田 太郎")
+        bar = {(k1, d): "FCA2A2" for d in days("2026/12/14", "2026/12/18")}
+        self.out = ps.prepare(prev_flexible(), prev_env(),
+                              sheet(date_map=bar, color_map=dict(bar), personal_map={}, fifo={k1: {"2026/12/19": "FO"}},
+                                    fo_bar_cells=5, blank_bar_cells=set(bar)),
+                              SEIBAN, "2026/10/10", default_trip_region=ps.NEUTRAL_REGION_ID)
+        self.sch = self.out["schedule"]["schedule"]
+
+    def test_the_trip_starts_with_the_bar_instead_of_on_the_fo_day(self):
+        trips = next(t for t in self.sch["trip_list"] if t["worker"] == "w007")["trips"]
+        self.assertIn(("2026/12/14", "2026/12/19"), [(t["start_date"], t["end_date"]) for t in trips])
+
+    def test_it_is_reported(self):
+        self.assertTrue([line for line in self.out["report"] if "5 painted cells without any text before an FO" in line])
+
+
+class ColourCodeNames(unittest.TestCase):
+    """The name of a bar without text is a colour code, so no fab name may be found in it."""
+
+    def trip_region(self, label, blank):
+        k1 = name_key("山田 太郎")
+        env = prev_env()
+        env["environment"]["fab_list"].append({"id": "f9", "name": "F15", "region": "r1", "customer_company": "c1",
+                                               "unavailable_dates": []})
+        cells = {(k1, d): label for d in days("2026/12/14", "2026/12/18")}
+        out = ps.prepare(prev_flexible(), env,
+                         sheet(date_map=cells, personal_map={}, fifo={k1: {"2026/12/13": "FI", "2026/12/19": "FO"}},
+                               blank_bar_cells=set(cells) if blank else set()),
+                         SEIBAN, "2026/10/10", default_trip_region=ps.NEUTRAL_REGION_ID)
+        trips = next(t for t in out["schedule"]["schedule"]["trip_list"] if t["worker"] == "w007")["trips"]
+        return next(t["region"] for t in trips if t["start_date"] == "2026/12/13")
+
+    def test_a_colour_code_that_contains_a_fab_name_does_not_give_the_trip_a_region(self):
+        self.assertEqual(ps.NEUTRAL_REGION_ID, self.trip_region("FF15A0", blank=True))
+
+    def test_a_fab_name_written_by_the_planner_still_does(self):
+        self.assertEqual("r1", self.trip_region("F15 work", blank=False))
+
+
+class BarsOfTheWorkbook(unittest.TestCase):
+    def test_read_sheet_books_the_bar_before_fo_and_counts_it(self):
+        import tempfile
+        import warnings
+        from datetime import datetime, timedelta
+        from openpyxl import Workbook
+        from openpyxl.styles import PatternFill
+
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "予定表_2026"
+        ws.cell(2, 1, "企業名")
+        ws.cell(2, 2, "姓名")
+        ws.cell(3, 1, "CompanyA")
+        ws.cell(3, 2, "山田 太郎")
+        for n in range(4):
+            ws.cell(1, 3 + n, datetime(2026, 12, 14) + timedelta(n))
+        for column in (4, 5):
+            ws.cell(3, column).fill = PatternFill(fill_type="solid", fgColor="FFFCA2A2")
+        ws.cell(3, 6, "FO")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "su.xlsx")
+            wb.save(path)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                read = ps.read_sheet(path, ["予定表_2026"], None)
+        k1 = name_key("山田 太郎")
+        self.assertEqual({(k1, "2026/12/15"): "FCA2A2", (k1, "2026/12/16"): "FCA2A2"}, read["date_map"])
+        self.assertEqual({(k1, "2026/12/15"), (k1, "2026/12/16")}, read["blank_bar_cells"])
+        self.assertEqual(2, read["fo_bar_cells"])
+        self.assertEqual({k1: {"2026/12/17": "FO"}}, read["fifo"])
 
 
 def days(first, last):
@@ -253,6 +331,48 @@ class FiFoRepairInPrepare(unittest.TestCase):
         self.assertEqual("r_other", trips["2026/12/10"]["region"])
         self.assertEqual(0, out["stats"]["trips_skipped"])
         self.assertEqual(1, out["stats"]["trips_repaired"])
+
+
+class TripsFilledInFromTheWork(unittest.TestCase):
+    """A missing FI / FO is filled in from the work next to the other mark: up to 7 days apart and of the same region."""
+
+    def trips(self, cells, fifo):
+        k1 = name_key("山田 太郎")
+        s = sheet(date_map={(k1, d): text for d, text in cells.items()}, personal_map={}, fifo={k1: fifo})
+        out = ps.prepare(prev_flexible(), prev_env(), s, SEIBAN, "2026/10/10", default_trip_region=ps.NEUTRAL_REGION_ID)
+        found = next(t for t in out["schedule"]["schedule"]["trip_list"] if t["worker"] == "w007")["trips"]
+        return [(t["start_date"], t["end_date"], t["region"]) for t in found]
+
+    def test_work_7_days_later_belongs_to_the_trip_work_8_days_later_does_not(self):
+        self.assertEqual([("2026/12/13", "2026/12/21", "r_other")],
+                         self.trips({"2026/12/14": "work", "2026/12/21": "other work"}, {"2026/12/13": "FI"}))
+        self.assertEqual([("2026/12/13", "2026/12/14", "r_other")],
+                         self.trips({"2026/12/14": "work", "2026/12/22": "other work"}, {"2026/12/13": "FI"}))
+
+    def test_the_same_task_may_go_on_14_days_later_but_not_15(self):
+        self.assertEqual([("2026/12/13", "2026/12/28", "r_other")],
+                         self.trips({"2026/12/14": "work", "2026/12/28": "work"}, {"2026/12/13": "FI"}))
+        self.assertEqual([("2026/12/13", "2026/12/14", "r_other")],
+                         self.trips({"2026/12/14": "work", "2026/12/29": "work"}, {"2026/12/13": "FI"}))
+
+    def test_the_same_module_code_is_the_same_task_whatever_else_the_bar_says(self):
+        self.assertEqual([("2026/12/13", "2026/12/25", "r1")],
+                         self.trips({"2026/12/14": CODE_A + " 新規", "2026/12/25": "CustA " + CODE_A}, {"2026/12/13": "FI"}))
+
+    def test_a_module_of_another_region_is_not_connected(self):
+        self.assertEqual([("2026/12/13", "2026/12/14", "r1")],
+                         self.trips({"2026/12/14": CODE_A, "2026/12/17": CODE_D}, {"2026/12/13": "FI"}))
+        self.assertEqual([("2026/12/17", "2026/12/18", "r1")],
+                         self.trips({"2026/12/14": CODE_D, "2026/12/17": CODE_A}, {"2026/12/18": "FO"}))
+
+    def test_a_bar_with_a_fab_name_of_another_region_is_not_connected(self):
+        self.assertEqual([("2026/12/13", "2026/12/14", "r1")],
+                         self.trips({"2026/12/14": "FabA work", "2026/12/17": "FabB work"}, {"2026/12/13": "FI"}))
+
+    def test_the_same_region_and_work_without_a_region_are_connected(self):
+        self.assertEqual([("2026/12/13", "2026/12/20", "r1")],
+                         self.trips({"2026/12/14": CODE_A, "2026/12/17": "training", "2026/12/20": "FabA work"},
+                                    {"2026/12/13": "FI"}))
 
 
 class CellNames(unittest.TestCase):

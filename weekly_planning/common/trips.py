@@ -8,6 +8,8 @@ import re
 import unicodedata
 from datetime import datetime
 
+from .text import match_key, tool_code
+
 
 def flatten_trips(trip_list):
     """[{worker, trip}] from the nested form ({worker, trips:[...]}) and the flat form ({worker, start_date, ...})."""
@@ -68,51 +70,67 @@ def read_mark(text):
     return None
 
 
+def task_key(text):
+    """What makes two bars the same task: their module code (製番), else their words (case, width and spaces ignored)."""
+    return tool_code(text) or match_key(text)
+
+
 def _day(s):
     return datetime.strptime(s, "%Y/%m/%d").date()
 
 
-def _run_end(start, upto, activity, max_gap, window_end):
-    """Last day of the run of busy days that continues after `start` (gaps up to max_gap days), before `upto`."""
-    cur = start
-    for x in activity:
-        if x <= start or (upto is not None and x >= upto):
-            continue
-        if (_day(x) - _day(cur)).days > max_gap:
+def _walk(marked_day, busy_days, max_gap, same_task_gap, regions, tasks):
+    """Follows busy_days (listed from the marked day outwards) as one run. The next day belongs to the run when it is at
+    most max_gap days away (same_task_gap days when it goes on with the task the run had last) and its work is not of
+    another region than the run's (that of its first day with a known one).
+    Returns (the last day reached, True when work of another region stopped the run)."""
+    cur, region, task = marked_day, None, None
+    for x in busy_days:
+        limit = same_task_gap if task and tasks.get(x) == task else max_gap
+        if abs((_day(x) - _day(cur)).days) > limit:
             break
-        cur = x
-    return cur
+        here = regions.get(x)
+        if here and region and here != region:
+            return cur, True
+        cur, region, task = x, region or here, tasks.get(x) or task
+    return cur, False
 
 
-def _run_start(end, lower, activity, max_gap, window_start):
-    """First day of the run of busy days that leads up to `end` (gaps up to max_gap days), after `lower`."""
-    cur = end
-    for x in reversed(activity):
-        if x >= end or (lower is not None and x <= lower):
-            continue
-        if (_day(cur) - _day(x)).days > max_gap:
-            break
-        cur = x
-    if lower is None and window_start and (_day(cur) - _day(window_start)).days <= max_gap:
-        cur = window_start        # the sheet starts while the worker is already away: the trip began before it
-    return cur
+def _run_end(start, upto, activity, rules):
+    """Last day of the run of busy days that continues after `start`, before `upto` (rules: the limits of _walk)."""
+    return _walk(start, [x for x in activity if x > start and (upto is None or x < upto)], **rules)[0]
 
 
-def pair_fifo_repaired(marks, activity, window=(None, None), max_gap=14, dup_days=2, chain_days=3):
+def _run_start(end, lower, activity, window_start, rules):
+    """First day of the run of busy days that leads up to `end`, after `lower` (rules: the limits of _walk)."""
+    before = [x for x in reversed(activity) if x < end and (lower is None or x > lower)]
+    first, other_region = _walk(end, before, **rules)
+    if lower is None and not other_region and window_start and (_day(first) - _day(window_start)).days <= rules["max_gap"]:
+        first = window_start        # the sheet starts while the worker is already away: the trip began before it
+    return first
+
+
+def pair_fifo_repaired(marks, activity, window=(None, None), max_gap=7, dup_days=2, chain_days=3, regions=None,
+                       tasks=None, same_task_gap=14):
     """
     Like pair_fifo, but every FI / FO that has no partner is repaired from the days the worker is busy in the sheet.
     marks: {date: 'FI'|'FO'|'FO/FI'} of one worker; activity: that worker's busy dates (any text in the sheet), window: first and
-    last date of the sheet.  Returns ([(start, end)], [note]).
+    last date of the sheet; regions: {date: region} of the busy days whose region is known; tasks: {date: task_key() of the
+    work of that day}.  Returns ([(start, end)], [note]).
       FI right after FI or FO right after FO (<= dup_days apart, nothing busy between) .. one mark: the first FI, the last FO
       FI without FO (next FI or end of the sheet) .. ends on the last day of the busy run after the FI
       FO without FI (previous FO or start of the sheet) .. starts on the first day of the busy run before the FO
       FI, work, FI / FO, work, FO in a chain: a trip may end and the next one start on the SAME date (FI = FO date).
         FO after an FO: if the busy run starts within chain_days of the previous FO, the trip starts on the previous FO's date
         FI before an FI: if the next FI is within chain_days of the end of the busy run, the trip ends on that FI's date
-    A busy run may have gaps of up to max_gap days.  Repaired trips are listed in the notes as INFERRED.
+    A busy run may have gaps of up to max_gap days, or of up to same_task_gap days where the same task goes on after the
+    gap.  It holds the work of one region only: it stops before work of another one (days without a known region belong to
+    any run).  The two chain rules above do not reach over such work.
+    Repaired trips are listed in the notes as INFERRED.
     """
     activity = sorted(set(activity))
-    w_start, w_end = window
+    rules = {"max_gap": max_gap, "same_task_gap": max(max_gap, same_task_gap), "regions": regions or {}, "tasks": tasks or {}}
+    w_start = window[0]
     seq = []
     notes = []
     for d, k in _mark_events(marks):
@@ -130,8 +148,8 @@ def pair_fifo_repaired(marks, activity, window=(None, None), max_gap=14, dup_day
     for d, k in seq:
         if k == "FI":
             if open_fi is not None:
-                end = _run_end(open_fi, d, activity, max_gap, w_end)
-                if (_day(d) - _day(end)).days <= chain_days:
+                end = _run_end(open_fi, d, activity, rules)
+                if (_day(d) - _day(end)).days <= chain_days and not any(end < x < d for x in activity):
                     end = d       # the next trip starts right after the busy run: same date for FO and FI
                     notes.append(f"INFERRED end {end} of the trip from FI {open_fi} (the next FI {d} is the same date)")
                 else:
@@ -140,8 +158,9 @@ def pair_fifo_repaired(marks, activity, window=(None, None), max_gap=14, dup_day
                 boundary, boundary_is_fo = end, False
             open_fi = d
         elif open_fi is None:
-            start = _run_start(d, boundary, activity, max_gap, w_start)
-            if boundary_is_fo and boundary is not None and (_day(start) - _day(boundary)).days <= chain_days:
+            start = _run_start(d, boundary, activity, w_start, rules)
+            if (boundary_is_fo and boundary is not None and (_day(start) - _day(boundary)).days <= chain_days
+                    and not any(boundary < x < start for x in activity)):
                 start = boundary  # FO, work, FO: the second trip starts on the date of the first FO
                 notes.append(f"INFERRED start {start} of the trip to FO {d} (same date as the previous FO)")
             else:
@@ -152,7 +171,7 @@ def pair_fifo_repaired(marks, activity, window=(None, None), max_gap=14, dup_day
             trips.append((open_fi, d))
             open_fi, boundary, boundary_is_fo = None, d, True
     if open_fi is not None:
-        end = _run_end(open_fi, None, activity, max_gap, w_end)
+        end = _run_end(open_fi, None, activity, rules)
         trips.append((open_fi, end))
         notes.append(f"INFERRED end {end} of the trip from FI {open_fi} (no FO after it)")
     return trips, notes

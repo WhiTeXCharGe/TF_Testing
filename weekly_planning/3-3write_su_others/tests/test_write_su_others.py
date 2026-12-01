@@ -305,6 +305,14 @@ class Trips(unittest.TestCase):
         self.assertEqual([(5, 19)], clears)                      # old FO on 12/10 goes, FI on 12/05 stays
         self.assertEqual([(5, 21, "FO")], sets)
 
+    def test_the_same_task_after_a_break_belongs_to_the_trip_of_the_fi_before_it(self):
+        # FI 12/02, the task, 12 empty-day gap, the task again up to the next FI: that FI also ends the first trip, so it stays
+        marks = {(5, 11): "FI", (5, 29): "FI", (5, 34): "FO"}
+        texts = {"2026/12/02": "FI", "2026/12/03": "task", "2026/12/20": "FI", "2026/12/25": "FO"}
+        texts.update({f"2026/12/{n:02d}": "task" for n in range(15, 20)})
+        clears, _sets, _ = self.plan([], remove=[("2026/12/20", "2026/12/25")], marks=marks, texts=texts)
+        self.assertEqual([(5, 34)], clears)
+
     def test_a_mark_that_belongs_to_another_trip_of_the_sheet_is_protected(self):
         # sheet: flexible trip 12/05-12/10 (to remove) and a Fixed trip 12/10-12/18 that starts on the same date (one FO mark)
         marks = {(5, 14): "FI", (5, 19): "FO", (5, 27): "FO"}

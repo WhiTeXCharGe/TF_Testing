@@ -44,7 +44,7 @@ from common.cell_names import cell_name_key   # noqa: E402
 from common.dates import ymd   # noqa: E402
 from common.flexible_schedule import read_prev_flexible   # noqa: E402
 from common.text import match_key, name_key, tool_code   # noqa: E402
-from common.trips import pair_fifo, pair_fifo_repaired, read_mark   # noqa: E402
+from common.trips import pair_fifo, pair_fifo_repaired, read_mark, task_key   # noqa: E402
 from common.worker_skills import DEFAULT_ROLE_LEVEL, STATUS_TO_TYPE, parse_worker_skills, role_skills   # noqa: E402
 from common.yaml_io import dump_yaml, load_yaml   # noqa: E402
 
@@ -149,14 +149,38 @@ def decide_trips(prev_trips, sheet_pairs):
     return {"kept": kept, "changed": changed, "fixed": fixed}
 
 
-def infer_trip_region(worker_key, start, end, worker_code_days, code_region, worker_text_days=None, fab_region=None):
-    """Region of a trip from what the worker does strictly between FI and FO.
+def label_region(text, fab_region):
+    """Region id of the fab named in a bar label (fab_region: {NFKC upper fab name: region id}; the longest name wins)."""
+    t = unicodedata.normalize("NFKC", str(text)).upper()
+    hits = sorted((f for f in (fab_region or {}) if f in t), key=len, reverse=True)
+    return fab_region[hits[0]] if hits else None
+
+
+def work_regions(worker_text_days, code_region, fab_region):
+    """{worker_key: {date: region id}} of the work whose region is known: through its module code (製番), else through a
+    fab name in the bar label.  "Other" is not a region."""
+    out = defaultdict(dict)
+    for wk, texts in worker_text_days.items():
+        for d, text in texts.items():
+            region = code_region.get(tool_code(text)) or label_region(text, fab_region)
+            if region and region != NEUTRAL_REGION_ID:
+                out[wk][d] = region
+    return out
+
+
+def infer_trip_region(worker_key, start, end, worker_code_days, code_region, worker_text_days=None, fab_region=None,
+                      mark_days=()):
+    """Region of a trip from what the worker does between its first and last day, and on those two days when they hold no
+    FI / FO mark (mark_days): the first or last day of a trip whose mark is missing is a day of work.
     1. module codes of known regions (through 製番);  2. otherwise a fab name inside a bar label
     (fab_region: {NFKC upper fab name: region id}, names of 3+ characters, one region per name).
     Returns (region_id or None, note or None).  Several regions by label are not guessed."""
+    def counts(d):
+        return start <= d <= end and not (d in (start, end) and d in mark_days)
+
     seen = Counter()
     for d, code in worker_code_days.get(worker_key, {}).items():
-        if start < d < end and code in code_region:
+        if counts(d) and code in code_region:
             seen[code_region[code]] += 1
     if seen:
         if len(seen) == 1:
@@ -165,12 +189,11 @@ def infer_trip_region(worker_key, start, end, worker_code_days, code_region, wor
         return best, f"several regions between FI and FO {dict(seen)}; used {best}"
     by_label = Counter()
     for d, text in (worker_text_days or {}).get(worker_key, {}).items():
-        if not (start < d < end):
+        if not counts(d):
             continue
-        t = unicodedata.normalize("NFKC", str(text)).upper()
-        hits = sorted((f for f in (fab_region or {}) if f in t), key=len, reverse=True)
-        if hits:
-            by_label[fab_region[hits[0]]] += 1
+        region = label_region(text, fab_region)
+        if region:
+            by_label[region] += 1
     if len(by_label) == 1:
         region = next(iter(by_label))
         return region, f"region {region} taken from a fab name in the bar label (no module code of a known region)"
@@ -430,7 +453,7 @@ def build_worker_list(sheet_workers, worker_id_by_key, company_by_name, prev_env
 # ----------------------------------------------------------------------------- the whole preparation (pure)
 
 def prepare(prev_flex_doc, prev_env_doc, sheet, seiban_rows, today, default_trip_region=None, plan_range=None,
-            repair_fifo=True, max_gap_days=14, chain_days=3, seiban_warnings=(), templates=None,
+            repair_fifo=True, max_gap_days=7, chain_days=3, seiban_warnings=(), templates=None,
             default_skill_level=DEFAULT_ROLE_LEVEL):
     """
     sheet: {"workers": [{name, company_name, is_manager, work_skills {Mech/Elec/QC: level}, worker_type, unavailable, description}],
@@ -452,9 +475,13 @@ def prepare(prev_flex_doc, prev_env_doc, sheet, seiban_rows, today, default_trip
     module_cells = defaultdict(set)
     worker_code_days = defaultdict(dict)
     worker_text_days = defaultdict(dict)
+    worker_task_days = defaultdict(dict)
     display = {name_key(w["name"]): w["name"] for w in sheet["workers"]}
+    blank_bars = sheet.get("blank_bar_cells") or set()
     for (wk, d), text in sheet["date_map"].items():
-        worker_text_days[wk][d] = text
+        worker_task_days[wk][d] = task_key(text)
+        if (wk, d) not in blank_bars:      # their name is a colour code, not words: no fab name can be read from it
+            worker_text_days[wk][d] = text
         c = tool_code(text)
         if c:
             module_cells[c].add((wk, d))
@@ -464,7 +491,10 @@ def prepare(prev_flex_doc, prev_env_doc, sheet, seiban_rows, today, default_trip
                       f"part of that bar (a bar written in its first cell only)")
     if sheet.get("fi_bar_cells"):
         report.append(f"INFO: {sheet['fi_bar_cells']} painted cells without any text after an FI were read as a bar "
-                      f"(misc task {su_others.FI_BAR_TEXT!r}), so the worker is not free on those days")
+                      f"(misc task named by the colour code), so the worker is not free on those days")
+    if sheet.get("fo_bar_cells"):
+        report.append(f"INFO: {sheet['fo_bar_cells']} painted cells without any text before an FO were read as a bar "
+                      f"(misc task named by the colour code), so the worker is not free on those days")
     for raw, (mark, n) in sorted((sheet.get("fifo_variants") or {}).items()):
         report.append(f"INFO: {n} cells with the text {raw!r} were read as {mark}")
     activity = defaultdict(set)     # worker -> days with anything written in the sheet
@@ -472,10 +502,16 @@ def prepare(prev_flex_doc, prev_env_doc, sheet, seiban_rows, today, default_trip
         activity[wk].add(d)
     pr0 = sheet.get("plan_range") or {}
     window = (ymd(pr0.get("start_date")), ymd(pr0.get("end_date")))
+    # the master lists come first: the repair of FI / FO needs the region of the work in the sheet
+    master = build_master_lists(prev_env, seiban_rows, [w["company_name"] for w in sheet["workers"]])
+    env = master["env"]
+    fab_region = fab_name_regions(env)
+    regions = work_regions(worker_text_days, master["code_region"], fab_region)
     sheet_pairs, repaired = {}, 0
     for wk, marks in sheet["fifo"].items():
         if repair_fifo:
-            pairs, notes = pair_fifo_repaired(marks, activity[wk], window, max_gap_days, chain_days=chain_days)
+            pairs, notes = pair_fifo_repaired(marks, activity[wk], window, max_gap_days, chain_days=chain_days,
+                                              regions=regions.get(wk), tasks=worker_task_days.get(wk))
             repaired += sum(1 for n in notes if n.startswith("INFERRED"))
             report += [f"{'NOTE' if n.startswith('INFERRED') else 'INFO'}: FI/FO of {display.get(wk, wk)}: {n}" for n in notes]
         else:
@@ -496,8 +532,6 @@ def prepare(prev_flex_doc, prev_env_doc, sheet, seiban_rows, today, default_trip
         report.append(f"  CHANGED flexible trip {display.get(t['worker_key'], t['worker_key'])} {t['start']}..{t['end']}: FI/FO no longer there")
 
     # --- 2-3: environment
-    master = build_master_lists(prev_env, seiban_rows, [w["company_name"] for w in sheet["workers"]])
-    env = master["env"]
     # every usable process template gets its workflow (an existing one with the same operations, else a new wf<n>) BEFORE the
     # skills are given, so that the skills reach those operations also in the first week, when the EnvConfig has no workflow
     for number, template in sorted((templates or {}).items()):
@@ -557,10 +591,10 @@ def prepare(prev_flex_doc, prev_env_doc, sheet, seiban_rows, today, default_trip
             {"start_date": t["start"], "end_date": t["end"], "region": t["region"],
              "plan_flexibility": "Flexible", "description": None})
     unresolved = 0
-    fab_region = fab_name_regions(env)
     for wk, s, e, prev_reg in trip_dec["fixed"]:
         region, note = ((prev_reg, None) if prev_reg else
-                        infer_trip_region(wk, s, e, worker_code_days, master["code_region"], worker_text_days, fab_region))
+                        infer_trip_region(wk, s, e, worker_code_days, master["code_region"], worker_text_days, fab_region,
+                                    mark_days=sheet["fifo"].get(wk, {})))
         if note:
             report.append(f"  NOTE trip {display.get(wk, wk)} {s}..{e}: {note}")
         if region is None:
@@ -658,6 +692,8 @@ def read_sheet(su_path, sheets, skill_sheet, skill_path=None):
         "workers": workers, "date_map": keyed(su["worker_date_map"]), "personal_map": keyed(su["worker_personal_map"]),
         "color_map": keyed(su["worker_color_map"]), "fifo": dict(fifo), "fifo_variants": variants,
         "plan_range": su["plan_range"], "continued_cells": len(su["continued_cells"]), "fi_bar_cells": len(su["fi_bar_cells"]),
+        "fo_bar_cells": len(su["fo_bar_cells"]),
+        "blank_bar_cells": {(wid_to_key[wid], ymd(dt)) for wid, dt in su["fi_bar_cells"] + su["fo_bar_cells"]},
     }
 
 
@@ -696,8 +732,9 @@ def main(argv=None):
     ap.add_argument("--chain-days", type=int, default=3,
                     help="FI/FO repair: FO, work, FO (or FI, work, FI) that follow each other within this many days share the "
                          "date of the mark between them, i.e. one trip ends and the next starts on the same date (default 3: covers a weekend)")
-    ap.add_argument("--max-gap-days", type=int, default=14,
-                    help="FI/FO repair: a busy run in the sheet may have gaps of up to this many days (default 14)")
+    ap.add_argument("--max-gap-days", type=int, default=7,
+                    help="FI/FO repair: a busy run in the sheet may have gaps of up to this many days (default 7; 14 where the same "
+                         "task goes on after the gap)")
     args = ap.parse_args(argv)
 
     today = ymd(args.today) if args.today else date.today().strftime("%Y/%m/%d")

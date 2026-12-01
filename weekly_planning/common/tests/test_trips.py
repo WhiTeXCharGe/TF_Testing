@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))      # weekly_planning/ (the folder of common)
-from common.trips import flatten_trips, pair_fifo, pair_fifo_repaired, read_mark   # noqa: E402
+from common.trips import flatten_trips, pair_fifo, pair_fifo_repaired, read_mark, task_key   # noqa: E402
 
 
 def days(first, last):
@@ -115,6 +115,109 @@ class FiFoPatterns(unittest.TestCase):
         trips, _ = pair_fifo_repaired({"2026/10/19": "FI"}, busy, self.WIN, max_gap=14)
         self.assertEqual([("2026/10/19", "2026/10/25")], trips)
 
+
+
+class RepairLimits(unittest.TestCase):
+    """The work that fills in a missing FI / FO: at most 7 days apart and not of another region."""
+    WIN = ("2026/01/01", "2027/03/31")
+
+    def trips(self, marks, busy, regions=None, window=WIN):
+        return pair_fifo_repaired(marks, busy, window, regions=regions)[0]
+
+    def test_after_fi_a_gap_of_7_days_is_bridged_a_longer_one_is_not(self):
+        busy = days("2026/10/20", "2026/10/22")
+        self.assertEqual([("2026/10/19", "2026/10/29")], self.trips({"2026/10/19": "FI"}, busy + ["2026/10/29"]))
+        self.assertEqual([("2026/10/19", "2026/10/22")], self.trips({"2026/10/19": "FI"}, busy + ["2026/10/30"]))
+
+    def test_before_fo_a_gap_of_7_days_is_bridged_a_longer_one_is_not(self):
+        busy = days("2026/11/07", "2026/11/09")
+        self.assertEqual([("2026/10/31", "2026/11/10")], self.trips({"2026/11/10": "FO"}, ["2026/10/31"] + busy))
+        self.assertEqual([("2026/11/07", "2026/11/10")], self.trips({"2026/11/10": "FO"}, ["2026/10/30"] + busy))
+
+    def test_after_fi_the_trip_stops_before_the_work_of_another_region(self):
+        busy = days("2026/10/20", "2026/10/22") + days("2026/10/24", "2026/10/25")
+        regions = {"2026/10/20": "r1", "2026/10/24": "r2", "2026/10/25": "r2"}
+        self.assertEqual([("2026/10/19", "2026/10/22")], self.trips({"2026/10/19": "FI"}, busy, regions))
+
+    def test_before_fo_the_trip_starts_after_the_work_of_another_region(self):
+        busy = days("2026/10/20", "2026/10/22") + days("2026/10/24", "2026/10/25")
+        regions = {"2026/10/22": "r2", "2026/10/24": "r1"}
+        self.assertEqual([("2026/10/24", "2026/10/26")], self.trips({"2026/10/26": "FO"}, busy, regions))
+
+    def test_work_of_the_same_region_and_work_without_a_region_are_connected(self):
+        busy = ["2026/10/20", "2026/10/23", "2026/10/26"]
+        regions = {"2026/10/20": "r1", "2026/10/26": "r1"}
+        self.assertEqual([("2026/10/19", "2026/10/26")], self.trips({"2026/10/19": "FI"}, busy, regions))
+        self.assertEqual([("2026/10/20", "2026/10/27")], self.trips({"2026/10/27": "FO"}, busy, regions))
+
+    def test_the_region_is_the_one_of_the_first_work_that_has_one_counted_from_the_mark(self):
+        busy = ["2026/10/20", "2026/10/22", "2026/10/24"]          # the first day has no region
+        self.assertEqual([("2026/10/19", "2026/10/22")],
+                         self.trips({"2026/10/19": "FI"}, busy, {"2026/10/22": "r1", "2026/10/24": "r2"}))
+        self.assertEqual([("2026/10/22", "2026/10/25")],
+                         self.trips({"2026/10/25": "FO"}, busy, {"2026/10/22": "r1", "2026/10/20": "r2"}))
+
+    def test_the_first_fo_of_the_sheet_does_not_reach_the_sheet_start_past_another_region(self):
+        trips = self.trips({"2026/01/06": "FO"}, ["2026/01/02", "2026/01/04"], {"2026/01/02": "r2", "2026/01/04": "r1"})
+        self.assertEqual([("2026/01/04", "2026/01/06")], trips)
+
+    def test_the_end_does_not_jump_to_the_next_fi_over_work_of_another_region(self):
+        busy = days("2026/10/20", "2026/10/23")
+        regions = {"2026/10/20": "r1", "2026/10/23": "r2"}
+        trips = self.trips({"2026/10/19": "FI", "2026/10/24": "FI"}, busy, regions)
+        self.assertEqual(("2026/10/19", "2026/10/22"), trips[0])
+
+    def test_the_start_does_not_jump_to_the_previous_fo_over_work_of_another_region(self):
+        busy = days("2026/10/20", "2026/10/22")
+        regions = {"2026/10/20": "r2", "2026/10/21": "r1"}
+        trips = self.trips({"2026/10/19": "FO", "2026/10/23": "FO"}, busy, regions)
+        self.assertEqual(("2026/10/21", "2026/10/23"), trips[-1])
+
+    def test_a_trip_with_both_marks_is_kept_whatever_regions_lie_between_them(self):
+        trips = self.trips({"2026/10/19": "FI", "2026/10/25": "FO"}, ["2026/10/20", "2026/10/23"],
+                           {"2026/10/20": "r1", "2026/10/23": "r2"})
+        self.assertEqual([("2026/10/19", "2026/10/25")], trips)
+
+
+class SameTask(unittest.TestCase):
+    """The work that goes on with the same task may be up to 14 days later."""
+    WIN = ("2026/01/01", "2027/03/31")
+
+    def trips(self, marks, tasks, busy=()):
+        return pair_fifo_repaired(marks, list(tasks) + list(busy), self.WIN, tasks=tasks)[0]
+
+    def test_after_fi_the_same_task_is_connected_up_to_14_days_later(self):
+        fi = {"2026/10/19": "FI"}
+        self.assertEqual([("2026/10/19", "2026/11/03")], self.trips(fi, {"2026/10/20": "A", "2026/11/03": "A"}))
+        self.assertEqual([("2026/10/19", "2026/10/20")], self.trips(fi, {"2026/10/20": "A", "2026/11/04": "A"}))
+
+    def test_before_fo_the_same_task_is_connected_up_to_14_days_earlier(self):
+        fo = {"2026/11/10": "FO"}
+        self.assertEqual([("2026/10/26", "2026/11/10")], self.trips(fo, {"2026/10/26": "A", "2026/11/09": "A"}))
+        self.assertEqual([("2026/11/09", "2026/11/10")], self.trips(fo, {"2026/10/25": "A", "2026/11/09": "A"}))
+
+    def test_another_task_is_connected_up_to_7_days_only(self):
+        fi = {"2026/10/19": "FI"}
+        self.assertEqual([("2026/10/19", "2026/10/27")], self.trips(fi, {"2026/10/20": "A", "2026/10/27": "B"}))
+        self.assertEqual([("2026/10/19", "2026/10/20")], self.trips(fi, {"2026/10/20": "A", "2026/10/28": "B"}))
+
+    def test_the_task_compared_is_the_one_just_before_the_gap(self):
+        tasks = {"2026/10/20": "A", "2026/10/22": "B", "2026/11/03": "A"}
+        self.assertEqual([("2026/10/19", "2026/10/22")], self.trips({"2026/10/19": "FI"}, tasks))
+
+    def test_a_day_without_a_task_in_between_does_not_hide_the_task(self):
+        tasks = {"2026/10/20": "A", "2026/11/04": "A"}
+        self.assertEqual([("2026/10/19", "2026/11/04")],
+                         self.trips({"2026/10/19": "FI"}, tasks, busy=["2026/10/23"]))
+
+    def test_the_first_work_after_the_mark_may_be_7_days_away_only(self):
+        self.assertEqual([("2026/10/19", "2026/10/19")], self.trips({"2026/10/19": "FI"}, {"2026/10/30": "A"}))
+
+    def test_the_task_of_a_bar_is_its_module_code_or_else_its_words(self):
+        self.assertEqual(task_key("CustAFabA_530N00001A_新規"), task_key("530N00001A 改造"))
+        self.assertEqual(task_key("Fab A 作業"), task_key("ＦＡＢＡ作業"))
+        self.assertNotEqual(task_key("530N00001A"), task_key("530N00002A"))
+        self.assertNotEqual(task_key("作業A"), task_key("作業B"))
 
 
 class FlattenTrips(unittest.TestCase):

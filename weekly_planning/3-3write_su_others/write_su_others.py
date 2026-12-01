@@ -52,7 +52,7 @@ from common.dates import ymd   # noqa: E402
 from common.excel_colors import is_grey_cell, is_red_cell   # noqa: E402
 from common.flexible_schedule import read_prev_flexible   # noqa: E402
 from common.text import extract_tool_code, name_key, normalize_tool_code_in_text   # noqa: E402
-from common.trips import pair_fifo_repaired, read_mark   # noqa: E402
+from common.trips import pair_fifo_repaired, read_mark, task_key   # noqa: E402
 from common.yaml_io import load_yaml   # noqa: E402
 
 
@@ -307,7 +307,9 @@ def plan_trips(want_trips, remove_trips, rows_by_worker, col_by_date, marks, tex
             owned_parts[end].add("FO")
         owned_dates = {d for trip in remove_trips.get(wk, ()) for d in trip}
         if remove_trips.get(wk):
-            pairs, _n = pair_fifo_repaired(row_marks, list(texts_by_row.get(row, {})), window)
+            written = texts_by_row.get(row, {})
+            tasks = {d: task_key(text) for d, text in written.items() if not read_mark(text)}
+            pairs, _n = pair_fifo_repaired(row_marks, list(written), window, tasks=tasks)
             old = set(remove_trips[wk])
             for s, e in pairs:
                 if (s, e) not in old:
