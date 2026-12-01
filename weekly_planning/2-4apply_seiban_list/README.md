@@ -31,8 +31,15 @@ The colour of the seiban cell tells what to do with a row:
 |---|---|---|
 | white | new seiban | adds a workflow task to the Schedule (see below) |
 | grey | already planned | nothing (2-2-3 handles changes of these) |
-| pink | to be deleted | removes the workflow task of that seiban and every assignment row of its operations |
+| pink | to be deleted | removes everything of that seiban from the Schedule, Fixed or not, and adjusts the trips (see below) |
 | other | unknown | skipped, listed in the report |
+
+For a pink row:
+1. The workflow task of the seiban and every misc task whose name holds it (also next to another number) are removed, with all their assignment rows, past days included.
+2. A trip that lost work and has no other work left (personal business does not count) is removed.
+3. Where the removed work came before all the remaining work of a trip, FI moves to the day before that work; where it came after, FO moves to the day after it. Such a trip becomes Flexible. Work removed between remaining work leaves the trip as it is.
+
+Known limit: only the Schedule changes, SU_Others does not. Tool 3-3 empties the cells of work that was Flexible, but not of removed Fixed work: those bars and FI / FO stay in the sheet (the next 2-2-3 reads them again), and 3-3 can stop with a conflict when a shortened trip meets them.
 
 For every valid white row:
 1. The customer, fab and region are found or added in the EnvConfig (matched by name; the same fab name under another customer is another fab). The region is the column `エリア` of the seiban list (older workbooks: `Region`). An empty one is taken from `搬入先テーブル` (its `Area` column; older workbooks: `Region`).
@@ -44,7 +51,7 @@ A white row is skipped, and nothing is created for it, when its seiban is not a 
 Nothing is deleted from the EnvConfig, and existing workflows are never changed (a changed template creates a new workflow).
 
 ## Output
-- The terminal shows counts only (modules added and deleted, rows skipped, grey rows ignored, entries added to the EnvConfig, number of warnings).
+- The terminal shows counts only (modules added and deleted, rows skipped, grey rows ignored, misc tasks deleted, trips removed and shortened, entries added to the EnvConfig, number of warnings).
 - The report has every change (`INFO`) and every doubt (`WARN`): skipped rows with the reason and the Excel row number, new customers, fabs, regions and workflows, skills, and the template of a new workflow that has the same works as an old one but other minimum / maximum workers.
 - A file that did not change is copied unchanged.
 

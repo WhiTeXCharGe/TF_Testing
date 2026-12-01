@@ -8,9 +8,10 @@ Any command line option replaces the same setting of config.txt for that run.
 Input   01_Schedule.yaml, 01_EnvConfig.yaml   (from tool 2-2-3)   and   the seiban list workbook (sheet 計画対象)
 Output  02_Schedule.yaml, 02_EnvConfig.yaml   (and 02_apply_report.txt with --report)
 
-Row colour of the seiban cell:  white = new seiban (add a module),  grey = already planned (ignored),  pink = delete its module.
+Row colour of the seiban cell:  white = new seiban (add a module),  grey = already planned (ignored),  pink = delete the seiban.
   EnvConfig  customers, fabs, regions, workflows (process templates) and worker skills that the new seiban need
-  Schedule   one workflow task per white row; the workflow task and the assignment rows of a pink row are removed
+  Schedule   one workflow task per white row.  For a pink row everything of the seiban is removed, Fixed or not (workflow
+             task, misc tasks, assignment rows), and the trips around that work are removed or shortened
 Nothing is ever deleted from the EnvConfig.  The terminal shows counts; every warning is in the report (--report).
 The input files are never changed.
 """
@@ -57,7 +58,8 @@ def apply_seiban_list(schedule_doc, env_doc, data):
     sch, env = out_schedule["schedule"], out_env["environment"]
     before = {k: len(env.get(k) or []) for k in ("customer_company_list", "fab_list", "region_list", "workflow_list")}
     report = [f"WARN: seiban list: {w}" for w in data.warnings]
-    stats = {"added": 0, "deleted": 0, "skipped": 0, "kept": len(data.rows_of(sl.KEEP)), "nothing_to_delete": 0}
+    stats = {"added": 0, "deleted": 0, "skipped": 0, "kept": len(data.rows_of(sl.KEEP)), "nothing_to_delete": 0,
+             "misc_deleted": 0, "trips_removed": 0, "trips_resized": 0}
 
     # ---- 1. sort the rows
     white, pink = [], []
@@ -79,6 +81,7 @@ def apply_seiban_list(schedule_doc, env_doc, data):
 
     # ---- 2. delete (pink)
     done = set()
+    rows_before = list(sch.get("assignment_list") or [])
     for row in pink:
         problems = modules.delete_row_problems(row)
         if problems:
@@ -89,18 +92,34 @@ def apply_seiban_list(schedule_doc, env_doc, data):
             report.append(f"INFO: {_label(row)}: the same seiban is on more than one pink row; it was handled once")
             continue
         done.add(row.code)
-        tasks = modules.module_tasks(sch, row.code)
-        if not tasks:
+        tasks, misc = modules.module_tasks(sch, row.code), modules.misc_tasks(sch, row.code)
+        if not tasks and not misc:
             stats["nothing_to_delete"] += 1
-            report.append(f"INFO: {_label(row)}: no workflow task in the Schedule (misc task, Fixed, past or never planned): nothing to delete")
+            report.append(f"INFO: {_label(row)}: nothing in the Schedule holds this seiban: nothing to delete")
             continue
+        fixed = 0
         for task in tasks:
             gone = modules.delete_module(sch, task)
             stats["deleted"] += 1
+            fixed += gone["fixed_rows"]
             report.append(f"INFO: {_label(row)}: module {task['id']} deleted ({gone['phases']} phase tasks, {gone['operations']} operation tasks, "
                           f"{gone['rows']} assignment rows)")
-            if gone["fixed_rows"]:
-                report.append(f"WARN: {_label(row)}: {gone['fixed_rows']} of the deleted assignment rows were Fixed")
+        for task in misc:
+            gone = modules.delete_misc(sch, task)
+            stats["misc_deleted"] += 1
+            fixed += gone["fixed_rows"]
+            report.append(f"INFO: {_label(row)}: misc task {task['id']} deleted ({gone['rows']} assignment rows)")
+        if fixed:
+            report.append(f"WARN: {_label(row)}: {fixed} of the deleted assignment rows were Fixed")
+    # the trips follow only when everything is deleted: work of another pink row must not keep a trip
+    left = {id(a) for a in sch.get("assignment_list") or []}
+    for worker, start, end, now in modules.cut_trips(sch, [a for a in rows_before if id(a) not in left]):
+        if now is None:
+            stats["trips_removed"] += 1
+            report.append(f"INFO: trip of {worker} {start}..{end} removed: no work is left in it")
+        else:
+            stats["trips_resized"] += 1
+            report.append(f"INFO: trip of {worker} {start}..{end} is now {now[0]}..{now[1]} (Flexible)")
 
     # ---- 3. add (white): masters, workflow and skills first, then the module
     refs, seen = {}, set()
@@ -140,7 +159,9 @@ def apply_seiban_list(schedule_doc, env_doc, data):
 
 def summary_lines(stats):
     return [f"seiban list: {stats['added']} modules added, {stats['deleted']} deleted, {stats['skipped']} rows skipped, "
-            f"{stats['kept']} grey rows ignored, {stats['nothing_to_delete']} pink rows without a module",
+            f"{stats['kept']} grey rows ignored, {stats['nothing_to_delete']} pink rows with nothing to delete",
+            f"pink rows: {stats['misc_deleted']} misc tasks deleted, {stats['trips_removed']} trips removed, "
+            f"{stats['trips_resized']} trips shortened",
             f"EnvConfig: {stats['customers']} customers, {stats['fabs']} fabs, {stats['regions']} regions, {stats['workflows']} workflows added"]
 
 

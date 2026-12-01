@@ -43,7 +43,8 @@ class Adding(unittest.TestCase):
         self.assertEqual(("e3", "530N00005A", "wf1"), (task["id"], task["name"], task["workflow"]))
         self.assertEqual("Fab C", next(f for f in env["fab_list"] if f["id"] == task["fab"])["name"])
         self.assertEqual("wf1", env["workflow_list"][-1]["id"])
-        self.assertEqual({"added": 1, "deleted": 0, "skipped": 0, "kept": 0, "nothing_to_delete": 0, "customers": 1, "fabs": 1,
+        self.assertEqual({"added": 1, "deleted": 0, "skipped": 0, "kept": 0, "nothing_to_delete": 0, "misc_deleted": 0,
+                          "trips_removed": 0, "trips_resized": 0, "customers": 1, "fabs": 1,
                           "regions": 0, "workflows": 1, "warnings": 0}, out["stats"])
 
     def test_a_template_that_matches_an_existing_workflow_creates_no_workflow(self):
@@ -118,6 +119,40 @@ class Deleting(unittest.TestCase):
         out = run([plan_row(kind=sl.DELETE, code="530N09999A")])
         self.assertEqual((0, 1, 0), (out["stats"]["deleted"], out["stats"]["nothing_to_delete"], out["stats"]["warnings"]))
         self.assertEqual(make_schedule(), out["schedule"])
+
+    def planned(self):
+        """w001: FI 12/01, 530N00007A (misc, Fixed) 12/02-12/05, 530N00008A (misc, Fixed) 12/06-12/11, FO 12/12."""
+        def row_(task, first, last):
+            dates = [f"2026/12/{n:02d}" for n in range(first, last + 1)]
+            return {"worker": "w001", "operation_task": task, "start_date": dates[0], "end_date": dates[-1],
+                    "work_date_list": [{"date": d, "hour": 10} for d in dates], "plan_flexibility": "Fixed"}
+        doc = make_schedule()
+        doc["schedule"]["misc_task_list"] = [{"id": "misc_other_1", "name": "Cust_530N00007A_new", "region": "r1"},
+                                             {"id": "misc_other_2", "name": "Cust_530N00008A_new", "region": "r1"}]
+        doc["schedule"]["assignment_list"] = [row_("misc_other_1", 2, 5), row_("misc_other_2", 6, 11)]
+        doc["schedule"]["trip_list"] = [{"worker": "w001", "trips": [
+            {"start_date": "2026/12/01", "end_date": "2026/12/12", "region": "r1", "plan_flexibility": "Fixed"}]}]
+        return doc
+
+    def test_a_pink_row_removes_a_fixed_misc_task_too_and_cuts_its_trip(self):
+        out = run([plan_row(kind=sl.DELETE, code="530N00007A")], schedule=self.planned())
+        sch = out["schedule"]["schedule"]
+        self.assertEqual(["misc_other_2"], [t["id"] for t in sch["misc_task_list"]])
+        self.assertEqual(["misc_other_2"], [a["operation_task"] for a in sch["assignment_list"]])
+        self.assertEqual([("2026/12/05", "2026/12/12", "Flexible")],
+                         [(t["start_date"], t["end_date"], t["plan_flexibility"]) for t in sch["trip_list"][0]["trips"]])
+        self.assertEqual((0, 1, 0, 1, 0), tuple(out["stats"][k] for k in
+                         ("deleted", "misc_deleted", "trips_removed", "trips_resized", "nothing_to_delete")))
+        self.assertIn("INFO: row 2 (530N00007A): misc task misc_other_1 deleted (1 assignment rows)", out["report"])
+        self.assertIn("INFO: trip of w001 2026/12/01..2026/12/12 is now 2026/12/05..2026/12/12 (Flexible)", out["report"])
+        self.assertEqual(["WARN: row 2 (530N00007A): 1 of the deleted assignment rows were Fixed"], lines(out, "WARN"))
+
+    def test_trips_are_cut_after_all_pink_rows_are_deleted(self):
+        out = run([plan_row(2, kind=sl.DELETE, code="530N00007A"), plan_row(3, kind=sl.DELETE, code="530N00008A")],
+                  schedule=self.planned())
+        self.assertEqual([], out["schedule"]["schedule"]["trip_list"])
+        self.assertEqual((2, 1, 0), tuple(out["stats"][k] for k in ("misc_deleted", "trips_removed", "trips_resized")))
+        self.assertIn("INFO: trip of w001 2026/12/01..2026/12/12 removed: no work is left in it", out["report"])
 
     def test_a_pink_row_needs_no_template_and_no_dates(self):
         row = plan_row(kind=sl.DELETE, code="530N00001A", template=None, phases={}, problems=["no process template chosen (工程選択 is empty)"])

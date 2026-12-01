@@ -108,6 +108,98 @@ class Deleting(unittest.TestCase):
         self.assertEqual({"start_date": "2026/12/01", "end_date": "2027/03/31"}, s["plan_range"])
 
 
+def work(worker, task, first, last, flex="Fixed"):
+    """An assignment row with one worked day for every December day from first to last."""
+    dates = [f"2026/12/{n:02d}" for n in range(first, last + 1)]
+    return {"worker": worker, "operation_task": task, "start_date": dates[0], "end_date": dates[-1],
+            "work_date_list": [{"date": d, "hour": 10} for d in dates], "plan_flexibility": flex}
+
+
+def trip(first, last, flex="Fixed"):
+    return {"start_date": f"2026/12/{first:02d}", "end_date": f"2026/12/{last:02d}", "region": "r1",
+            "plan_flexibility": flex, "description": None}
+
+
+class DeletingMiscTasks(unittest.TestCase):
+    def test_every_misc_task_whose_name_holds_the_seiban_is_found(self):
+        names = {"m1": "Cust_530N00001A_new", "m2": "849600095A_530N00001A_claim", "m3": "５３０N00001A", "m4": "530N00002A",
+                 "m5": "FCA2A2", "m6": None}
+        s = {"misc_task_list": [{"id": i, "name": n} for i, n in names.items()]}
+        self.assertEqual(["m1", "m2", "m3"], [t["id"] for t in sm.misc_tasks(s, "530N00001A")])
+
+    def test_the_task_and_all_its_rows_go_fixed_or_not(self):
+        s = {"misc_task_list": [{"id": "m1", "name": "530N00001A"}, {"id": "m2", "name": "training"}],
+             "assignment_list": [work("w1", "m1", 1, 2), work("w2", "m1", 3, 4, "Flexible"), work("w1", "m2", 5, 6)]}
+        sm.delete_misc(s, s["misc_task_list"][0])
+        self.assertEqual(["m2"], [t["id"] for t in s["misc_task_list"]])
+        self.assertEqual(["m2"], [a["operation_task"] for a in s["assignment_list"]])
+
+
+class CuttingTrips(unittest.TestCase):
+    """A is the deleted work, B and C stay."""
+
+    def cut(self, trips, left, gone, misc=()):
+        s = {"misc_task_list": list(misc), "assignment_list": left, "trip_list": [{"worker": "w1", "trips": trips}]}
+        changes = sm.cut_trips(s, gone)
+        found = [(int(t["start_date"][-2:]), int(t["end_date"][-2:]), t["plan_flexibility"])
+                 for entry in s["trip_list"] for t in entry["trips"]]
+        return found, changes
+
+    def test_work_deleted_at_the_start_puts_fi_on_the_day_before_the_remaining_work(self):
+        found, changes = self.cut([trip(1, 12)], [work("w1", "B", 6, 11)], [work("w1", "A", 2, 5)])
+        self.assertEqual([(5, 12, "Flexible")], found)
+        self.assertEqual([("w1", "2026/12/01", "2026/12/12", ("2026/12/05", "2026/12/12"))], changes)
+
+    def test_work_deleted_at_the_end_puts_fo_on_the_day_after_the_remaining_work(self):
+        found, _ = self.cut([trip(1, 12)], [work("w1", "B", 2, 5)], [work("w1", "A", 6, 11)])
+        self.assertEqual([(1, 6, "Flexible")], found)
+
+    def test_deleted_work_at_both_ends(self):
+        found, _ = self.cut([trip(1, 12)], [work("w1", "B", 5, 8)], [work("w1", "A", 2, 3), work("w1", "A", 10, 11)])
+        self.assertEqual([(4, 9, "Flexible")], found)
+
+    def test_only_the_side_of_the_deleted_work_moves(self):
+        found, _ = self.cut([trip(1, 20)], [work("w1", "B", 10, 11)], [work("w1", "A", 2, 3)])
+        self.assertEqual([(9, 20, "Flexible")], found)
+
+    def test_a_trip_with_no_work_left_is_removed(self):
+        found, changes = self.cut([trip(1, 12)], [], [work("w1", "A", 2, 11)])
+        self.assertEqual([], found)
+        self.assertEqual([("w1", "2026/12/01", "2026/12/12", None)], changes)
+
+    def test_work_deleted_between_remaining_work_leaves_the_trip_as_it_is(self):
+        found, changes = self.cut([trip(1, 12)], [work("w1", "B", 2, 4), work("w1", "C", 8, 11)], [work("w1", "A", 5, 7)])
+        self.assertEqual(([(1, 12, "Fixed")], []), (found, changes))
+
+    def test_a_trip_without_deleted_work_is_not_touched(self):
+        found, _ = self.cut([trip(1, 12), trip(15, 20), trip(22, 25)],
+                            [work("w1", "B", 6, 11), work("w1", "B", 16, 19)], [work("w1", "A", 2, 5)])
+        self.assertEqual([(5, 12, "Flexible"), (15, 20, "Fixed"), (22, 25, "Fixed")], found)
+
+    def test_the_work_of_another_worker_does_not_count(self):
+        found, _ = self.cut([trip(1, 12)], [work("w2", "B", 6, 11)], [work("w1", "A", 2, 5)])
+        self.assertEqual([], found)
+        found, changes = self.cut([trip(1, 12)], [work("w1", "B", 6, 11)], [work("w2", "A", 2, 5)])
+        self.assertEqual(([(1, 12, "Fixed")], []), (found, changes))
+
+    def test_personal_business_alone_does_not_keep_a_trip(self):
+        misc = [{"id": "misc_pb_1", "name": "holiday", "workflow": "wf_personal_business"}]
+        found, _ = self.cut([trip(1, 12)], [work("w1", "misc_pb_1", 8, 9)], [work("w1", "A", 2, 5)], misc)
+        self.assertEqual([], found)
+
+    def test_the_flat_form_of_trip_list(self):
+        s = {"assignment_list": [work("w1", "B", 6, 11)],
+             "trip_list": [dict(trip(1, 12), worker="w1"), dict(trip(1, 12), worker="w2")]}
+        sm.cut_trips(s, [work("w1", "A", 2, 5), work("w2", "A", 2, 5)])
+        self.assertEqual([("w1", "2026/12/05", "Flexible")],
+                         [(t["worker"], t["start_date"], t["plan_flexibility"]) for t in s["trip_list"]])
+
+    def test_a_worker_without_trips_left_is_not_listed(self):
+        s = {"assignment_list": [], "trip_list": [{"worker": "w1", "trips": [trip(1, 12)]}]}
+        sm.cut_trips(s, [work("w1", "A", 2, 5)])
+        self.assertEqual([], s["trip_list"])
+
+
 class Finding(unittest.TestCase):
     def test_by_the_seiban_in_the_name(self):
         s = sched()

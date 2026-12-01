@@ -43,6 +43,11 @@ def match_key(s) -> str:
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", str(s or ""))).upper()
 
 
+def tool_codes(text):
+    """Every module code in a text, e.g. a bar that names a claim number and the machine."""
+    return TOOLCODE_RE.findall(unicodedata.normalize("NFKC", str(text or "")).upper())
+
+
 def tool_code(text):
     m = TOOLCODE_RE.search(unicodedata.normalize("NFKC", str(text or "")).upper())
     return m.group(0) if m else None

@@ -1,6 +1,6 @@
 """
 Workflow tasks (modules) of the Schedule (tool 2-4, step C): check a row of the seiban list, add the module of a white row,
-delete the module of a pink row.
+delete everything of the seiban of a pink row (module, misc tasks, assignment rows) and make the trips follow.
 
 The functions work on the plain `schedule` dict (the part under `schedule:`) and change it in place: the caller passes a copy.
 The caller puts weekly_planning/ on the import path (the tool script and the tests do).
@@ -8,10 +8,14 @@ The caller puts weekly_planning/ on the import path (the tool script and the tes
 from __future__ import annotations
 
 import re
+from collections import defaultdict
+from datetime import datetime, timedelta
 
-from common.text import tool_code
+from common.dates import ymd
+from common.text import tool_code, tool_codes
 
 MODULE_PREFIX = "e"                     # module ids are e1, e2 ... as in every Schedule made so far
+PERSONAL_BUSINESS = "wf_personal_business"      # the workflow of the misc tasks for personal business (2-2-3)
 _PROCESS_PROBLEM = re.compile(r"process (\d+) (?:start|end):")
 
 
@@ -59,6 +63,11 @@ def add_row_problems(row, template):
 def module_tasks(schedule, code):
     """The workflow tasks of the Schedule whose name holds this seiban."""
     return [t for t in schedule.get("workflow_task_list") or [] if tool_code(t.get("name")) == code]
+
+
+def misc_tasks(schedule, code):
+    """The misc tasks of the Schedule whose name holds this seiban, anywhere in it."""
+    return [t for t in schedule.get("misc_task_list") or [] if code in tool_codes(t.get("name"))]
 
 
 def _used_ids(schedule):
@@ -115,19 +124,93 @@ def add_module(schedule, code, workflow_ref, fab_id, template, row):
 
 # ----------------------------------------------------------------------------- delete
 
-def delete_module(schedule, task):
-    """Removes a workflow task and every assignment row of its operation tasks.
-    Returns {"phases", "operations", "rows", "fixed_rows"} (fixed_rows: how many removed rows were Fixed)."""
-    op_ids = {op.get("id") for ph in task.get("phase_task_list") or [] for op in ph.get("operation_task_list") or []}
+def _delete_rows(schedule, task_ids):
+    """Removes the assignment rows of these tasks, Fixed or not.  Returns (how many, how many of them were Fixed)."""
     kept, rows, fixed = [], 0, 0
     for a in schedule.get("assignment_list") or []:
-        if a.get("operation_task") in op_ids:
+        if a.get("operation_task") in task_ids:
             rows += 1
             fixed += str(a.get("plan_flexibility") or "Flexible") == "Fixed"
         else:
             kept.append(a)
     if "assignment_list" in schedule:
         schedule["assignment_list"] = kept
+    return rows, fixed
+
+
+def delete_module(schedule, task):
+    """Removes a workflow task and every assignment row of its operation tasks.
+    Returns {"phases", "operations", "rows", "fixed_rows"} (fixed_rows: how many removed rows were Fixed)."""
+    op_ids = {op.get("id") for ph in task.get("phase_task_list") or [] for op in ph.get("operation_task_list") or []}
+    rows, fixed = _delete_rows(schedule, op_ids)
     schedule["workflow_task_list"] = [t for t in schedule.get("workflow_task_list") or [] if t is not task]
     return {"phases": len(task.get("phase_task_list") or []), "operations": len(op_ids), "rows": rows, "fixed_rows": fixed}
+
+
+def delete_misc(schedule, task):
+    """Removes a misc task and every assignment row of it.  Returns {"rows", "fixed_rows"}."""
+    rows, fixed = _delete_rows(schedule, {task.get("id")})
+    schedule["misc_task_list"] = [t for t in schedule.get("misc_task_list") or [] if t is not task]
+    return {"rows": rows, "fixed_rows": fixed}
+
+
+# ----------------------------------------------------------------------------- trips around deleted work
+
+def _work_days(rows):
+    """{worker: {"YYYY/MM/DD"}} of the worked days of assignment rows."""
+    days = defaultdict(set)
+    for a in rows:
+        for item in a.get("work_date_list") or a.get("work_date_lsit") or []:
+            day = ymd(item.get("date"))
+            if day:
+                days[a.get("worker")].add(day)
+    return days
+
+
+def _shift(day, step):
+    return (datetime.strptime(day, "%Y/%m/%d") + timedelta(days=step)).strftime("%Y/%m/%d")
+
+
+def cut_trips(schedule, deleted_rows):
+    """Makes the trips follow deleted work (deleted_rows: the assignment rows that were just removed from the Schedule).
+    A trip that lost work and has no other left in it is removed.  Where the lost work came before (after) all the work
+    that is left, FI (FO) moves to the day before (after) that work and the trip becomes Flexible.  Work lost between
+    remaining work changes nothing.  Personal business is not work that keeps a trip.
+    Returns [(worker, old start, old end, (new start, new end) or None when the trip was removed)]."""
+    personal = {t.get("id") for t in schedule.get("misc_task_list") or [] if t.get("workflow") == PERSONAL_BUSINESS}
+    lost_days = _work_days(deleted_rows)
+    left_days = _work_days(a for a in schedule.get("assignment_list") or [] if a.get("operation_task") not in personal)
+    changes = []
+
+    def follow(worker, trip):
+        """Changes the trip if needed; False when it has to go."""
+        start, end = ymd(trip.get("start_date")), ymd(trip.get("end_date"))
+        if not start or not end:
+            return True
+        lost = [d for d in lost_days.get(worker, ()) if start <= d <= end]
+        if not lost:
+            return True
+        left = [d for d in left_days.get(worker, ()) if start <= d <= end]
+        if not left:
+            changes.append((worker, start, end, None))
+            return False
+        new_start = max(start, _shift(min(left), -1)) if min(lost) < min(left) else start
+        new_end = min(end, _shift(max(left), 1)) if max(lost) > max(left) else end
+        if (new_start, new_end) != (start, end):
+            trip.update(start_date=new_start, end_date=new_end, plan_flexibility="Flexible")
+            changes.append((worker, start, end, (new_start, new_end)))
+        return True
+
+    entries = []
+    for entry in schedule.get("trip_list") or []:
+        if isinstance(entry.get("trips"), list):                    # {worker, trips: [...]}
+            had = len(entry["trips"])
+            entry["trips"] = [t for t in entry["trips"] if follow(entry.get("worker"), t)]
+            if entry["trips"] or not had:
+                entries.append(entry)
+        elif follow(entry.get("worker"), entry):                    # one trip with its own worker
+            entries.append(entry)
+    if "trip_list" in schedule:
+        schedule["trip_list"] = entries
+    return changes
 
