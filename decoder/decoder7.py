@@ -64,7 +64,7 @@
 #
 # Unknown EnvConfig values keep their fields instead of being dropped:
 # unavailable_dates: [], and 10000 for max_stay_on / max_annual_stay /
-# overtime limits.
+# overtime limits.  Regions are the exception: each gets REGION_WEEKLY_OFF.
 #
 # The SU_Others cell rules (red = unavailable, grey = personal business,
 # FI/FO ignored), the 製番 dummy/rescue rules and the whole cut/outlier/shift
@@ -140,12 +140,33 @@ TRANSFORMATION_LOG = "TransformationLog.txt"
 PREDICT_TARGET_WORKLOAD = True
 PRED_WD_PER_PERSON = 60 / 2  # 製番 第4工程: 工数 60 / 推奨人数 2
 
+# Weekly day off of every region (EnvConfig unavailable_dates).  The solver plans no module work of a region on it, so
+# such a day is not counted as module work still to be planned: it is left out of the Flexible assignment rows and of
+# workload_hours.  Fixed rows (past work, workers outside planning) and misc tasks keep it.  A predicted phase window is
+# long enough without it.
+REGION_WEEKLY_OFF = ["sun"]
+
 # 製番 target list starts at this Excel row (rows 3..64 of
 # "初期データ追加情報 _20260930.rev1" are an older block; the target list is
 # 65 onward). Codes in rows above it are treated like codes not in 製番 (misc).
 SEIBAN_START_ROW = 65
 
 EXCEL_EPOCH = datetime(1899, 12, 30)
+
+def is_weekly_off(dt) -> bool:
+    return ("mon", "tue", "wed", "thu", "fri", "sat", "sun")[dt.weekday()] in REGION_WEEKLY_OFF
+
+
+def nth_working_day(start, n):
+    """The n-th day from start (start included) that is not a weekly day off."""
+    day, count = start, 0
+    while True:
+        if not is_weekly_off(day):
+            count += 1
+            if count >= n:
+                return day
+        day += pd.Timedelta(days=1)
+
 
 # ============================================================
 # Generic helpers (unchanged from decoder5)
@@ -1832,6 +1853,8 @@ def build_assignments_v7(su_data, code_to_phases, valid_code_set, plan_start=Non
         SU_Others cell fill colour among the cells assigned to it.
       - "other work" misc tasks have no workflow; grey cells use
         "wf_personal_business".
+      - a weekly day off (REGION_WEEKLY_OFF) is left out of Flexible module
+        work; the last returned value counts those days per operation.
 
     decoder6 notes — same "known tool task vs everything else" split as
     decoder5's build_assignments_v5, but:
@@ -1884,6 +1907,7 @@ def build_assignments_v7(su_data, code_to_phases, valid_code_set, plan_start=Non
     personal_worker_label_dates = defaultdict(list)
     pb_norm_to_display = {}
     dummy_tool_labels = defaultdict(set)
+    weekly_off_days = defaultdict(set)     # operation_task_id -> {(wid, dt)} left out because of the weekly day off
 
     for (wid, dt), raw_text in worker_date_map.items():
         if f_start is not None and f_end is not None and (dt < f_start or dt > f_end):
@@ -1921,6 +1945,9 @@ def build_assignments_v7(su_data, code_to_phases, valid_code_set, plan_start=Non
                     else:
                         ops = [f"{phase_id}o1"]
                     for op_id in ops:
+                        if is_weekly_off(dt) and not (op_is_fixed.get(op_id) or wid in fixed_wids):
+                            weekly_off_days[op_id].add((wid, dt))
+                            continue
                         known_assign_map[(wid, op_id)].append(dt)
                         _count_color(op_colors, op_id, wid, dt)
                     matched = True
@@ -2063,7 +2090,8 @@ def build_assignments_v7(su_data, code_to_phases, valid_code_set, plan_start=Non
     op_color_code = {op_id: _top_color(c) for op_id, c in op_colors.items()}
 
     return (assignments, misc_tasks, op_workerday_count, op_worker_count,
-            op_assigned_date_count, pb_worker_dates, dummy_tool_labels, op_color_code)
+            op_assigned_date_count, pb_worker_dates, dummy_tool_labels, op_color_code,
+            {op_id: len(days) for op_id, days in weekly_off_days.items()})
 
 
 def _top_color(counter):
@@ -2433,7 +2461,7 @@ def build_env_and_schedule_decoder7(
             starts = dict(meta["starts"])
             p4_days = math.ceil(pred["p4o1"] / meta["p4_headcount"])
             ends = {2: meta["ends"][2], 3: meta["ends"][3],
-                    4: starts[4] + pd.Timedelta(days=max(1, int(p4_days)) - 1)}
+                    4: nth_working_day(starts[4], max(1, int(p4_days)))}
             if cell_dates:  # stretch the 製番 windows to cover existing SU_Others assignments
                 starts[2] = min(starts[2], min(cell_dates))
                 ends[4] = max(ends[4], max(cell_dates))
@@ -2463,7 +2491,7 @@ def build_env_and_schedule_decoder7(
     fab_name_to_id = {"Other": "f_other"}
     customer_company_list = [{"id": "c_other", "name": "OTHER", "unavailable_dates": []}]
     region_list = [{"id": "r_other", "name": "Other", "max_stay_on": 10000, "max_annual_stay": 10000,
-                     "stay_off_interval": 3, "unavailable_dates": []}]
+                     "stay_off_interval": 3, "unavailable_dates": [{"weekly": {"weekdays": REGION_WEEKLY_OFF}}]}]
     fab_list = [{"id": "f_other", "name": "Other", "region": "r_other", "customer_company": "c_other", "unavailable_dates": []}]
 
     def get_customer_id(name):
@@ -2480,7 +2508,7 @@ def build_env_and_schedule_decoder7(
             rid = f"r{len(region_name_to_id)}"
             region_name_to_id[nm] = rid
             region_list.append({"id": rid, "name": nm, "max_stay_on": 10000, "max_annual_stay": 10000,
-                                 "stay_off_interval": 3, "unavailable_dates": []})
+                                 "stay_off_interval": 3, "unavailable_dates": [{"weekly": {"weekdays": REGION_WEEKLY_OFF}}]})
         return region_name_to_id[nm]
 
     def get_fab_id(fab_name, country, customer):
@@ -2557,7 +2585,7 @@ def build_env_and_schedule_decoder7(
 
     # 11) assignments
     (assignments, misc_tasks, op_workerday_count, op_worker_count, op_assigned_date_count,
-     pb_worker_dates, dummy_tool_labels, op_color_code) = build_assignments_v7(
+     pb_worker_dates, dummy_tool_labels, op_color_code, weekly_off_count) = build_assignments_v7(
         su_data, code_to_phases, valid_code_set, plan_start=resolved_plan_start,
         fixed_wids=frozenset(excluded_workers),
     )
@@ -2578,6 +2606,13 @@ def build_env_and_schedule_decoder7(
         for pt in t.get("phase_task_list", []):
             for ot in pt.get("operation_task_list", []):
                 op_id_to_module_code[ot["id"]] = mod
+
+    off_by_module = Counter()
+    for op_id, n in weekly_off_count.items():
+        off_by_module[op_id_to_module_code.get(op_id, op_id)] += n
+    for module, n in sorted(off_by_module.items()):
+        cut_rows.append((module, f"{n} Flexible work-day(s) on a weekly day off ({', '.join(REGION_WEEKLY_OFF)}) not counted "
+                                 f"(-{n * HOURS_PER_WORKDAY}h)"))
 
     # 13) workload_hours + recommends_worker_min/max, from real assignment data
     #     (falling back to 製番's 推奨人数 headcount where SU_Others gave nothing)

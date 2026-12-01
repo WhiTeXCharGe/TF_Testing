@@ -39,7 +39,7 @@ from openpyxl import load_workbook
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))      # weekly_planning/ (the folder of common)
-from common import env_workflows as wfs, seiban_list as sl, su_others   # noqa: E402
+from common import env_workflows as wfs, regions as env_regions, seiban_list as sl, su_others   # noqa: E402
 from common.cell_names import cell_name_key   # noqa: E402
 from common.dates import ymd   # noqa: E402
 from common.flexible_schedule import read_prev_flexible   # noqa: E402
@@ -253,6 +253,8 @@ def build_master_lists(prev_env, seiban_rows, sheet_company_names):
                          "customer_company": cus.get(cname, (customers[0]["id"] if customers else None)),
                          "unavailable_dates": []})
             fab[fname] = fid
+    for region in regions:                      # the regions of last week's EnvConfig and the new ones
+        env_regions.add_weekly_off(region)
     for cname in sheet_company_names:
         if cname not in wco:
             wid = new_id("wc", companies)

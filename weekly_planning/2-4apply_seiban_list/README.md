@@ -42,7 +42,7 @@ For a pink row:
 Known limit: only the Schedule changes, SU_Others does not. Tool 3-3 empties the cells of work that was Flexible, but not of removed Fixed work: those bars and FI / FO stay in the sheet (the next 2-2-3 reads them again), and 3-3 can stop with a conflict when a shortened trip meets them.
 
 For every valid white row:
-1. The customer, fab and region are found or added in the EnvConfig (matched by name; the same fab name under another customer is another fab). The region is the column `エリア` of the seiban list (older workbooks: `Region`). An empty one is taken from `搬入先テーブル` (its `Area` column; older workbooks: `Region`).
+1. The customer, fab and region are found or added in the EnvConfig (matched by name; the same fab name under another customer is another fab). The region is the column `エリア` of the seiban list (older workbooks: `Region`). An empty one is taken from `搬入先テーブル` (its `Area` column; older workbooks: `Region`). A new region gets Sunday off (`unavailable_dates`, weekly `sun`).
 2. The process template (`工程選択`) is matched to a workflow with the same operations and minimum / maximum workers. If there is none, a new workflow `wf<n>` (`wf<n>p<P>`, `wf<n>p<P>o<K>`) is created and the workers get skills for its operations (the highest level of the operations with the same work name).
 3. One workflow task is added with the next free id `e<n>`: a phase task per process of the template (start and end date from the row) and an operation task per work (man-hours from the template).
 

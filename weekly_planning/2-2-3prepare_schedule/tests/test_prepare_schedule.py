@@ -525,6 +525,13 @@ class Assembly(unittest.TestCase):
         self.assertEqual({}, by_name["鈴木 一郎"]["skill_map"])
         self.assertTrue(any("not in the skill file" in line and "佐藤 花子" in line for line in out["report"]))
 
+    def test_every_region_old_or_new_has_sunday_off(self):
+        self.assertEqual(3, len(self.env["region_list"]))
+        for region in self.env["region_list"]:
+            self.assertEqual([{"weekly": {"weekdays": ["sun"]}}], region["unavailable_dates"], region["id"])
+        # only regions: the day off of a fab or a customer is not touched
+        self.assertEqual([[], []], [f["unavailable_dates"] for f in self.env["fab_list"]])
+
     def test_master_lists_keep_old_ids_and_add_new_ones(self):
         self.assertEqual("r1", next(r["id"] for r in self.env["region_list"] if r["name"] == "RegionA"))
         names = {r["name"]: r["id"] for r in self.env["region_list"]}

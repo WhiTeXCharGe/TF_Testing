@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 
+from common.regions import add_weekly_off
 from common.text import match_key
 
 OTHER_REGION, OTHER_CUSTOMER, OTHER_FAB = "r_other", "c_other", "f_other"
@@ -42,6 +43,7 @@ def _add_region(env, region_id, name, report):
     regions = env.setdefault("region_list", [])
     others = [r["id"] for r in regions]
     region = {"id": region_id, "name": name, **REGION_DEFAULTS, "unavailable_dates": []}
+    add_weekly_off(region)
     regions.append(region)
     transit = env.setdefault("transite_day_map", [])
     have = {(t.get("from"), t.get("to")) for t in transit}

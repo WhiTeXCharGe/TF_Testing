@@ -54,7 +54,7 @@ class NewEntries(unittest.TestCase):
         env = make_env()
         _, report = site(env, "Cust A", "Fab A2", "Region Z")
         self.assertEqual({"id": "r3", "name": "Region Z", "max_stay_on": 10000, "max_annual_stay": 10000, "stay_off_interval": 3,
-                          "unavailable_dates": []}, env["region_list"][-1])
+                          "unavailable_dates": [{"weekly": {"weekdays": ["sun"]}}]}, env["region_list"][-1])
         transit = env["transite_day_map"]
         self.assertEqual(6 + 6, len(transit))                                    # 3 regions * 2 directions added
         for other in ("r_other", "r1", "r2"):

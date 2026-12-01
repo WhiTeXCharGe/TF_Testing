@@ -13,6 +13,7 @@ Steps 2-2 and 2-3 in one tool: find what the planner changed in SU_Others, then 
 - FI/FO is read tolerantly (typos, notes), marks without a partner are repaired from the worker's busy days (days at most 7 apart, or 14 where the same task goes on after the gap — the same 製番, or else the same bar text; and only work of one region: the trip stops before work of another region, while work without a known region stays in it), and one trip may end on the date the next starts. Trips without a known region get `r_other`.
 - Every flexible assignment row gets a `cell_name` (the text of its bar), also written to `description` when that is empty. 3-2 / 3-3 / the next run of this tool use it.
 - EnvConfig: last week's lists are kept (ids never change), new names are added, `worker_list` is rebuilt from the workbook.
+- **Every region has Sunday off** (`unavailable_dates`, weekly `sun`): regions kept from last week and new ones; other dates stay. The solver plans no module work of such a region on a Sunday. Fab, customer, company and worker dates are not changed.
 - **Skills follow the work name.** The skill workbook gives a level per kind of work (`M` = Mech, `E` = Elec, `QC` = QC) and a status (`Primary` = regular, anything else = spot). Every operation with that name, in every workflow of the EnvConfig (also the `wf<n>` workflows made by tool 2-4), gets the level. A name that no operation has is reported as a warning; a worker who is not in the skill workbook keeps last week's skills.
 
 ## Run

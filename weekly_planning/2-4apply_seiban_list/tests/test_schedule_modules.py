@@ -122,7 +122,7 @@ def trip(first, last, flex="Fixed"):
 
 class DeletingMiscTasks(unittest.TestCase):
     def test_every_misc_task_whose_name_holds_the_seiban_is_found(self):
-        names = {"m1": "Cust_530N00001A_new", "m2": "849600095A_530N00001A_claim", "m3": "５３０N00001A", "m4": "530N00002A",
+        names = {"m1": "Cust_530N00001A_new", "m2": "111100001A_530N00001A_claim", "m3": "５３０N00001A", "m4": "530N00002A",
                  "m5": "FCA2A2", "m6": None}
         s = {"misc_task_list": [{"id": i, "name": n} for i, n in names.items()]}
         self.assertEqual(["m1", "m2", "m3"], [t["id"] for t in sm.misc_tasks(s, "530N00001A")])
