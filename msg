@@ -1,26 +1,10 @@
-YWT（2026-11-26）
-やったこと（Y）
-① 週次計画ツールの開発（設計・レビュー支援）
-
-毎週の手作業を、手順ごとに分けたツール群にしました。先に設計書を書き、GitHub Copilot にレビューしてもらってから、小さく分けて実装しました。最後に、ファイルを選ぶ画面を付けて、コマンドを打てない人でも使える形にしました。
-
-② テストによる品質向上
-
-各ツールのテスト用に、AI に架空のデータを作らせて、コードの動きを確認しました。計算サーバーが使えない場面では、代わりのダミーサーバーを作って、送信から受信までを確認しました。
-
-③ Awesome GitHub Copilot の調査（新技術の学習）
-
-Copilot 向けの追加機能を集めた公開サイトを調べました。ルールを書くだけの「指示ファイル」、専門の役割を持たせる「エージェント」、追加でダウンロードする「スキル」などがあることを確認しました。安全確認が必要だと判断したため、まだ導入はしていません。
-
-わかったこと（W）
-① AI に任せる量は、人がレビューできる量で区切ると問題を見つけやすい
-
-AI が一度に書ける量ではなく、人が一度に確認できる量で段階を分けると、どの段階で問題が出たかがすぐわかりました。
-
-② AI に架空のデータを作らせると、テストを早く始められる
-
-本物のデータを使わなくても、AI が必要な形のデータをすぐに用意できるため、正常な場合だけでなく、空のファイルや足りない項目などの条件も試せました。ただし、架空のデータで確認できるのは、想定した範囲だけです。
-
-③ 追加機能は、種類によって安全確認の重さが違う
-
-指示ファイルは文章だけなので、読めば内容を確認できます。一方、エージェントは Copilot が使える操作を広げることがあり、スキルは実行されるプログラムを含むことがあります。そのため、導入前に中身のコードまで確認する必要があります。
+Summary, Mon 11/23 to Mon 11/30
+Date	What we did	Status
+11/24	2-2-3, bars with text in the first cell only: blank cells of the same colour now count as the same task (2,194 cells on your real SU_Others)	Committed
+11/25	Exe build: one command, python build_exe.py, builds both 01_StartSchedule and 02_UpdateSchedule	Committed; the build was changed again on 11/27
+11/25	Japanese UI: the window, messages and errors of 01 are now in Japanese	Committed
+11/26	Git ignore: build output, week folders, logs and dated data folders are ignored; the old dist folder is out of git	Committed
+11/27	FI bug (2-2-3): Timefold assigned w100 on an FI day. Painted cells after an FI are now booked as FI（記載なし）	Committed
+11/27	FI bug (Timefold): one-day Fixed trips are now enforced	Not committed or tested
+11/30	New 製番リスト: the region column is read whether it is named Region or エリア	Committed
+11/30	API controller: it runs with only the EnvConfig and Schedule files, using the solver's default time limits	Checked in the code only
