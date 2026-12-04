@@ -1,6 +1,6 @@
 """
 Workflow tasks (modules) of the Schedule (tool 2-4, step C): check a row of the seiban list, add the module of a white row,
-delete everything of the seiban of a pink row (module, misc tasks, assignment rows) and make the trips follow.
+delete everything of the seiban of a pink row (module, misc tasks, assignment rows) and the trips that held that work.
 
 The functions work on the plain `schedule` dict (the part under `schedule:`) and change it in place: the caller passes a copy.
 The caller puts weekly_planning/ on the import path (the tool script and the tests do).
@@ -9,13 +9,11 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from datetime import datetime, timedelta
 
 from common.dates import ymd
 from common.text import tool_code, tool_codes
 
 MODULE_PREFIX = "e"                     # module ids are e1, e2 ... as in every Schedule made so far
-PERSONAL_BUSINESS = "wf_personal_business"      # the workflow of the misc tasks for personal business (2-2-3)
 _PROCESS_PROBLEM = re.compile(r"process (\d+) (?:start|end):")
 
 
@@ -154,63 +152,56 @@ def delete_misc(schedule, task):
     return {"rows": rows, "fixed_rows": fixed}
 
 
-# ----------------------------------------------------------------------------- trips around deleted work
+# ----------------------------------------------------------------------------- what was deleted
 
-def _work_days(rows):
-    """{worker: {"YYYY/MM/DD"}} of the worked days of assignment rows."""
-    days = defaultdict(set)
-    for a in rows:
-        for item in a.get("work_date_list") or a.get("work_date_lsit") or []:
-            day = ymd(item.get("date"))
-            if day:
-                days[a.get("worker")].add(day)
-    return days
+def _row_days(row):
+    return sorted({d for d in (ymd(item.get("date")) for item in row.get("work_date_list") or row.get("work_date_lsit") or []) if d})
 
 
-def _shift(day, step):
-    return (datetime.strptime(day, "%Y/%m/%d") + timedelta(days=step)).strftime("%Y/%m/%d")
+def deleted_assignments(rows, code, kinds):
+    """The entries of the list of deleted items for assignment rows that were removed with the seiban `code`.
+    kinds: {task id: "module" | "misc"}.  Each entry: code, kind, task, worker, plan_flexibility, dates (sorted worked days)."""
+    return [{"code": code, "kind": kinds.get(a.get("operation_task")), "task": a.get("operation_task"), "worker": a.get("worker"),
+             "plan_flexibility": str(a.get("plan_flexibility") or "Flexible"), "dates": _row_days(a)} for a in rows]
 
 
-def cut_trips(schedule, deleted_rows):
-    """Makes the trips follow deleted work (deleted_rows: the assignment rows that were just removed from the Schedule).
-    A trip that lost work and has no other left in it is removed.  Where the lost work came before (after) all the work
-    that is left, FI (FO) moves to the day before (after) that work and the trip becomes Flexible.  Work lost between
-    remaining work changes nothing.  Personal business is not work that keeps a trip.
-    Returns [(worker, old start, old end, (new start, new end) or None when the trip was removed)]."""
-    personal = {t.get("id") for t in schedule.get("misc_task_list") or [] if t.get("workflow") == PERSONAL_BUSINESS}
-    lost_days = _work_days(deleted_rows)
-    left_days = _work_days(a for a in schedule.get("assignment_list") or [] if a.get("operation_task") not in personal)
-    changes = []
+def delete_trips(schedule, entries, kept=None):
+    """Deletes every Flexible trip of the Schedule that holds deleted work (entries: deleted_assignments): the worker has deleted
+    work on a day from the start to the end of the trip.  A Fixed trip stays, and is appended to `kept` (same form as the result)
+    when that list is given.  The work that is left in a deleted trip stays; it only loses the trip.
+    Returns [{worker, start_date, end_date, region, plan_flexibility, seiban [codes of the deleted work in it]}]."""
+    lost = defaultdict(lambda: defaultdict(set))                        # worker -> day -> {seiban}
+    for e in entries:
+        for day in e.get("dates") or ():
+            lost[e.get("worker")][day].add(e.get("code"))
+    removed = []
 
-    def follow(worker, trip):
-        """Changes the trip if needed; False when it has to go."""
+    def goes(worker, trip):
         start, end = ymd(trip.get("start_date")), ymd(trip.get("end_date"))
         if not start or not end:
-            return True
-        lost = [d for d in lost_days.get(worker, ()) if start <= d <= end]
-        if not lost:
-            return True
-        left = [d for d in left_days.get(worker, ()) if start <= d <= end]
-        if not left:
-            changes.append((worker, start, end, None))
             return False
-        new_start = max(start, _shift(min(left), -1)) if min(lost) < min(left) else start
-        new_end = min(end, _shift(max(left), 1)) if max(lost) > max(left) else end
-        if (new_start, new_end) != (start, end):
-            trip.update(start_date=new_start, end_date=new_end, plan_flexibility="Flexible")
-            changes.append((worker, start, end, (new_start, new_end)))
+        codes = sorted({c for day, found in lost.get(worker, {}).items() if start <= day <= end for c in found})
+        if not codes:
+            return False
+        flexibility = str(trip.get("plan_flexibility") or "Flexible")
+        found = {"worker": worker, "start_date": start, "end_date": end, "region": trip.get("region"),
+                 "plan_flexibility": flexibility, "seiban": codes}
+        if flexibility == "Fixed":
+            if kept is not None:
+                kept.append(found)
+            return False
+        removed.append(found)
         return True
 
-    entries = []
+    entries_left = []
     for entry in schedule.get("trip_list") or []:
         if isinstance(entry.get("trips"), list):                    # {worker, trips: [...]}
             had = len(entry["trips"])
-            entry["trips"] = [t for t in entry["trips"] if follow(entry.get("worker"), t)]
+            entry["trips"] = [t for t in entry["trips"] if not goes(entry.get("worker"), t)]
             if entry["trips"] or not had:
-                entries.append(entry)
-        elif follow(entry.get("worker"), entry):                    # one trip with its own worker
-            entries.append(entry)
+                entries_left.append(entry)
+        elif not goes(entry.get("worker"), entry):                  # one trip with its own worker
+            entries_left.append(entry)
     if "trip_list" in schedule:
-        schedule["trip_list"] = entries
-    return changes
-
+        schedule["trip_list"] = entries_left
+    return removed

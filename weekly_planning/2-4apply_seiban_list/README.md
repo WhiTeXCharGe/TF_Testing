@@ -2,7 +2,7 @@
 
 Adds the new seiban of the week to the plan. It reads the seiban list workbook and changes both the EnvConfig and the Schedule. The full design is in [Design.md](Design.md) ([設計書.md](設計書.md) in Japanese).
 
-**In** `01_Schedule.yaml`, `01_EnvConfig.yaml` and the seiban list workbook (sheet `計画対象`). **Out** `02_Schedule.yaml`, `02_EnvConfig.yaml` and, with `report = true` / `--report`, `02_apply_report.txt`. The input files are never changed.
+**In** `01_Schedule.yaml`, `01_EnvConfig.yaml` and the seiban list workbook (sheet `計画対象`). **Out** `02_Schedule.yaml`, `02_EnvConfig.yaml`, `02_DeletedItems.yaml` and, with `report = true` / `--report`, `02_apply_report.txt`. The input files are never changed.
 
 ## Run
 Fill in the `config.txt` in this folder (see below), then:
@@ -31,15 +31,13 @@ The colour of the seiban cell tells what to do with a row:
 |---|---|---|
 | white | new seiban | adds a workflow task to the Schedule (see below) |
 | grey | already planned | nothing (2-2-3 handles changes of these) |
-| pink | to be deleted | removes everything of that seiban from the Schedule, Fixed or not, and adjusts the trips (see below) |
+| pink | to be deleted | removes everything of that seiban from the Schedule, Fixed or not, and every Flexible trip that held that work (see below) |
 | other | unknown | skipped, listed in the report |
 
 For a pink row:
 1. The workflow task of the seiban and every misc task whose name holds it (also next to another number) are removed, with all their assignment rows, past days included.
-2. A trip that lost work and has no other work left (personal business does not count) is removed.
-3. Where the removed work came before all the remaining work of a trip, FI moves to the day before that work; where it came after, FO moves to the day after it. Such a trip becomes Flexible. Work removed between remaining work leaves the trip as it is.
-
-Known limit: only the Schedule changes, SU_Others does not. Tool 3-3 empties the cells of work that was Flexible, but not of removed Fixed work: those bars and FI / FO stay in the sheet (the next 2-2-3 reads them again), and 3-3 can stop with a conflict when a shortened trip meets them.
+2. Every Flexible trip of the Schedule that holds removed work is deleted whole: the worker had removed work on a day from the start to the end of the trip. A Fixed trip stays (the report says "kept"). The work of other seiban that is left in a deleted trip stays and simply has no trip any more.
+3. `02_DeletedItems.yaml` lists what was deleted: the modules, the misc tasks, every removed assignment row (worker, days, Fixed or Flexible) and every deleted (Flexible) trip. It is written on every run, empty when nothing was deleted, so an old list never stays behind. Tool 3-3 reads it and empties the matching cells and FI / FO in SU_Others.
 
 For every valid white row:
 1. The customer, fab and region are found or added in the EnvConfig (matched by name; the same fab name under another customer is another fab). The region is the column `エリア` of the seiban list (older workbooks: `Region`). An empty one is taken from `搬入先テーブル` (its `Area` column; older workbooks: `Region`). A new region gets Sunday off (`unavailable_dates`, weekly `sun`).
@@ -51,7 +49,7 @@ A white row is skipped, and nothing is created for it, when its seiban is not a 
 Nothing is deleted from the EnvConfig, and existing workflows are never changed (a changed template creates a new workflow).
 
 ## Output
-- The terminal shows counts only (modules added and deleted, rows skipped, grey rows ignored, misc tasks deleted, trips removed and shortened, entries added to the EnvConfig, number of warnings).
+- The terminal shows counts only (modules added and deleted, rows skipped, grey rows ignored, misc tasks deleted, trips deleted, entries added to the EnvConfig, number of warnings).
 - The report has every change (`INFO`) and every doubt (`WARN`): skipped rows with the reason and the Excel row number, new customers, fabs, regions and workflows, skills, and the template of a new workflow that has the same works as an old one but other minimum / maximum workers.
 - A file that did not change is copied unchanged.
 

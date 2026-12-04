@@ -6,12 +6,13 @@ Run it with no options: everything is read from the config.txt next to this scri
 Any command line option replaces the same setting of config.txt for that run.
 
 Input   01_Schedule.yaml, 01_EnvConfig.yaml   (from tool 2-2-3)   and   the seiban list workbook (sheet 計画対象)
-Output  02_Schedule.yaml, 02_EnvConfig.yaml   (and 02_apply_report.txt with --report)
+Output  02_Schedule.yaml, 02_EnvConfig.yaml, 02_DeletedItems.yaml   (and 02_apply_report.txt with --report)
 
 Row colour of the seiban cell:  white = new seiban (add a module),  grey = already planned (ignored),  pink = delete the seiban.
   EnvConfig  customers, fabs, regions, workflows (process templates) and worker skills that the new seiban need
   Schedule   one workflow task per white row.  For a pink row everything of the seiban is removed, Fixed or not (workflow
-             task, misc tasks, assignment rows), and the trips around that work are removed or shortened
+             task, misc tasks, assignment rows) and so is every Flexible trip that held that work (a Fixed trip stays).
+             What was deleted is listed in 02_DeletedItems.yaml for tool 3-3 (which empties those cells in SU_Others)
 Nothing is ever deleted from the EnvConfig.  The terminal shows counts; every warning is in the report (--report).
 The input files are never changed.
 """
@@ -28,7 +29,7 @@ import yaml
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))      # weekly_planning/ (the folder of common)
 sys.path.insert(0, str(HERE))             # the modules of this tool
-from common import seiban_list as sl, tf_config as tfc   # noqa: E402
+from common import deleted_items, seiban_list as sl, tf_config as tfc   # noqa: E402
 from common.yaml_io import dump_yaml, load_yaml   # noqa: E402
 import env_masters as masters   # noqa: E402
 import env_skills as skills   # noqa: E402
@@ -37,6 +38,7 @@ import schedule_modules as modules   # noqa: E402
 
 CONFIG_FILE = HERE / tfc.CONFIG_NAME        # the settings of this tool
 OUT_SCHEDULE, OUT_ENV, OUT_REPORT = "02_Schedule.yaml", "02_EnvConfig.yaml", "02_apply_report.txt"
+OUT_DELETED = deleted_items.FILE_NAME       # what was deleted for the pink rows (read by tool 3-3)
 
 
 class ApplyError(ValueError):
@@ -59,7 +61,7 @@ def apply_seiban_list(schedule_doc, env_doc, data):
     before = {k: len(env.get(k) or []) for k in ("customer_company_list", "fab_list", "region_list", "workflow_list")}
     report = [f"WARN: seiban list: {w}" for w in data.warnings]
     stats = {"added": 0, "deleted": 0, "skipped": 0, "kept": len(data.rows_of(sl.KEEP)), "nothing_to_delete": 0,
-             "misc_deleted": 0, "trips_removed": 0, "trips_resized": 0}
+             "misc_deleted": 0, "trips_removed": 0}
 
     # ---- 1. sort the rows
     white, pink = [], []
@@ -79,9 +81,9 @@ def apply_seiban_list(schedule_doc, env_doc, data):
     white = [r for r in white if r.code not in both]
     pink = [r for r in pink if r.code not in both]
 
-    # ---- 2. delete (pink)
+    # ---- 2. delete (pink): the module, the misc tasks and the trips that held that work
     done = set()
-    rows_before = list(sch.get("assignment_list") or [])
+    gone_modules, gone_misc, gone_rows = [], [], []
     for row in pink:
         problems = modules.delete_row_problems(row)
         if problems:
@@ -99,27 +101,38 @@ def apply_seiban_list(schedule_doc, env_doc, data):
             continue
         fixed = 0
         for task in tasks:
+            op_ids = {op.get("id") for ph in task.get("phase_task_list") or [] for op in ph.get("operation_task_list") or []}
+            mine = [a for a in sch.get("assignment_list") or [] if a.get("operation_task") in op_ids]
             gone = modules.delete_module(sch, task)
             stats["deleted"] += 1
             fixed += gone["fixed_rows"]
+            gone_modules.append({"code": row.code, "id": task["id"], "name": task.get("name"), "rows": gone["rows"],
+                                 "fixed_rows": gone["fixed_rows"]})
+            gone_rows += modules.deleted_assignments(mine, row.code, dict.fromkeys(op_ids, "module"))
             report.append(f"INFO: {_label(row)}: module {task['id']} deleted ({gone['phases']} phase tasks, {gone['operations']} operation tasks, "
                           f"{gone['rows']} assignment rows)")
         for task in misc:
+            mine = [a for a in sch.get("assignment_list") or [] if a.get("operation_task") == task.get("id")]
             gone = modules.delete_misc(sch, task)
             stats["misc_deleted"] += 1
             fixed += gone["fixed_rows"]
+            gone_misc.append({"code": row.code, "id": task.get("id"), "name": task.get("name"), "rows": gone["rows"],
+                              "fixed_rows": gone["fixed_rows"]})
+            gone_rows += modules.deleted_assignments(mine, row.code, {task.get("id"): "misc"})
             report.append(f"INFO: {_label(row)}: misc task {task['id']} deleted ({gone['rows']} assignment rows)")
         if fixed:
             report.append(f"WARN: {_label(row)}: {fixed} of the deleted assignment rows were Fixed")
-    # the trips follow only when everything is deleted: work of another pink row must not keep a trip
-    left = {id(a) for a in sch.get("assignment_list") or []}
-    for worker, start, end, now in modules.cut_trips(sch, [a for a in rows_before if id(a) not in left]):
-        if now is None:
-            stats["trips_removed"] += 1
-            report.append(f"INFO: trip of {worker} {start}..{end} removed: no work is left in it")
-        else:
-            stats["trips_resized"] += 1
-            report.append(f"INFO: trip of {worker} {start}..{end} is now {now[0]}..{now[1]} (Flexible)")
+    # the trips go after everything is deleted, so one trip that held work of several pink rows is deleted once
+    kept_trips = []
+    gone_trips = modules.delete_trips(sch, gone_rows, kept_trips)
+    for trip in gone_trips:
+        stats["trips_removed"] += 1
+        report.append(f"INFO: trip of {trip['worker']} {trip['start_date']}..{trip['end_date']} ({trip['plan_flexibility']}) deleted: "
+                      f"it held deleted work of {', '.join(trip['seiban'])}")
+    for trip in kept_trips:
+        report.append(f"INFO: trip of {trip['worker']} {trip['start_date']}..{trip['end_date']} ({trip['plan_flexibility']}) kept: "
+                      f"it held deleted work of {', '.join(trip['seiban'])}")
+    deleted = deleted_items.make_doc(gone_modules, gone_misc, gone_rows, gone_trips)
 
     # ---- 3. add (white): masters, workflow and skills first, then the module
     refs, seen = {}, set()
@@ -154,14 +167,13 @@ def apply_seiban_list(schedule_doc, env_doc, data):
     stats.update(customers=after["customer_company_list"] - before["customer_company_list"], fabs=after["fab_list"] - before["fab_list"],
                  regions=after["region_list"] - before["region_list"], workflows=after["workflow_list"] - before["workflow_list"],
                  warnings=sum(1 for line in report if line.startswith("WARN")))
-    return {"schedule": out_schedule, "env": out_env, "report": report, "stats": stats}
+    return {"schedule": out_schedule, "env": out_env, "report": report, "stats": stats, "deleted": deleted}
 
 
 def summary_lines(stats):
     return [f"seiban list: {stats['added']} modules added, {stats['deleted']} deleted, {stats['skipped']} rows skipped, "
             f"{stats['kept']} grey rows ignored, {stats['nothing_to_delete']} pink rows with nothing to delete",
-            f"pink rows: {stats['misc_deleted']} misc tasks deleted, {stats['trips_removed']} trips removed, "
-            f"{stats['trips_resized']} trips shortened",
+            f"pink rows: {stats['misc_deleted']} misc tasks deleted, {stats['trips_removed']} trips deleted",
             f"EnvConfig: {stats['customers']} customers, {stats['fabs']} fabs, {stats['regions']} regions, {stats['workflows']} workflows added"]
 
 
@@ -236,7 +248,8 @@ def main(argv=None):
     out_dir.mkdir(parents=True, exist_ok=True)
     _write(result["schedule"], schedule, result["schedule"] != schedule_doc, out_dir / OUT_SCHEDULE)
     _write(result["env"], env, result["env"] != env_doc, out_dir / OUT_ENV)
-    names = [OUT_SCHEDULE, OUT_ENV]
+    dump_yaml(out_dir / OUT_DELETED, result["deleted"])         # written every run: an old list must not stay behind
+    names = [OUT_SCHEDULE, OUT_ENV, OUT_DELETED]
     if write_report:
         head = ["apply_seiban_list report", f"schedule: {Path(schedule).name}, EnvConfig: {Path(env).name}, "
                 f"seiban list: {Path(workbook).name} (sheet {sheet})"]

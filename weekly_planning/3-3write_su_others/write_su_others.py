@@ -41,12 +41,12 @@ import sys
 import zipfile
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))      # weekly_planning/ (the folder of common)
-from common import su_others   # noqa: E402
+from common import deleted_items, su_others   # noqa: E402
 from common.cell_names import DEFAULT_CELL_NAME_TEMPLATE, cell_name_key, module_cell_name, module_name_info   # noqa: E402
 from common.dates import ymd   # noqa: E402
 from common.excel_colors import is_grey_cell, is_red_cell   # noqa: E402
@@ -128,6 +128,14 @@ def index_sheet(xml):
     return rows, cells
 
 
+def _widen_spans(head, cols):
+    """The optional spans="a:b" hint of a <row ...> start tag covers the written columns."""
+    def widen(m):
+        a, b = int(m.group(1)), int(m.group(2))
+        return f'spans="{min(a, min(cols))}:{max(b, max(cols))}"'
+    return re.sub(r'spans="(\d+):(\d+)"', widen, head, count=1)
+
+
 def patch_sheet_xml(xml, rows, new_cells):
     """
     new_cells: {(row, col): (attrs, inner)}  replaces the cell, or inserts it (in column order) when it does not exist.
@@ -141,7 +149,7 @@ def patch_sheet_xml(xml, rows, new_cells):
         start, end = rows[r]
         row_xml = xml[start:end]
         if row_xml.endswith("/>") and "</row>" not in row_xml:      # <row .../> without cells
-            head = row_xml[:-2] + ">"
+            head = _widen_spans(row_xml[:-2] + ">", by_row[r])
             new = head + "".join(cell_xml(r, c, *by_row[r][c]) for c in sorted(by_row[r])) + "</row>"
         else:
             head_end = row_xml.index(">") + 1
@@ -161,12 +169,127 @@ def patch_sheet_xml(xml, rows, new_cells):
                     pending.pop(0)
             out.append(body[last:])
             out.extend(cell_xml(r, k, *by_row[r][k]) for k in pending)
-            new = head + "".join(out) + "</row>"
+            new = _widen_spans(head, by_row[r]) + "".join(out) + "</row>"
         pieces.append(xml[pos:start])
         pieces.append(new)
         pos = end
     pieces.append(xml[pos:])
     return "".join(pieces)
+
+
+# ----------------------------------------------------------------------------- more date columns
+
+EXCEL_MAX_COL = 16384        # XFD
+STYLE_WINDOW = 56            # the style of a new column is the most common one of the last columns of the same kind of day
+
+
+def _day(text):
+    return date(int(text[:4]), int(text[5:7]), int(text[8:10]))
+
+
+def _kind(day):
+    """0 Monday to Friday, 1 Saturday, 2 Sunday: the sheet colours these differently."""
+    return 0 if day.weekday() < 5 else day.weekday() - 4
+
+
+def _mode(styles):
+    top = Counter(s for s in styles if s).most_common(1)
+    return top[0][0] if top else None
+
+
+def extra_columns(col_by_date, last_day):
+    """{'YYYY/MM/DD': col} of the day columns that must follow the last one of the sheet so that last_day has a column."""
+    if not col_by_date or not last_day:
+        return {}
+    last_col = max(col_by_date.values())
+    last = _day(next(d for d, c in col_by_date.items() if c == last_col))
+    n = (_day(last_day) - last).days
+    if n <= 0:
+        return {}
+    if last_col + n > EXCEL_MAX_COL:
+        raise ValueError(f"the plan reaches {last_day}: {n} more day columns do not fit in the sheet (Excel has {EXCEL_MAX_COL} columns); "
+                         f"check the dates of the schedule")
+    return {(last + timedelta(days=i)).strftime("%Y/%m/%d"): last_col + i for i in range(1, n + 1)}
+
+
+def plan_extension(cells, col_by_date, date_row, last_day):
+    """
+    New day columns after the last one, up to last_day.  Returns ({date: col}, {(row, col): (attrs, inner)}).
+    cells: {(row, col): (style, attrs, inner)} of the sheet; date_row: row of the dates (the month is the row above it, the
+    weekday text the row below).  Each new header cell copies a real one: the date is a serial number, the month its number, the
+    weekday text the one of the last real column of the same weekday.  The style of a header cell is the most common one among
+    the last columns of the same kind of day (Mon-Fri / Sat / Sun), so a holiday colour is not copied.  Every row that has day
+    cells gets an empty cell in the style a blank day of that kind has in that row.  A cell that already exists (the bars that
+    sit right of the old end of the sheet) is left as it is.
+    """
+    new_cols = extra_columns(col_by_date, last_day)
+    if not new_cols:
+        return {}, {}
+    day_of_col = {c: _day(d) for d, c in col_by_date.items()}
+    recent = sorted(day_of_col)[-STYLE_WINDOW:]
+    recent_set = set(recent)
+    new = {}
+    for h in range(max(1, date_row - 1), date_row + 2):
+        by_kind = {k: _mode(cells[(h, c)][0] for c in recent if (h, c) in cells and _kind(day_of_col[c]) == k) for k in (0, 1, 2)}
+        anywhere = _mode(cells[(h, c)][0] for c in recent if (h, c) in cells)
+        for dtext, col in new_cols.items():
+            day = _day(dtext)
+            if (h, col) in cells:
+                continue
+            style = by_kind[_kind(day)] or anywhere
+            s_attr = f' s="{style}"' if style else ""
+            if h == date_row:
+                new[(h, col)] = (s_attr, f"<v>{(day - date(1899, 12, 30)).days}</v>")
+                continue
+            donor = next((cells[(h, c)] for c in sorted(day_of_col, reverse=True)
+                          if day_of_col[c].weekday() == day.weekday() and (h, c) in cells), None)
+            if donor is None:
+                continue
+            rest = re.sub(r'\s+s="\d+"', "", donor[1])
+            if h == date_row - 1 and not rest.strip() and re.fullmatch(r"<v>\d+</v>", donor[2]):
+                new[(h, col)] = (s_attr, f"<v>{day.month}</v>")                 # the month number
+            else:
+                new[(h, col)] = (s_attr + rest, donor[2])                        # e.g. the weekday text (shared string)
+    body_rows = sorted({r for (r, c) in cells if c in recent_set and r > date_row + 1})
+    blank = defaultdict(lambda: defaultdict(list))                               # row -> kind -> styles of blank day cells
+    for r in body_rows:
+        for c in recent:
+            if (r, c) in cells and not cells[(r, c)][2]:
+                blank[r][_kind(day_of_col[c])].append(cells[(r, c)][0])
+    overall = {k: _mode(s for r in body_rows for s in blank[r][k]) for k in (0, 1, 2)}
+    any_blank = _mode(overall.values())
+    for r in body_rows:
+        for dtext, col in new_cols.items():
+            if (r, col) in cells:
+                continue
+            k = _kind(_day(dtext))
+            style = _mode(blank[r][k]) or overall[k] or any_blank
+            if style:
+                new[(r, col)] = (f' s="{style}"', "")
+    return new_cols, new
+
+
+def extend_head(head, old_last, new_last):
+    """The part of the sheet XML before <sheetData> after the day columns reached new_last: the used area (dimension) and the
+    width of the last column group (it is stretched when it ended at the old last day column)."""
+    if new_last <= old_last:
+        return head
+
+    def dimension(m):
+        end = re.match(r"([A-Z]+)(\d+)$", m.group(2))
+        if end and col_index(end.group(1)) < new_last:
+            return f'<dimension ref="{m.group(1)}:{col_letters(new_last)}{end.group(2)}"/>'
+        return m.group(0)
+
+    head = re.sub(r'<dimension ref="([A-Z]+\d+):([A-Z]+\d+)"/>', dimension, head, count=1)
+    cols = list(re.finditer(r"<col [^>]*?/>", head))
+    if cols:
+        last = cols[-1]
+        m = re.search(r'\bmax="(\d+)"', last.group(0))
+        if m and int(m.group(1)) == old_last:
+            stretched = last.group(0)[:m.start()] + f'max="{new_last}"' + last.group(0)[m.end():]
+            head = head[:last.start()] + stretched + head[last.end():]
+    return head
 
 
 # ----------------------------------------------------------------------------- the plan (pure)
@@ -388,14 +511,21 @@ def sheet_part_name(zin, sheet_name):
     return "xl/" + t.group(1).lstrip("/").replace("xl/", "", 1)
 
 
-def read_layout(su_path, sheet_name):
-    """Day cells, worker rows and module cells of the sheet, read the way the SU_Others parser reads them."""
+def read_layout(su_path, sheet_name, extend_to=None):
+    """Day cells, worker rows and module cells of the sheet, read the way the SU_Others parser reads them.
+    extend_to ('YYYY/MM/DD'): the plan runs up to that day; when the sheet ends earlier, the day columns that will be added are
+    read as day columns too (cells that already sit there, e.g. bars, are part of the layout)."""
     from openpyxl import load_workbook
     wb = load_workbook(su_path, data_only=True, read_only=False)
     ws = wb[sheet_name]
     date_row_idx, date_cols, dt_by_col = su_others.find_date_header_ws(ws)
     cols = su_others.detect_su_columns(ws, date_row_idx + 1, stamp_row_idx=date_row_idx)
     col_by_date = {ymd(dt_by_col[c]): c for c in date_cols}
+    extended = extra_columns(col_by_date, extend_to)
+    for day, c in extended.items():
+        col_by_date[day] = c
+        dt_by_col[c] = datetime.strptime(day, "%Y/%m/%d")
+    date_cols = sorted(list(date_cols) + list(extended.values()))
     rows_by_worker, old_cells, texts, red_grey = defaultdict(list), defaultdict(set), {}, set()
     marks, texts_by_row = {}, defaultdict(dict)
     for r in range(date_row_idx + 2, ws.max_row + 1):
@@ -423,7 +553,7 @@ def read_layout(su_path, sheet_name):
                 red_grey.add((r, c))
     return {"col_by_date": col_by_date, "rows_by_worker": dict(rows_by_worker), "old_cells": dict(old_cells),
             "texts": texts, "red_grey": red_grey, "date_cols": sorted(date_cols), "marks": marks,
-            "texts_by_row": dict(texts_by_row)}
+            "texts_by_row": dict(texts_by_row), "date_row": date_row_idx, "extended": extended}
 
 
 # ----------------------------------------------------------------------------- write
@@ -435,14 +565,13 @@ def inline_string_cell(text, style):
     return f' s="{style}" t="inlineStr"', f"<is><t{space}>{esc}</t></is>"
 
 
-def rewrite(su_path, out_path, sheet_name, layout, clears, sets, sheet_xml, rows, cells, blank_style):
+def rewrite(su_path, out_path, sheet_name, layout, clears, sets, sheet_xml, rows, cells, blank_style, extension=None):
     """Writes the new workbook: every zip member copied unchanged except the sheet and the shared-string counter.
     clears: [(code, row, col)];  sets: [(code, row, col, donor)] with donor = (row, col) of a real cell, ("named", text, (row, col))
-    or ("new", text, style)."""
-    new_cells, d_text = {}, 0
+    or ("new", text, style).
+    extension: {"cells": {(row, col): (attrs, inner)}, "old_last": col, "last": col} when day columns are added (plan_extension)."""
+    new_cells = dict(extension["cells"]) if extension else {}
     for _code, r, c in clears:
-        old_inner = cells.get((r, c), (None, "", ""))
-        d_text -= 1 if 't="s"' in old_inner[1] else 0
         new_cells[(r, c)] = (f' s="{blank_style}"', "")
     for _code, r, c, donor in sets:
         if donor[0] == "new":
@@ -451,10 +580,14 @@ def rewrite(su_path, out_path, sheet_name, layout, clears, sets, sheet_xml, rows
             attrs, inner = inline_string_cell(donor[1], cells[donor[2]][0])
         else:
             _s, attrs, inner = cells[donor]
-        old_attrs = cells.get((r, c), (None, "", ""))[1]
-        d_text += (1 if 't="s"' in attrs else 0) - (1 if 't="s"' in old_attrs else 0)
         new_cells[(r, c)] = (attrs, inner)
+    # the count of references to shared strings follows the cells that now point to one
+    d_text = sum((1 if 't="s"' in attrs else 0) - (1 if 't="s"' in cells.get(k, (None, "", ""))[1] else 0)
+                 for k, (attrs, _inner) in new_cells.items())
     new_xml = patch_sheet_xml(sheet_xml, rows, new_cells)
+    if extension:
+        body = new_xml.index("<sheetData>")
+        new_xml = extend_head(new_xml[:body], extension["old_last"], extension["last"]) + new_xml[body:]
     with zipfile.ZipFile(su_path) as zin, zipfile.ZipFile(out_path, "w") as zout:
         part = sheet_part_name(zin, sheet_name)
         for info in zin.infolist():
@@ -469,8 +602,9 @@ def rewrite(su_path, out_path, sheet_name, layout, clears, sets, sheet_xml, rows
     return new_cells
 
 
-def verify(su_path, out_path, sheet_name, new_cells):
-    """XML level check: only the sheet (and the shared-string counter) differ, and only the planned cells changed."""
+def verify(su_path, out_path, sheet_name, new_cells, extension=None):
+    """XML level check: only the sheet (and the shared-string counter) differ, and only the planned cells changed.
+    With extension the head of the sheet (used area, width of the day columns) must be the planned one."""
     problems = []
     with zipfile.ZipFile(su_path) as a, zipfile.ZipFile(out_path) as b:
         if [i.filename for i in a.infolist()] != [i.filename for i in b.infolist()]:
@@ -492,6 +626,8 @@ def verify(su_path, out_path, sheet_name, new_cells):
                 problems.append(f"cell {col_letters(k[1])}{k[0]} was not written as planned")
         head_a, head_b = xa[:xa.index("<sheetData>")], xb[:xb.index("<sheetData>")]
         tail_a, tail_b = xa[xa.index("</sheetData>"):], xb[xb.index("</sheetData>"):]
+        if extension:
+            head_a = extend_head(head_a, extension["old_last"], extension["last"])
         if head_a != head_b or tail_a != tail_b:
             problems.append("the sheet outside <sheetData> changed")
     return problems
@@ -555,6 +691,50 @@ def previous_cells(previous_want, previous_names, layout, from_date):
     return removable, report
 
 
+def deleted_cells(entries, layout, worker_keys, from_date):
+    """Cells of the sheet that still show work that tool 2-4 deleted: {code: {(row, col)}} and report lines.
+    entries: assignment entries of 02_DeletedItems.yaml; worker_keys: {worker id: worker key}.  A cell is meant when it is on a
+    row of that worker, on one of the deleted days (today or later) and its text still holds the seiban: what the planner wrote
+    over meanwhile stays.  Fixed work counts like Flexible work."""
+    found, report, gone, unknown = defaultdict(set), [], 0, set()
+    for e in entries:
+        key = worker_keys.get(e["worker"])
+        if key is None:
+            unknown.add(e["worker"])
+            continue
+        holding = layout["old_cells"].get(e["code"], ())
+        for day in e["dates"]:
+            col = layout["col_by_date"].get(day)
+            if col is None or day < from_date:
+                continue
+            hit = [(row, col) for row in layout["rows_by_worker"].get(key, ()) if (row, col) in holding]
+            if hit:
+                found[e["code"]].update(hit)
+            else:
+                gone += 1
+    for worker in sorted(unknown, key=str):
+        report.append(f"WARN: deleted work of worker id {worker!r}: the worker is not in the EnvConfig, its cells are not emptied")
+    if gone:
+        report.append(f"INFO: {gone} deleted worker-days no longer hold the seiban in the sheet (already empty or written over): left as they are")
+    return dict(found), report
+
+
+def add_deleted_trips(remove_trips, trips, worker_keys):
+    """remove_trips {worker_key: [(start, end)]} plus the trips tool 2-4 deleted (each once; 2-4 lists Flexible trips only); report lines."""
+    merged = {k: list(v) for k, v in remove_trips.items()}
+    report = []
+    for t in trips:
+        key = worker_keys.get(t["worker"])
+        if key is None:
+            report.append(f"WARN: deleted trip of worker id {t['worker']!r} {t['start_date']}..{t['end_date']}: the worker is not in the EnvConfig, "
+                          f"its FI / FO are not emptied")
+            continue
+        pair = (t["start_date"], t["end_date"])
+        if pair not in merged.setdefault(key, []):
+            merged[key].append(pair)
+    return merged, report
+
+
 def new_module_text(template, code, info):
     """Name written into the cells of a new module, e.g. '{customer}{fab}_{code}_新規' -> 'CustAFabA_530N00000A_新規'."""
     return module_cell_name(code, info, template)
@@ -599,6 +779,7 @@ def _run_write(
     previous_env_path: Path | None = None,
     dry_run: bool = False,
     verbose: bool = False,
+    deleted_path: Path | None = None,
 ) -> WriteResult:
     src = Path(su_others_path)
     out = Path(output_dir) / f"{src.stem}_rewritten{src.suffix}"
@@ -637,11 +818,28 @@ def _run_write(
             for worker, trips in old_trips.items()
             if any((worker, start, end) in allowed_trips for start, end in trips)
         }
+    deleted_doc = {"assignments": [], "trips": [], "problems": []}
+    deleted_file = Path(deleted_path) if deleted_path else deleted_items.beside(flexible_work_path)
+    deleted_report = []
+    if deleted_file:
+        deleted_doc = deleted_items.read(deleted_file)
+        worker_keys = {w["id"]: name_key(w["name"]) for w in env_doc.get("environment", env_doc).get("worker_list") or []}
+        remove_trips, trip_notes = add_deleted_trips(remove_trips, deleted_doc["trips"], worker_keys)
+        deleted_report = ([f"INFO: {deleted_file.name}: {len(deleted_doc['assignments'])} deleted assignment rows and "
+                           f"{len(deleted_doc['trips'])} deleted trips (tool 2-4)"]
+                          + [f"WARN: {deleted_file.name}: {problem}" for problem in deleted_doc["problems"]] + trip_notes)
     if verbose:
         print(f"{len(want)} modules with assignments and {sum(len(v) for v in want_trips.values())} "
               "flexible trips in the schedule; reading SU_Others (this takes a while) ...", flush=True)
-    layout = read_layout(str(src), sheet)
+    plan_days = [d for assignments in (want, old_want) for cells_ in assignments.values() for _wk, d in cells_]
+    plan_days += [d for trips in (want_trips, remove_trips) for pairs in trips.values() for pair in pairs for d in pair]
+    layout = read_layout(str(src), sheet, extend_to=max(plan_days) if plan_days else None)
     removable, previous_report = previous_cells(old_want, old_names, layout, from_date_text)
+    if deleted_file:
+        gone_cells, gone_report = deleted_cells(deleted_doc["assignments"], layout, worker_keys, from_date_text)
+        for code, cells_ in gone_cells.items():
+            removable.setdefault(code, set()).update(cells_)
+        deleted_report += gone_report
 
     def blocked(r, c):
         return (r, c) in layout["red_grey"]
@@ -666,8 +864,17 @@ def _run_write(
         part = sheet_part_name(z, sheet)
         sheet_xml = z.read(part).decode("utf-8")
     rows, cells = index_sheet(sheet_xml)
+    extension, extension_report = None, []
+    if layout["extended"]:
+        old_columns = {d: c for d, c in layout["col_by_date"].items() if d not in layout["extended"]}
+        new_columns, extra_cells = plan_extension(cells, old_columns, layout["date_row"], max(layout["extended"]))
+        extension = {"cells": extra_cells, "old_last": max(old_columns.values()), "last": max(new_columns.values())}
+        first, last = min(new_columns), max(new_columns)
+        extension_report.append(
+            f"INFO: the plan runs past the last day of the sheet: {len(new_columns)} day columns added ({first} to {last}, "
+            f"{col_letters(new_columns[first])} to {col_letters(new_columns[last])})")
     blank = Counter(cells[(r, c)][0] for rs in layout["rows_by_worker"].values() for r in rs for c in layout["date_cols"]
-                    if (r, c) in cells and (r, c) not in layout["texts"] and (r, c) not in layout["red_grey"])
+                    if (r, c) in cells and cells[(r, c)][0] and (r, c) not in layout["texts"] and (r, c) not in layout["red_grey"])
     blank_style = blank.most_common(1)[0][0] if blank else DEFAULT_BLANK_STYLE
 
     new_style = most_common_module_style(layout["old_cells"], cells, new_module_style_from)
@@ -685,7 +892,7 @@ def _run_write(
                       f"copied (or the name is made from fab and customer for a new module)")
     report = ([f"WARN: {warning}" for warning in warns]
               + [f"CONFLICT: previous flexible schedule: {warning}; check --prev-env" for warning in old_warns]
-              + previous_report + report)
+              + deleted_report + previous_report + extension_report + report)
     if listed_modules:
         for code in sorted(listed_modules - set(want)):
             report.append(f"INFO: module {code} is in FlexibleWork but has no new assignment: only its previous flexible cells are removed")
@@ -761,8 +968,8 @@ def _run_write(
         return result
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    new_cells = rewrite(str(src), str(out), sheet, layout, clears, sets, sheet_xml, rows, cells, blank_style)
-    problems = verify(str(src), str(out), sheet, new_cells)
+    new_cells = rewrite(str(src), str(out), sheet, layout, clears, sets, sheet_xml, rows, cells, blank_style, extension)
+    problems = verify(str(src), str(out), sheet, new_cells, extension)
     if problems:
         raise WriteVerificationError("; ".join(problems[:5]))
     if report_path:
@@ -782,8 +989,10 @@ def write_su_others(
     write_report: bool = False,
     previous_flexible_path: Path | None = None,
     previous_env_path: Path | None = None,
+    deleted_path: Path | None = None,
 ) -> WriteResult:
-    """Excelへ計画を反映し、出力先と警告・競合数を返す。"""
+    """Excelへ計画を反映し、出力先と警告・競合数を返す。
+    deleted_path: 02_DeletedItems.yaml of tool 2-4; omitted, it is taken from the folder of flexible_work_path when it is there."""
     return _run_write(
         schedule_path,
         env_path,
@@ -798,6 +1007,7 @@ def write_su_others(
         write_trips=True,
         previous_flexible_path=previous_flexible_path,
         previous_env_path=previous_env_path,
+        deleted_path=deleted_path,
     )
 
 
@@ -814,6 +1024,9 @@ def main(argv=None):
     ap.add_argument("--flexible-work", default=None,
                     help="FlexibleWork.yaml: limits which previous flexible modules/trips may be removed; "
                          "does not limit newly placed modules")
+    ap.add_argument("--deleted", default=None,
+                    help=f"{deleted_items.FILE_NAME} of tool 2-4: the work and trips deleted for the pink rows are emptied in the sheet "
+                         f"(default: the file of that name in the folder of --flexible-work, if there is one)")
     ap.add_argument("--new-module-text", default=DEFAULT_CELL_NAME_TEMPLATE,
                     help="text of the cells of a module that has no cell in the sheet and no cell_name in the schedule rows; "
                          "{customer} {fab} {code} {description} (default '{customer}{fab}_{code}_新規')")
@@ -850,6 +1063,7 @@ def main(argv=None):
             previous_flexible_path=Path(args.prev_flexible) if args.prev_flexible else None,
             previous_env_path=Path(args.prev_env) if args.prev_env else None,
             dry_run=args.dry_run,
+            deleted_path=Path(args.deleted) if args.deleted else None,
             verbose=True,
         )
     except WriteVerificationError as exc:

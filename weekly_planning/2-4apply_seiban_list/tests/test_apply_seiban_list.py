@@ -44,7 +44,7 @@ class Adding(unittest.TestCase):
         self.assertEqual("Fab C", next(f for f in env["fab_list"] if f["id"] == task["fab"])["name"])
         self.assertEqual("wf1", env["workflow_list"][-1]["id"])
         self.assertEqual({"added": 1, "deleted": 0, "skipped": 0, "kept": 0, "nothing_to_delete": 0, "misc_deleted": 0,
-                          "trips_removed": 0, "trips_resized": 0, "customers": 1, "fabs": 1,
+                          "trips_removed": 0, "customers": 1, "fabs": 1,
                           "regions": 0, "workflows": 1, "warnings": 0}, out["stats"])
 
     def test_a_template_that_matches_an_existing_workflow_creates_no_workflow(self):
@@ -120,7 +120,7 @@ class Deleting(unittest.TestCase):
         self.assertEqual((0, 1, 0), (out["stats"]["deleted"], out["stats"]["nothing_to_delete"], out["stats"]["warnings"]))
         self.assertEqual(make_schedule(), out["schedule"])
 
-    def planned(self):
+    def planned(self, trip_flexibility="Flexible"):
         """w001: FI 12/01, 530N00007A (misc, Fixed) 12/02-12/05, 530N00008A (misc, Fixed) 12/06-12/11, FO 12/12."""
         def row_(task, first, last):
             dates = [f"2026/12/{n:02d}" for n in range(first, last + 1)]
@@ -131,28 +131,59 @@ class Deleting(unittest.TestCase):
                                              {"id": "misc_other_2", "name": "Cust_530N00008A_new", "region": "r1"}]
         doc["schedule"]["assignment_list"] = [row_("misc_other_1", 2, 5), row_("misc_other_2", 6, 11)]
         doc["schedule"]["trip_list"] = [{"worker": "w001", "trips": [
-            {"start_date": "2026/12/01", "end_date": "2026/12/12", "region": "r1", "plan_flexibility": "Fixed"}]}]
+            {"start_date": "2026/12/01", "end_date": "2026/12/12", "region": "r1", "plan_flexibility": trip_flexibility}]}]
         return doc
 
-    def test_a_pink_row_removes_a_fixed_misc_task_too_and_cuts_its_trip(self):
+    def test_a_pink_row_removes_a_fixed_misc_task_too_and_deletes_its_flexible_trip(self):
         out = run([plan_row(kind=sl.DELETE, code="530N00007A")], schedule=self.planned())
         sch = out["schedule"]["schedule"]
         self.assertEqual(["misc_other_2"], [t["id"] for t in sch["misc_task_list"]])
         self.assertEqual(["misc_other_2"], [a["operation_task"] for a in sch["assignment_list"]])
-        self.assertEqual([("2026/12/05", "2026/12/12", "Flexible")],
-                         [(t["start_date"], t["end_date"], t["plan_flexibility"]) for t in sch["trip_list"][0]["trips"]])
-        self.assertEqual((0, 1, 0, 1, 0), tuple(out["stats"][k] for k in
-                         ("deleted", "misc_deleted", "trips_removed", "trips_resized", "nothing_to_delete")))
+        self.assertEqual([], sch["trip_list"])                         # the whole trip goes, the other misc task stays without one
+        self.assertEqual((0, 1, 1, 0), tuple(out["stats"][k] for k in ("deleted", "misc_deleted", "trips_removed", "nothing_to_delete")))
         self.assertIn("INFO: row 2 (530N00007A): misc task misc_other_1 deleted (1 assignment rows)", out["report"])
-        self.assertIn("INFO: trip of w001 2026/12/01..2026/12/12 is now 2026/12/05..2026/12/12 (Flexible)", out["report"])
+        self.assertIn("INFO: trip of w001 2026/12/01..2026/12/12 (Flexible) deleted: it held deleted work of 530N00007A", out["report"])
         self.assertEqual(["WARN: row 2 (530N00007A): 1 of the deleted assignment rows were Fixed"], lines(out, "WARN"))
 
-    def test_trips_are_cut_after_all_pink_rows_are_deleted(self):
+    def test_a_fixed_trip_stays_and_the_report_says_so(self):
+        out = run([plan_row(kind=sl.DELETE, code="530N00007A")], schedule=self.planned("Fixed"))
+        sch = out["schedule"]["schedule"]
+        self.assertEqual([("2026/12/01", "2026/12/12", "Fixed")],
+                         [(t["start_date"], t["end_date"], t["plan_flexibility"]) for e in sch["trip_list"] for t in e["trips"]])
+        self.assertEqual((1, 0), tuple(out["stats"][k] for k in ("misc_deleted", "trips_removed")))
+        self.assertEqual([], out["deleted"]["deleted_items"]["trips"])
+        self.assertEqual(1, len(out["deleted"]["deleted_items"]["assignments"]))      # the deleted work is still listed for 3-3
+        self.assertIn("INFO: trip of w001 2026/12/01..2026/12/12 (Fixed) kept: it held deleted work of 530N00007A", out["report"])
+
+    def test_a_trip_that_holds_the_work_of_two_pink_rows_is_deleted_once(self):
         out = run([plan_row(2, kind=sl.DELETE, code="530N00007A"), plan_row(3, kind=sl.DELETE, code="530N00008A")],
                   schedule=self.planned())
         self.assertEqual([], out["schedule"]["schedule"]["trip_list"])
-        self.assertEqual((2, 1, 0), tuple(out["stats"][k] for k in ("misc_deleted", "trips_removed", "trips_resized")))
-        self.assertIn("INFO: trip of w001 2026/12/01..2026/12/12 removed: no work is left in it", out["report"])
+        self.assertEqual((2, 1), tuple(out["stats"][k] for k in ("misc_deleted", "trips_removed")))
+        self.assertIn("INFO: trip of w001 2026/12/01..2026/12/12 (Flexible) deleted: it held deleted work of 530N00007A, 530N00008A",
+                      out["report"])
+
+    def test_the_list_of_deleted_items_tells_tool_3_3_what_is_gone(self):
+        out = run([plan_row(kind=sl.DELETE, code="530N00007A")], schedule=self.planned())
+        items = out["deleted"]["deleted_items"]
+        self.assertEqual({"modules": 0, "misc_tasks": 1, "assignments": 1, "trips": 1}, items["counts"])
+        self.assertEqual([{"code": "530N00007A", "id": "misc_other_1", "name": "Cust_530N00007A_new", "rows": 1, "fixed_rows": 1}],
+                         items["misc_tasks"])
+        self.assertEqual([{"code": "530N00007A", "kind": "misc", "task": "misc_other_1", "worker": "w001", "plan_flexibility": "Fixed",
+                           "dates": ["2026/12/02", "2026/12/03", "2026/12/04", "2026/12/05"]}], items["assignments"])
+        self.assertEqual([{"worker": "w001", "start_date": "2026/12/01", "end_date": "2026/12/12", "region": "r1",
+                           "plan_flexibility": "Flexible", "seiban": ["530N00007A"]}], items["trips"])
+
+    def test_a_deleted_module_is_listed_with_its_rows(self):
+        out = run([plan_row(kind=sl.DELETE, code="530N00001A")])
+        items = out["deleted"]["deleted_items"]
+        self.assertEqual([("530N00001A", "e1", 3, 1)], [(m["code"], m["id"], m["rows"], m["fixed_rows"]) for m in items["modules"]])
+        self.assertEqual({"module"}, {a["kind"] for a in items["assignments"]})
+        self.assertEqual(3, len(items["assignments"]))
+
+    def test_without_a_pink_row_the_list_is_empty(self):
+        out = run([plan_row()])
+        self.assertEqual({"modules": 0, "misc_tasks": 0, "assignments": 0, "trips": 0}, out["deleted"]["deleted_items"]["counts"])
 
     def test_a_pink_row_needs_no_template_and_no_dates(self):
         row = plan_row(kind=sl.DELETE, code="530N00001A", template=None, phases={}, problems=["no process template chosen (工程選択 is empty)"])
@@ -274,11 +305,20 @@ class CommandLine(unittest.TestCase):
         before = (self.schedule.read_bytes(), self.env.read_bytes())
         rc, out, err = self.main(*self.options())
         self.assertEqual((0, ""), (rc, err))
-        self.assertEqual(["02_EnvConfig.yaml", "02_Schedule.yaml"], sorted(p.name for p in (self.dir / "out").iterdir()))
+        self.assertEqual(["02_DeletedItems.yaml", "02_EnvConfig.yaml", "02_Schedule.yaml"], sorted(p.name for p in (self.dir / "out").iterdir()))
         sch = read_yaml(self.dir / "out" / "02_Schedule.yaml")["schedule"]
         self.assertEqual(["530N00002A", "530N00005A"], [t["name"] for t in sch["workflow_task_list"]])
         self.assertEqual(before, (self.schedule.read_bytes(), self.env.read_bytes()))
         self.assertIn("1 modules added, 1 deleted, 0 rows skipped, 1 grey rows ignored", out)
+
+    def test_the_list_of_deleted_items_is_written_every_run_even_when_nothing_was_deleted(self):
+        self.main(*self.options())
+        items = read_yaml(self.dir / "out" / "02_DeletedItems.yaml")["deleted_items"]
+        self.assertEqual(("530N00001A", 1), (items["modules"][0]["code"], items["counts"]["modules"]))
+        write_workbook(self.book, [("grey", sheet_row("530N00002A"))])
+        self.main(*self.options())
+        self.assertEqual({"modules": 0, "misc_tasks": 0, "assignments": 0, "trips": 0},
+                         read_yaml(self.dir / "out" / "02_DeletedItems.yaml")["deleted_items"]["counts"])
 
     def test_the_terminal_shows_counts_and_the_report_only_with_the_option(self):
         rc, out, _ = self.main(*self.options(), "--report")
@@ -303,13 +343,15 @@ class CommandLine(unittest.TestCase):
         cfg = self.config(schedule="01_Schedule.yaml", env="01_EnvConfig.yaml", seiban_list="list.xlsx", out_dir="from_config", report="true")
         rc, out, err = self.main("--config", cfg)
         self.assertEqual((0, ""), (rc, err))
-        self.assertEqual(["02_EnvConfig.yaml", "02_Schedule.yaml", "02_apply_report.txt"], sorted(p.name for p in (self.dir / "from_config").iterdir()))
+        self.assertEqual(["02_DeletedItems.yaml", "02_EnvConfig.yaml", "02_Schedule.yaml", "02_apply_report.txt"],
+                         sorted(p.name for p in (self.dir / "from_config").iterdir()))
 
     def test_the_command_line_wins_over_config_txt(self):
         cfg = self.config(schedule="missing.yaml", env="missing.yaml", seiban_list="missing.xlsx", out_dir="from_config", report="true")
         rc, _, err = self.main("--config", cfg, *self.options("from_options"), "--no-report")
         self.assertEqual((0, ""), (rc, err))
-        self.assertEqual(["02_EnvConfig.yaml", "02_Schedule.yaml"], sorted(p.name for p in (self.dir / "from_options").iterdir()))
+        self.assertEqual(["02_DeletedItems.yaml", "02_EnvConfig.yaml", "02_Schedule.yaml"],
+                         sorted(p.name for p in (self.dir / "from_options").iterdir()))
         self.assertFalse((self.dir / "from_config").exists())
 
     def test_one_option_replaces_one_setting_of_config_txt(self):

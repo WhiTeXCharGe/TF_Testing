@@ -2,6 +2,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -113,8 +114,8 @@ class Plan(unittest.TestCase):
         want = {"M1": {("nobody", "2026/12/02"), ("yamada", "2027/05/01")}, "M9": {("sato", "2026/12/02")}}
         clears, sets, report = self.plan(old, want, texts={(5, 10)})
         text = "\n".join(report)
-        self.assertIn("M1: 1 worker-days skipped, the worker has no row", text)
-        self.assertIn("M1: 1 worker-days skipped, the date is outside the sheet", text)
+        self.assertIn("M1: 1 worker-days cannot be placed, the worker has no row", text)
+        self.assertIn("M1: 1 worker-days cannot be placed, the date is outside the sheet", text)
         self.assertIn("module M9 has no cell in the sheet", text)
         self.assertEqual([("M1", 5, 10)], clears)              # nothing placeable: the old cell is emptied
         self.assertEqual([], sets)
@@ -296,7 +297,7 @@ class Trips(unittest.TestCase):
 
     def test_trips_that_touch_share_one_fo_mark(self):
         clears, sets, _ = self.plan([("2026/12/05", "2026/12/10"), ("2026/12/10", "2026/12/18")])
-        self.assertEqual({(5, 14, "FI"), (5, 19, "FO"), (5, 27, "FO")}, set(sets))     # no FI on 12/10
+        self.assertEqual({(5, 14, "FI"), (5, 19, "FO/FI"), (5, 27, "FO")}, set(sets))     # one mark on 12/10 for both trips
 
     def test_old_flexible_trip_marks_are_removed_unless_written_again(self):
         marks = {(5, 14): "FI", (5, 19): "FO"}
@@ -333,6 +334,108 @@ class Trips(unittest.TestCase):
         _c, sets, report = w.plan_trips({"nobody": [("2026/12/05", "2026/12/10")]}, {}, self.ROWS, self.COLS, {}, {}, lambda r, c: False, "2026/12/01")
         self.assertTrue(any("no row in the sheet" in r for r in report))
 
+class Extension(unittest.TestCase):
+    """The plan can run past the last date column of the sheet: 3-3 adds date columns (header + empty styled cells)."""
+    DATE_ROW = 2
+    START = date(2026, 12, 7)                       # a Monday
+    LAST = START + timedelta(days=13)               # 14 existing days, Monday .. Sunday twice
+
+    def sheet_cells(self):
+        cells, col_by_date = {}, {}
+        weekday_text = {k: str(100 + k) for k in range(7)}
+        for i in range(14):
+            d = self.START + timedelta(days=i)
+            c = 10 + i
+            col_by_date[d.strftime("%Y/%m/%d")] = c
+            kind = {5: "21", 6: "22"}.get(d.weekday(), "20")
+            serial = (d - date(1899, 12, 30)).days
+            cells[(1, c)] = ("11", ' s="11"', f"<v>{d.month}</v>")
+            cells[(2, c)] = (kind, f' s="{kind}"', f"<v>{serial}</v>")
+            cells[(3, c)] = (kind, f' s="{kind}" t="s"', f"<v>{weekday_text[d.weekday()]}</v>")
+            body = {"20": "4", "21": "5", "22": "6"}[kind]
+            cells[(5, c)] = (body, f' s="{body}"', "")
+            cells[(6, c)] = ("7", ' s="7"', "") if i != 3 else ("115", ' s="115" t="s"', "<v>9</v>")      # row 6 has one bar
+        cells[(5, 4)] = ("1", ' s="1"', "")          # a cell outside the date columns
+        return cells, col_by_date
+
+    def test_new_columns_follow_the_last_one_day_by_day(self):
+        cells, cols = self.sheet_cells()
+        new_cols, _new = w.plan_extension(cells, cols, self.DATE_ROW, "2026/12/23")
+        self.assertEqual({"2026/12/21": 24, "2026/12/22": 25, "2026/12/23": 26}, new_cols)
+
+    def test_nothing_to_add_when_the_date_is_inside_the_sheet(self):
+        cells, cols = self.sheet_cells()
+        self.assertEqual(({}, {}), w.plan_extension(cells, cols, self.DATE_ROW, "2026/12/20"))
+        self.assertEqual(({}, {}), w.plan_extension(cells, cols, self.DATE_ROW, None))
+
+    def test_header_cells_have_the_date_the_month_and_the_weekday_text(self):
+        cells, cols = self.sheet_cells()
+        _cols, new = w.plan_extension(cells, cols, self.DATE_ROW, "2027/01/03")            # Mon 12/21 .. Sun 01/03
+        monday, sunday = 24, 24 + 13
+        serial = (date(2026, 12, 21) - date(1899, 12, 30)).days
+        self.assertEqual((' s="20"', f"<v>{serial}</v>"), new[(2, monday)])
+        self.assertEqual((' s="11"', "<v>12</v>"), new[(1, monday)])
+        self.assertEqual((' s="11"', "<v>1</v>"), new[(1, sunday)])                            # month changes with the date
+        self.assertEqual((' s="20" t="s"', "<v>100</v>"), new[(3, monday)])                  # the weekday text of a real Monday
+        self.assertEqual((' s="22" t="s"', "<v>106</v>"), new[(3, sunday)])
+
+    def test_body_cells_are_empty_with_the_style_of_that_weekday_in_that_row(self):
+        cells, cols = self.sheet_cells()
+        _cols, new = w.plan_extension(cells, cols, self.DATE_ROW, "2026/12/27")           # Mon 12/21 .. Sun 12/27
+        self.assertEqual((' s="4"', ""), new[(5, 24)])           # Monday
+        self.assertEqual((' s="5"', ""), new[(5, 29)])           # Saturday
+        self.assertEqual((' s="6"', ""), new[(5, 30)])           # Sunday
+        self.assertEqual((' s="7"', ""), new[(6, 24)])           # row 6: the bar (style 115) is not the style of a blank day
+        self.assertFalse(any(c in (3, 4) for (_r, c) in new))     # nothing outside the date columns
+        self.assertFalse(any(r == 4 for (r, _c) in new))          # a row without any date cell is not filled
+
+    def test_a_cell_that_already_exists_right_of_the_sheet_is_kept(self):
+        cells, cols = self.sheet_cells()
+        cells[(6, 25)] = ("115", ' s="115" t="s"', "<v>9</v>")      # an old bar where the new date columns will be
+        _cols, new = w.plan_extension(cells, cols, self.DATE_ROW, "2026/12/27")
+        self.assertNotIn((6, 25), new)
+        self.assertIn((6, 26), new)
+
+    def test_the_head_of_the_sheet_follows_the_new_columns(self):
+        head = ('<worksheet><dimension ref="A1:N9"/><sheetViews/><cols><col min="1" max="3" width="9"/>'
+                '<col min="10" max="23" width="3.6" style="2" customWidth="1"/></cols>')
+        out = w.extend_head(head, 23, 40)
+        self.assertIn('<dimension ref="A1:AN9"/>', out)
+        self.assertIn('<col min="10" max="40" width="3.6" style="2" customWidth="1"/>', out)
+        self.assertEqual(head, w.extend_head(head, 23, 23))            # nothing new: unchanged
+        wide = head.replace('A1:N9', 'A1:RW9')
+        self.assertIn('<dimension ref="A1:RW9"/>', w.extend_head(wide, 23, 40))      # the used area is already wider
+
+    def test_rewrite_and_verify_accept_the_new_columns_and_the_planned_head(self):
+        sheet = ('<worksheet><dimension ref="A1:E3"/><cols><col min="3" max="5" width="3.6"/></cols><sheetData>'
+                 '<row r="1" spans="1:5"><c r="C1" s="11"><v>12</v></c><c r="E1" s="11"><v>12</v></c></row>'
+                 '<row r="2" spans="1:5"><c r="C2" s="20"><v>46000</v></c><c r="E2" s="20"><v>46002</v></c></row>'
+                 '<row r="3"/></sheetData><autoFilter ref="A1:E3"/></worksheet>')
+        extension = {"cells": {(1, 6): (' s="11"', "<v>12</v>"), (2, 6): (' s="20"', "<v>46003</v>"),
+                               (2, 7): (' s="20" t="s"', "<v>5</v>")}, "old_last": 5, "last": 7}
+        with tempfile.TemporaryDirectory() as td:
+            src, out = Path(td) / "in.xlsm", Path(td) / "out.xlsm"
+            with zipfile.ZipFile(src, "w") as z:
+                z.writestr("xl/workbook.xml", '<workbook><sheets><sheet name="予定表_2026" sheetId="3" r:id="rId3"/></sheets></workbook>')
+                z.writestr("xl/_rels/workbook.xml.rels",
+                           '<Relationships><Relationship Id="rId3" Type="x" Target="worksheets/sheet3.xml"/></Relationships>')
+                z.writestr("xl/worksheets/sheet3.xml", sheet)
+                z.writestr("xl/sharedStrings.xml", '<sst xmlns="x" count="3" uniqueCount="1"><si><t>t</t></si></sst>')
+            rows, cells = w.index_sheet(sheet)
+            new = w.rewrite(str(src), str(out), "予定表_2026", None, [], [], sheet, rows, cells, "4", extension)
+            self.assertEqual([], w.verify(str(src), str(out), "予定表_2026", new, extension))
+            self.assertTrue(any("sheet outside" in p for p in w.verify(str(src), str(out), "予定表_2026", new)))   # without it: reported
+            with zipfile.ZipFile(out) as z:
+                xml = z.read("xl/worksheets/sheet3.xml").decode("utf-8")
+                self.assertIn('<dimension ref="A1:G3"/>', xml)
+                self.assertIn('<col min="3" max="7" width="3.6"/>', xml)
+                self.assertIn('<row r="2" spans="1:7">', xml)
+                self.assertIn('count="4"', z.read("xl/sharedStrings.xml").decode("utf-8"))     # one more reference to a shared string
+
+    def test_columns_beyond_the_limit_of_excel_are_refused(self):
+        cells, cols = self.sheet_cells()
+        with self.assertRaises(ValueError):
+            w.plan_extension(cells, cols, self.DATE_ROW, "2099/12/31")
 
 
 if __name__ == "__main__":
