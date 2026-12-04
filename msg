@@ -1,10 +1,19 @@
-Summary, Mon 11/23 to Mon 11/30
-Date	What we did	Status
-11/24	2-2-3, bars with text in the first cell only: blank cells of the same colour now count as the same task (2,194 cells on your real SU_Others)	Committed
-11/25	Exe build: one command, python build_exe.py, builds both 01_StartSchedule and 02_UpdateSchedule	Committed; the build was changed again on 11/27
-11/25	Japanese UI: the window, messages and errors of 01 are now in Japanese	Committed
-11/26	Git ignore: build output, week folders, logs and dated data folders are ignored; the old dist folder is out of git	Committed
-11/27	FI bug (2-2-3): Timefold assigned w100 on an FI day. Painted cells after an FI are now booked as FI（記載なし）	Committed
-11/27	FI bug (Timefold): one-day Fixed trips are now enforced	Not committed or tested
-11/30	New 製番リスト: the region column is read whether it is named Region or エリア	Committed
-11/30	API controller: it runs with only the EnvConfig and Schedule files, using the solver's default time limits	Checked in the code only
+OOさん
+お疲れ様です。
+今週の作業をまとめました。
+
+製番行がピンクの場合、misc task（その製番の作業）を削除（ツール2-4）
+色バーの文字が空のとき、色バーのコードで作業を設定するよう対応（2-2-3）
+Azureテスト環境用のバッチツールを作成し、現行ツールでテスト
+2-4が削除した内容（製番リスト）を 02_DeletedItems.yaml として出力し、3-3がそれを入力として読む仕組みに変更し、ビルド版でテスト
+2-4は全モジュールを削除する
+trip は、削除作業を含む Flexible のみ削除し、Fixed は残す（レポートに「kept」と表示）
+3-3は、リストにあるセル（今日以降）と trip の FI/FO を空にする
+01/02のGUIはコード変更なし。FlexibleWork.yaml と同じフォルダから自動で読む
+全リージョンの日曜を休みに設定（unavailable_date: weekly / sun）
+対象は region_list の生成（2-2-3、2-4）と decoder7。工数計算では日曜を数えない
+細かい不具合の修正
+3-3：ソルバーの出力が現在のSU_Othersの日付範囲を超えると書き込めない問題を修正（日付列を自動で追加）
+3-3：古くなっていたテスト2件を修正
+2-4：旧方式（trip の短縮）を削除し、READMEとテストを更新
+Timefoldソルバー：「タスクごとに最低1人のマネージャー」から「フェーズごと・毎日マネージャーを置く」制約へ変更（作業中）
