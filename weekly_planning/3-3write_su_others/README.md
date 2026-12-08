@@ -28,6 +28,8 @@ Other options: `--sheet`, `--new-module-text`, `--new-module-style-from`, `--no-
 A macro for reviewing the result before it replaces the real workbook.
 1. Alt+F11 → File → Import File → `CompareSuOthers.bas` (remove an older copy of the module first), then run `CreateCompareButton` once; save as `.xlsm`.
 2. Open the rewritten file, click the button, choose the old workbook.
-3. Three sheets are added: `Compare_Old` and `Compare_New` (a red frame around every changed bar, and a first column `Changed` with a circle and a filter for the rows that changed) and `Compare_Summary` (a list of Add / Change / Delete with seiban, worker, dates before and after, and the text).
+3. Three sheets are added: `比較_変更前` and `比較_変更後` (a red frame around every changed bar, and a first column `変更` with a circle and a filter for the rows that changed) and `比較_一覧` (a list of 追加 / 変更 / 削除 with seiban, worker, dates before and after, and the text).
 
-Not tested in Excel itself. If it fails, the message names the step and the half-built sheets are removed.
+Everything the macro shows is Japanese. The `.bas` file itself stays ASCII with CR LF line ends.
+
+Tried in Excel on small sample files only. If it fails, the message names the step and the half-built sheets are removed.

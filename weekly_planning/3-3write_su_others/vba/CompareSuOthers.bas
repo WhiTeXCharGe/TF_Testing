@@ -4,17 +4,19 @@ Option Explicit
 ' =====================================================================================================
 ' CompareSuOthers  -  compare the REWRITTEN SU_Others (step 3-3) with the OLD one (its input)
 '
+' The texts on screen (sheets, button, messages) are Japanese: see JpText below. Keep this file ASCII with CR LF line ends.
+'
 ' Install : Alt+F11 -> File -> Import File -> this .bas   (remove an older "CompareSuOthers" module first)
-'           then run CreateCompareButton once (Alt+F8): it makes a sheet "Compare" with a button.
+'           then run CreateCompareButton once (Alt+F8): it makes the compare sheet with a button.
 ' Use     : open the rewritten file, click the button, choose the OLD SU_Others (the input of step 3-3).
 '           The task sheet of THIS workbook is the NEW version, the file you choose is the OLD version.
 '
 ' Three sheets are added to THIS workbook (the old file is only read; nothing existing is changed):
-'   Compare_Old      the old task sheet. Every bar that is going to change has a red frame.
-'   Compare_New      the new task sheet. Every added or changed bar has a red frame.
-'                    Both sheets have a new first column "Changed": a circle on every worker row that has a change
+'   before sheet     the old task sheet. Every bar that is going to change has a red frame.
+'   after sheet      the new task sheet. Every added or changed bar has a red frame.
+'                    Both sheets have a new first column (changed): a circle on every worker row that has a change
 '                    (and the filter arrow is on, so you can show only the rows that changed).
-'   Compare_Summary  a list, one row per bar:  Category (Add / Change / Delete), Seiban, Worker, When,
+'   list sheet       a list, one row per bar:  Category (Add / Change / Delete), Seiban, Worker, When,
 '                    Before, After, Text before, Text after.
 '                      Add     = a bar that is new in the new version        (When = After)
 '                      Change  = a bar that moved / got longer / was renamed (Before and After)
@@ -27,10 +29,6 @@ Option Explicit
 ' (ASCII only on purpose: Japanese names are built with ChrW so the file imports correctly on any Windows code page.)
 ' =====================================================================================================
 
-Private Const SHEET_OLD As String = "Compare_Old"
-Private Const SHEET_NEW As String = "Compare_New"
-Private Const SHEET_SUM As String = "Compare_Summary"
-Private Const SHEET_BTN As String = "Compare"
 Private Const SEP As String = "|"
 
 ' indexes of the Variant array that LoadSheet returns
@@ -43,6 +41,35 @@ Private Const I_NAMECOL As Long = 5
 Private Const I_COMPCOL As Long = 6
 Private Const I_ROWKEY As Long = 7
 Private Const I_DATECOL As Long = 8
+
+' ---------------------------------------------------------------------------------- Japanese text
+' Every text the user sees is Japanese. JpText turns "~XXXX" into the character with that code (the rest stays as it is),
+' so this file can stay ASCII. The comment next to a text says what it means.
+Private Function JpText(ByVal s As String) As String
+    Dim parts() As String, i As Long, res As String
+    parts = Split(s, "~")
+    res = parts(0)
+    For i = 1 To UBound(parts)
+        res = res & ChrW(CLng("&H" & Left$(parts(i), 4))) & Mid$(parts(i), 5)
+    Next i
+    JpText = res
+End Function
+
+Private Function SHEET_BTN() As String          ' "compare" (the sheet with the button)
+    SHEET_BTN = JpText("~6BD4~8F03")
+End Function
+
+Private Function SHEET_OLD() As String          ' "compare_before"
+    SHEET_OLD = JpText("~6BD4~8F03_~5909~66F4~524D")
+End Function
+
+Private Function SHEET_NEW() As String          ' "compare_after"
+    SHEET_NEW = JpText("~6BD4~8F03_~5909~66F4~5F8C")
+End Function
+
+Private Function SHEET_SUM() As String          ' "compare_list"
+    SHEET_SUM = JpText("~6BD4~8F03_~4E00~89A7")
+End Function
 
 ' ---------------------------------------------------------------------------------- names
 Private Function TaskSheetName() As String
@@ -68,12 +95,18 @@ Public Sub CreateCompareButton()
         b.Delete
     Next b
     Set b = ws.Buttons.Add(ws.Range("B2").Left, ws.Range("B2").Top, 240, 36)
-    b.Caption = "Compare with old version"
+    b.Caption = JpText("~5909~66F4~524D~306E~30D5~30A1~30A4~30EB~3068~6BD4~8F03")                ' Compare with the old file
     b.OnAction = "'" & ThisWorkbook.Name & "'!CompareWithOldVersion"
-    ws.Range("B5").Value = "1. Click the button.  2. Choose the OLD SU_Others (the input of step 3-3)."
-    ws.Range("B6").Value = "3. Sheets Compare_Old, Compare_New and Compare_Summary are added to this workbook."
-    ws.Range("B7").Value = "Red frame = a bar that is changed or added. Column A of the Compare sheets marks the rows that changed."
-    ws.Range("B8").Value = "This workbook's task sheet is the NEW version."
+    ' 1. Click the button.
+    ws.Range("B5").Value = JpText("~FF11~FF0E~4E0A~306E~30DC~30BF~30F3~3092~62BC~3057~307E~3059~3002")
+    ' 2. Choose the old file (steps\02_SU_Others).
+    ws.Range("B6").Value = JpText("~FF12~FF0E~5909~66F4~524D~306E~30D5~30A1~30A4~30EB~FF08Work ~30D5~30A9~30EB~30C0~5185~306E ~65E5~4ED8 ~2192 steps ~306B~3042~308B 02_SU_Others~FF09~3092~9078~3073~307E~3059~3002")
+    ' 3. Three sheets are added.
+    ws.Range("B7").Value = JpText("~FF13~FF0E~3053~306E~30D5~30A1~30A4~30EB~306B~300C~6BD4~8F03_~5909~66F4~524D~300D~300C~6BD4~8F03_~5909~66F4~5F8C~300D~300C~6BD4~8F03_~4E00~89A7~300D~306E3~3064~306E~30B7~30FC~30C8~304C~8FFD~52A0~3055~308C~307E~3059~3002")
+    ' Red frame = changed bar, circle = changed row.
+    ws.Range("B8").Value = JpText("~8D64~67A0~306F~5909~308F~3063~305F~4E88~5B9A~3001~300C~5909~66F4~300D~306E~5217~306E~25CB~306F~5909~308F~3063~305F~4F5C~696D~8005~306E~884C~3067~3059~3002")
+    ' This workbook is the NEW version.
+    ws.Range("B9").Value = JpText("~4ECA~958B~3044~3066~3044~308B~3053~306E~30D5~30A1~30A4~30EB~304C~300C~5909~66F4~5F8C~300D~306B~306A~308A~307E~3059~3002")
 End Sub
 
 ' ---------------------------------------------------------------------------------- main
@@ -92,26 +125,29 @@ Public Sub CompareWithOldVersion()
     Dim rO As Long, rN As Long, cO As Long, cN As Long, txtOld As String, txtNew As String
     Dim counts(1 To 3) As Long, nSummary As Long
 
-    oldPath = Application.GetOpenFilename("Excel files (*.xlsm;*.xlsx),*.xlsm;*.xlsx", , "Select the OLD SU_Others (the input of step 3-3)")
+    ' dialog title: Select the file BEFORE the change (02_SU_Others in the steps folder)
+    oldPath = Application.GetOpenFilename(JpText("Excel ~30D5~30A1~30A4~30EB") & " (*.xlsm;*.xlsx),*.xlsm;*.xlsx", , _
+                                          JpText("~5909~66F4~524D~306E~30D5~30A1~30A4~30EB~3092~9078~3093~3067~304F~3060~3055~3044~FF08steps ~30D5~30A9~30EB~30C0~306E 02_SU_Others~FF09"))
     If VarType(oldPath) = vbBoolean Then Exit Sub
     If LCase$(CStr(oldPath)) = LCase$(ThisWorkbook.FullName) Then
-        MsgBox "Choose the OLD file, not this workbook.", vbExclamation
+        ' Choose the old file, not this one.
+        MsgBox JpText("~3053~306E~30D5~30A1~30A4~30EB~3067~306F~306A~304F~3001~5909~66F4~524D~306E~30D5~30A1~30A4~30EB~3092~9078~3093~3067~304F~3060~3055~3044~3002"), vbExclamation
         Exit Sub
     End If
 
     secOld = Application.AutomationSecurity
-    stepName = "preparing"
+    stepName = JpText("~6E96~5099")      ' preparing
     On Error GoTo Fail
     Application.ScreenUpdating = False
     Application.EnableEvents = False
     Application.DisplayAlerts = False
 
-    stepName = "opening the old file (read only, macros off)"
+    stepName = JpText("~5909~66F4~524D~306E~30D5~30A1~30A4~30EB~3092~958B~304F")      ' opening the old file (read only, macros off)
     Application.AutomationSecurity = 3                  ' msoAutomationSecurityForceDisable: do not run the macros of the old file
     Set wbOld = Workbooks.Open(Filename:=CStr(oldPath), UpdateLinks:=0, ReadOnly:=True)
     Application.AutomationSecurity = secOld
 
-    stepName = "reading the task sheets"
+    stepName = JpText("~4E88~5B9A~8868~30B7~30FC~30C8~306E~8AAD~307F~8FBC~307F")      ' reading the task sheets
     Set wsOldSrc = wbOld.Worksheets(TaskSheetName())
     Set wsNewSrc = ThisWorkbook.Worksheets(TaskSheetName())
     oInfo = LoadSheet(wsOldSrc)
@@ -123,7 +159,7 @@ Public Sub CompareWithOldVersion()
     Set oDateCol = oInfo(I_DATECOL)
     Set nDateCol = nInfo(I_DATECOL)
 
-    stepName = "finding the changed cells"
+    stepName = JpText("~5909~66F4~3055~308C~305F~30BB~30EB~306E~78BA~8A8D")      ' finding the changed cells
     ' rows are matched by company|name, columns by date. chg(row, col) (coordinates of the NEW sheet) = "old text" & Chr(1) & "new text"
     ReDim chg(1 To nInfo(I_LASTROW), 1 To nInfo(I_LASTCOL))
     cap = 1024
@@ -160,14 +196,14 @@ Public Sub CompareWithOldVersion()
         End If
     Next key
 
-    stepName = "building Compare_New (a copy of the new sheet in this workbook)"
+    stepName = JpText("~6BD4~8F03_~5909~66F4~5F8C~30B7~30FC~30C8~306E~4F5C~6210")      ' building Compare_New (a copy of the new sheet in this workbook)
     DeleteCompareSheets
     wsNewSrc.Copy After:=ThisWorkbook.Sheets(ThisWorkbook.Sheets.Count)
     Set wsNewView = ThisWorkbook.Sheets(ThisWorkbook.Sheets.Count)
     wsNewView.Name = SHEET_NEW
     RemoveControls wsNewView
 
-    stepName = "building Compare_Old (the same sheet, with the old cells put back)"
+    stepName = JpText("~6BD4~8F03_~5909~66F4~524D~30B7~30FC~30C8~306E~4F5C~6210")      ' building Compare_Old (the same sheet, with the old cells put back)
     wsNewSrc.Copy After:=ThisWorkbook.Sheets(ThisWorkbook.Sheets.Count)
     Set wsOldView = ThisWorkbook.Sheets(ThisWorkbook.Sheets.Count)
     wsOldView.Name = SHEET_OLD
@@ -177,20 +213,20 @@ Public Sub CompareWithOldVersion()
     Next i
     Application.CutCopyMode = False
 
-    stepName = "drawing the red frames"
+    stepName = JpText("~8D64~67A0~306E~4F5C~6210")      ' drawing the red frames
     nFrames = OutlineRuns(wsOldView, nInfo, chg)
     nFrames = nFrames + OutlineRuns(wsNewView, nInfo, chg)
 
-    stepName = "adding the Changed column"
+    stepName = JpText("~300C~5909~66F4~300D~5217~306E~8FFD~52A0")      ' adding the Changed column
     MarkChangedRows wsOldView, nInfo, chg
     MarkChangedRows wsNewView, nInfo, chg
 
-    stepName = "building Compare_Summary"
+    stepName = JpText("~6BD4~8F03_~4E00~89A7~30B7~30FC~30C8~306E~4F5C~6210")      ' building Compare_Summary
     Set wsSum = ThisWorkbook.Worksheets.Add(After:=ThisWorkbook.Sheets(ThisWorkbook.Sheets.Count))
     wsSum.Name = SHEET_SUM
     nSummary = WriteSummary(wsSum, oInfo, nInfo, chg, counts)
 
-    stepName = "closing the old file"
+    stepName = JpText("~5909~66F4~524D~306E~30D5~30A1~30A4~30EB~3092~9589~3058~308B")      ' closing the old file
     wbOld.Close SaveChanges:=False
     Set wbOld = Nothing
 
@@ -203,15 +239,20 @@ Public Sub CompareWithOldVersion()
     wsSum.Range("A2").Select
     ActiveWindow.FreezePanes = True
     On Error GoTo 0
-    MsgBox "Add: " & counts(1) & "   Change: " & counts(2) & "   Delete: " & counts(3) & vbCrLf & _
-           "(changed cells: " & nDiff & ", red frames: " & nFrames & ")" & _
-           IIf(nMissing > 0, vbCrLf & "Workers only in the new file, not compared: " & nMissing, "") & vbCrLf & _
-           "See the list on the sheet " & SHEET_SUM & ".", vbInformation, "Compare done"
+    ' Add: n  Change: n  Delete: n / (changed cells, red frames) / workers only in the new file / see the list sheet
+    Dim doneText As String
+    doneText = JpText("~8FFD~52A0: ") & counts(1) & JpText("~3000~3000~5909~66F4: ") & counts(2) & JpText("~3000~3000~524A~9664: ") & counts(3) & vbCrLf & _
+               JpText("~FF08~5909~308F~3063~305F~30BB~30EB: ") & nDiff & JpText("~3001~8D64~67A0: ") & nFrames & JpText("~FF09")
+    If nMissing > 0 Then doneText = doneText & vbCrLf & JpText("~5909~66F4~5F8C~306B~3060~3051~3042~308B~4F5C~696D~8005~FF08~6BD4~8F03~3057~3066~3044~307E~305B~3093~FF09: ") & nMissing
+    doneText = doneText & vbCrLf & JpText("~4E00~89A7~306F~30B7~30FC~30C8~300C~6BD4~8F03_~4E00~89A7~300D~3092~898B~3066~304F~3060~3055~3044~3002")
+    MsgBox doneText, vbInformation, JpText("~6BD4~8F03~304C~7D42~308F~308A~307E~3057~305F")
     Exit Sub
 
 Fail:
     Dim msg As String
-    msg = "Compare failed at step: " & stepName & vbCrLf & "Error " & Err.Number & ": " & Err.Description
+    ' The comparison failed. Step: ... / Error n: ...
+    msg = JpText("~6BD4~8F03~3067~304D~307E~305B~3093~3067~3057~305F~3002") & vbCrLf & JpText("~51E6~7406: ") & stepName & vbCrLf & _
+          JpText("~30A8~30E9~30FC ") & Err.Number & ": " & Err.Description
     On Error Resume Next
     Application.CutCopyMode = False
     If Not wbOld Is Nothing Then wbOld.Close SaveChanges:=False
@@ -243,7 +284,7 @@ Private Function LoadSheet(ws As Worksheet) As Variant
             Exit For
         End If
     Next r
-    If dateRow = 0 Then Err.Raise vbObjectError + 1, , "Date header row not found in " & ws.Parent.Name
+    If dateRow = 0 Then Err.Raise vbObjectError + 1, , JpText("~65E5~4ED8~306E~884C~304C~898B~3064~304B~308A~307E~305B~3093: ") & ws.Parent.Name
 
     nameCol = 3
     compCol = 1
@@ -259,7 +300,7 @@ Private Function LoadSheet(ws As Worksheet) As Variant
     lastCol = ws.Cells(dateRow, ws.Columns.Count).End(xlToLeft).Column
     firstRow = dateRow + 2
     lastRow = ws.Cells(ws.Rows.Count, nameCol).End(xlUp).Row
-    If lastRow < firstRow Then Err.Raise vbObjectError + 2, , "No worker rows found in " & ws.Parent.Name
+    If lastRow < firstRow Then Err.Raise vbObjectError + 2, , JpText("~4F5C~696D~8005~306E~884C~304C~898B~3064~304B~308A~307E~305B~3093: ") & ws.Parent.Name
 
     vals = ws.Range(ws.Cells(1, 1), ws.Cells(lastRow, lastCol)).Value
 
@@ -345,7 +386,7 @@ Private Function OutlineRuns(ws As Worksheet, info As Variant, chg() As String) 
     OutlineRuns = n
 End Function
 
-' a new first column "Changed": a circle on every worker row that has a changed cell, with the filter on the header row
+' a new first column (changed): a circle on every worker row that has a changed cell, with the filter on the header row
 Private Sub MarkChangedRows(ws As Worksheet, info As Variant, chg() As String)
     Dim r As Long, c As Long, lastCol As Long, lastRow As Long, labelRow As Long
     Dim hasChg() As Boolean
@@ -366,7 +407,7 @@ Private Sub MarkChangedRows(ws As Worksheet, info As Variant, chg() As String)
     ws.Columns(1).Insert Shift:=xlToRight
     ws.Columns(1).ColumnWidth = 9
     ws.Columns(1).HorizontalAlignment = xlCenter
-    ws.Cells(labelRow, 1).Value = "Changed"
+    ws.Cells(labelRow, 1).Value = JpText("~5909~66F4")      ' Changed
     ws.Cells(labelRow, 1).Font.Bold = True
     For r = info(I_FIRSTROW) To lastRow
         If hasChg(r) Then
@@ -397,7 +438,7 @@ Private Function LabelOf(ByVal t As String, re As Object, cache As Object) As St
         If m.Count > 0 Then
             res = m(0).Value
         Else
-            res = "(other) " & Left$(t, 30)
+            res = JpText("~FF08~305D~306E~4ED6~FF09") & Left$(t, 30)      ' (other)
         End If
     End If
     cache.Add t, res
@@ -517,11 +558,11 @@ Private Sub AddListRow(rowsOut As Collection, counts() As Long, ByVal lbl As Str
         textA = RunText(addRun)
     End If
     If Len(remRun) = 0 Then
-        cat = "Add": catNo = 1
+        cat = JpText("~8FFD~52A0"): catNo = 1         ' Add
     ElseIf Len(addRun) = 0 Then
-        cat = "Delete": catNo = 3
+        cat = JpText("~524A~9664"): catNo = 3         ' Delete
     Else
-        cat = "Change": catNo = 2
+        cat = JpText("~5909~66F4"): catNo = 2         ' Change
     End If
     counts(catNo) = counts(catNo) + 1
     If Len(addRun) > 0 Then
@@ -533,7 +574,7 @@ Private Sub AddListRow(rowsOut As Collection, counts() As Long, ByVal lbl As Str
     End If
     sortLabel = lbl
     If lbl = "FI/FO" Then sortLabel = "~" & lbl
-    If Left$(lbl, 1) = "(" Then sortLabel = "~~" & lbl
+    If Left$(lbl, 1) = JpText("~FF08") Then sortLabel = "~~" & lbl
     rowsOut.Add Array(catNo & SEP & sortLabel & SEP & lbl & SEP & Format$(firstSerial, "000000") & SEP & worker & SEP & Format$(rowsOut.Count + 1, "000000"), _
                       cat, lbl, worker, whenTxt, befTxt, aftTxt, textB, textA)
 End Sub
@@ -611,7 +652,15 @@ Private Function WriteSummary(ws As Worksheet, oInfo As Variant, nInfo As Varian
         EmitPair CStr(pairLabel(pk)), CStr(pairWorker(pk)), oldSet, newSet, rowsOut, counts
     Next pk
 
-    ws.Range("A1:H1").Value = Array("Category", "Seiban", "Worker", "When", "Before", "After", "Text before", "Text after")
+    ' Category, Seiban, Worker, When, Before, After, Text before, Text after
+    ws.Range("A1:H1").Value = Array(JpText("~533A~5206"), _
+                                    JpText("~88FD~756A"), _
+                                    JpText("~4F5C~696D~8005"), _
+                                    JpText("~65E5~4ED8"), _
+                                    JpText("~5909~66F4~524D~306E~65E5~4ED8"), _
+                                    JpText("~5909~66F4~5F8C~306E~65E5~4ED8"), _
+                                    JpText("~5909~66F4~524D~306E~5185~5BB9"), _
+                                    JpText("~5909~66F4~5F8C~306E~5185~5BB9"))
     ws.Range("A1:H1").Font.Bold = True
     ws.Range("A:H").NumberFormat = "@"                 ' dates are written as text: Excel must not turn them into dates
     n = rowsOut.Count
@@ -645,9 +694,9 @@ Private Function WriteSummary(ws As Worksheet, oInfo As Variant, nInfo As Varian
         ws.Range(ws.Cells(2, 1), ws.Cells(n + 1, 8)).Value = outArr
         For i = 1 To n
             Select Case outArr(i, 1)
-                Case "Add": ws.Cells(i + 1, 1).Interior.Color = RGB(198, 239, 206)
-                Case "Change": ws.Cells(i + 1, 1).Interior.Color = RGB(255, 235, 156)
-                Case "Delete": ws.Cells(i + 1, 1).Interior.Color = RGB(255, 199, 206)
+                Case JpText("~8FFD~52A0"): ws.Cells(i + 1, 1).Interior.Color = RGB(198, 239, 206)
+                Case JpText("~5909~66F4"): ws.Cells(i + 1, 1).Interior.Color = RGB(255, 235, 156)
+                Case JpText("~524A~9664"): ws.Cells(i + 1, 1).Interior.Color = RGB(255, 199, 206)
             End Select
         Next i
     End If
