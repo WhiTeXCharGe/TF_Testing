@@ -35,6 +35,11 @@ class ConstraintNamesTest {
             // production & capacity
             "block-no-underfill",
             "block-overfill-at-most-one-day",
+            // headcount
+            "block-min-workers",
+            "block-min-workers-overfill",
+            // managers
+            "phase-manager-every-day",
             // seat-level hard rules
             "emp-one-task-per-day",
             "seat-daily-cap-12h",
@@ -72,7 +77,7 @@ class ConstraintNamesTest {
         return actual;
     }
 
-    /** A context in which some region has finite stay limits, so that all 23 rules are registered. */
+    /** A context in which some region has finite stay limits, so that all 26 rules are registered. */
     static void finiteStayLimits() {
         SolveContext.clear();
         SolveContext.current().calendars.regionStayMaxOn.put("r1", 5);
@@ -127,7 +132,7 @@ class ConstraintNamesTest {
         finiteStayLimits();
         List<String> actual = registeredIds();
         assertEquals(EXPECTED_IDS, actual);
-        assertEquals(23, actual.size());
+        assertEquals(26, actual.size());
         assertTrue(!actual.contains("seat-worker-available-all-days"), "must stay unregistered");
 
         // same ids as the characterisation golden (which lists every registered constraint)

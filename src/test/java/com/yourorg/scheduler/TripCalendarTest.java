@@ -106,6 +106,17 @@ class TripCalendarTest {
     }
 
     @Test
+    void one_day_trip_closes_only_that_day() {
+        TripCalendar c = install(fixed("w1", "09-05", "09-05", "r1"));
+        assertTrue(c.isBlocked(W1, day("09-05")));
+        assertFalse(WorkerCalendar.isOpen(W1, day("09-05"), R1));
+        assertFalse(WorkerCalendar.isOpen(W1, day("09-05"), R2));
+        assertTrue(WorkerCalendar.isOpen(W1, day("09-04"), R2));
+        assertTrue(WorkerCalendar.isOpen(W1, day("09-06"), R2));
+        assertEquals(-1, c.lockRegion(W1, day("09-05")));
+    }
+
+    @Test
     void touching_trips_block_shared_day() {
         TripCalendar c = install(fixed("w1", "09-03", "09-08", "r1"), fixed("w1", "09-08", "09-12", "r2"));
         assertTrue(c.isBlocked(W1, day("09-08")));

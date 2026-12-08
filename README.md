@@ -137,6 +137,41 @@ empty: an infeasible plan breaks worker rules first. A late block with few worke
 shortening it can cost less than the phase-order violation it removes (for example 3 blocks / 68 hours on the
 `data_generator` sample).
 
+## Minimum number of workers
+
+`min_worker_num` of an operation task (its own value in `Schedule.yaml`, else the EnvConfig operation's) is the number of
+different workers the task wants. `max_worker_num` is the number of seats; `recommends_worker_min` / `max` are a separate
+soft preference.
+
+| Constraint | Level and weight |
+|---|---|
+| `block-min-workers` | medium, `MIN_WORKERS_W` = 10000 per missing worker |
+| `block-min-workers-overfill` | medium, 1 per excess hour |
+
+- A worker counts once, with at least one worked day in the block. A Fixed worker of the same task counts when one of
+  their Fixed days lies inside the block's span.
+- Medium ranks below every hard rule: when the minimum cannot be met, the work is still staffed and no hard rule is broken
+  for it.
+- `block-overfill-at-most-one-day` (hard) does not apply while a block has 2 or more seats filled and no more workers than
+  its minimum; the excess is counted by `block-min-workers-overfill` instead. Without this, adding a worker to a long block
+  was a hard violation, and the search stayed on one worker for good.
+- A minimum of 1 changes nothing: producing the hours already needs a worker.
+
+## Manager per phase
+
+On every day on which work is planned for a phase of a module, at least one of that phase's workers that day is a manager
+(`is_manager`). A single task needs no manager of its own, and every seat can take any skilled worker.
+
+| Constraint | Level and weight |
+|---|---|
+| `phase-manager-every-day` | medium, `NO_MANAGER_W` = 10000 per phase day without a manager |
+
+- A Fixed row of a manager in the same module and phase counts. Days with Fixed work only are not checked.
+- A manager on a personal off day, or on a day a Fixed trip closes, does not cover that day.
+- Medium ranks below every hard rule: with too few managers the work is still staffed and nobody is double-booked; the
+  days without a manager show in the score and the score files.
+- A phase no manager has the skill for is printed at the start as `[manager] WARN ...`. It no longer stops the run.
+
 ## Misc task region
 
 A misc task (an id in `misc_task_list`, for example training or a visa trip) has its own `region:`. A Fixed row of such a task now
@@ -272,7 +307,7 @@ Conditional registration (25547bd): `SinglePassConstraints` registers a stay rul
 `Calendars.UNLIMITED_STAY_DAYS` (10000): `emp-region-stay-max-on` needs a finite `max_stay_on`, `emp-region-annual-stay-max` a
 finite `max_annual_stay`. A rule with no finite limit can never fire, so leaving it out does not change any score, but it is
 faster (+31 to 38 percent steps/s on the unlimited samples, see `docs/perf.md`). The real EnvConfig files use 10000, so their score
-files list 21 constraint ids instead of 23 (the datagen and small fixtures have finite limits and list all 23). The decision is made
+files list 23 constraint ids instead of 25 (the datagen and small fixtures have finite limits and list all 25). The decision is made
 when the solver factory is created, from the loaded calendars: build the factory after `PlanBuilder.buildProblem` and never reuse
 it for another problem.
 
@@ -372,7 +407,7 @@ goldens were regenerated later for the block weights change, see "Goldens" below
   is Enterprise-only, and on Community it throws `A commercial feature "Score analysis" was requested but it could not be loaded`.
   See "Internal-API dependency" below.
 - `ConstraintNamesTest` reads the registered ids through the public `ConstraintVerifier` API, with no internal casts.
-  The 2.x id rule is `^[a-zA-Z0-9]+[a-zA-Z0-9 _.'()-]*$`, and all 23 hyphenated ids pass (21 when both stay limits are unlimited, see "Stay limits count FI to FO").
+  The 2.x id rule is `^[a-zA-Z0-9]+[a-zA-Z0-9 _.'()-]*$`, and all 26 hyphenated ids pass (24 when both stay limits are unlimited, see "Stay limits count FI to FO").
 - Per-constraint lines in `solver_log.txt` and `score_progress.txt` show the 2.x ids without the 1.x `package/` prefix and
   are sorted by id. The `*_score.txt` files keep the layout of the 1.x summary: per constraint, its score, id and match
   count, followed by the worst matches.
@@ -385,12 +420,11 @@ exempt. `null` values are skipped and are planned by the construction heuristic.
 `PlanBuilder.normalizeInitialValues` (run after the warm start and the seat candidates, and again before stage 2) and the
 ranges now work as follows:
 
-- `CrewSeat.UNASSIGNED` is the single shared UNASSIGNED instance. An UNASSIGNED copy on a non-manager seat becomes this
-  shared instance; the meaning is the same.
-- UNASSIGNED on a manager seat becomes `null`. Manager ranges never contain UNASSIGNED, so the construction heuristic fills the
-  seat with a manager, and the search can never empty a manager seat (`ManagerSeatKeepsManagerTest`).
-- A real warm-start employee who fails the seat's candidate gates is kept: for example, no skill for the operation, or a
-  non-manager warm-started on seat 0. He is stored in `CrewSeat.warmOutOfGateEmployee`, and exactly that employee is
+- `CrewSeat.UNASSIGNED` is the single shared UNASSIGNED instance. An UNASSIGNED copy becomes this shared instance; the
+  meaning is the same.
+- The first seat of a block starts `null` (unless warm-started), so the construction heuristic staffs every block.
+- A real warm-start employee who fails the seat's candidate gates is kept: for example, no skill for the operation. He is
+  stored in `CrewSeat.warmOutOfGateEmployee`, and exactly that employee is
   appended to that one seat's range. This carries the warm start over and passes the check.
 - A pinned seat's range is exactly its own employee.
 - `PlanBuilder.applyInitialPlan` clamps a phase-1 warm start day after `windowStart` to `windowStart`, keeping the warm end day.
@@ -401,8 +435,8 @@ ranges now work as follows:
 
 #### Behaviour changes
 
-1. Manager seats that start UNASSIGNED are now filled by the construction heuristic, with managers only. On 1.x they
-   started UNASSIGNED and were filled by the local search.
+1. The first seat of a block is filled by the construction heuristic. (It was a manager-only seat until the manager rule
+   became "Manager per phase".)
 2. A phase-1 block that is warm-started on a day after its `windowStart` now starts at `windowStart`, keeping the warm end
    day. 1.27 and 1.35 kept the later day. A phase-1 block whose warm days all lie outside its window is still not
    warm-started, as before. On the real sample this changes one block (start day 1 -> 0) and none of the initial scores.
@@ -412,10 +446,8 @@ ranges now work as follows:
    - datagen: `-280306hard/0medium/-229632soft` -> `-26031hard/0medium/-256489soft`
 4. Residual: a kept out-of-gate warm-start employee stays in his seat's range for the whole solve, so the search may
    re-select him for that same seat after moving him away. 1.27 could not do that; 1.35 allowed it only through swap moves,
-   see the history below. On a manager seat this means a non-manager from decoder input can stay on seat 0, or return to
-   it later, although the manager rule wants a manager there. UNASSIGNED is still never offered on seat 0. In the
-   weekly loop, warm starts come from solver output and pass the gates, so this only concerns decoder-made input. The
-   real sample `decoder7_out` has 80 such seats, 31 of them manager seats.
+   see the history below. In the weekly loop, warm starts come from solver output and pass the gates, so this only
+   concerns decoder-made input.
 
 #### Internal-API dependency: `solver/ConstraintBreakdown`
 

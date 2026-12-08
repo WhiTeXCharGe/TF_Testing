@@ -24,7 +24,6 @@ public class CrewSeat {
     public String opId;
 
     public int seatIndex;
-    public boolean needManager;
 
     /**
      * Index (SolveContext.regions) of this seat's region, -1 = none. Set once when the seat is built: a module seat's
@@ -51,8 +50,8 @@ public class CrewSeat {
     private List<EmployeeFact> candidateEmployees = List.of();
 
     /**
-     * The one shared UNASSIGNED value (id 0). It is the only UNASSIGNED instance in any value range (non-manager
-     * seats only); EmployeeFact has no equals(), so Timefold compares employees by identity. PlanBuilder uses it for
+     * The one shared UNASSIGNED value (id 0). It is the only UNASSIGNED instance in any value range;
+     * EmployeeFact has no equals(), so Timefold compares employees by identity. PlanBuilder uses it for
      * every seat it creates empty, and {@code PlanBuilder.normalizeInitialValues} replaces any other id-0 copy.
      */
     public static final EmployeeFact UNASSIGNED =
@@ -71,8 +70,7 @@ public class CrewSeat {
     public List<EmployeeFact> getCandidateEmployees() { return candidateEmployees; }
 
     /**
-     * A real warm-start employee who fails this seat's candidate gates (e.g. a non-manager warm-started on a manager
-     * seat, or an employee without the skill). Set only by {@code PlanBuilder.normalizeInitialValues}; it is appended
+     * A real warm-start employee who fails this seat's candidate gates (e.g. an employee without the skill). Set only by {@code PlanBuilder.normalizeInitialValues}; it is appended
      * to this seat's value range so the warm start is carried over and passes the Timefold 2.x initial-value check.
      * Never UNASSIGNED. Residual: the search may re-select this employee for this seat later in the solve.
      */
@@ -85,7 +83,6 @@ public class CrewSeat {
      * {@code PlanBuilder.normalizeInitialValues} brings the initial values into it before solving.
      * <ul>
      *   <li>pinned seat: exactly its own (pinned) employee, so it validates; it never moves;</li>
-     *   <li>manager seat: the manager candidates only, never UNASSIGNED;</li>
      *   <li>other seats: the candidates plus the shared {@link #UNASSIGNED};</li>
      *   <li>plus, on any non-pinned seat, its {@link #warmOutOfGateEmployee} (a real employee, never UNASSIGNED).</li>
      * </ul>
@@ -122,15 +119,10 @@ public class CrewSeat {
 
         List<EmployeeFact> base = (candidateEmployees == null) ? List.of() : candidateEmployees;
 
-        if (needManager) {
-            // STRICT: manager-only, no UNASSIGNED fallback
-            return base.stream().filter(emp -> emp != null && emp.isManager).toList();
-        } else {
-            // Non-manager seat may keep UNASSIGNED as a legal value to ease feasibility
-            List<EmployeeFact> list = new ArrayList<>(base);
-            list.add(UNASSIGNED);
-            return list.stream().distinct().toList();
-        }
+        // every seat may stay UNASSIGNED; managers are asked for per phase and day, not per seat
+        List<EmployeeFact> list = new ArrayList<>(base);
+        list.add(UNASSIGNED);
+        return list.stream().distinct().toList();
     }
 
     @PlanningVariable(
@@ -170,9 +162,9 @@ public class CrewSeat {
             if (a == null) return -1;
             if (b == null) return 1;
 
-            // keep only manager-seat priority
-            if (a.needManager != b.needManager) {
-                return a.needManager ? 1 : -1; // manager seat harder
+            // the first seat of every block is planned before the others
+            if ((a.seatIndex == 0) != (b.seatIndex == 0)) {
+                return a.seatIndex == 0 ? 1 : -1;
             }
             //candiates have same priority
             return 0;

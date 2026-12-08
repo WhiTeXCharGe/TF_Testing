@@ -12,6 +12,8 @@ import ai.timefold.solver.core.api.domain.variable.ShadowVariable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import com.yourorg.scheduler.calendar.WorkingDays;
 
@@ -38,6 +40,8 @@ public class BlockDecision {
     public int recommendMaxHeads;
 
     public int fixedAssignedHoursActual = 0;
+    /** Fixed workers of this block's task: worker id -> the days they work. They count towards {@link #minHeads}. */
+    public Map<String, Set<Integer>> fixedDaysByWorker = Map.of();
     @PlanningVariable(valueRangeProviderRefs = "vrStartWithinWindow",
               comparatorClass = StartDayStrength.class)
     public Integer startDay;

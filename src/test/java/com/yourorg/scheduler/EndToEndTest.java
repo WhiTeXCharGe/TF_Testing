@@ -232,7 +232,10 @@ class EndToEndTest {
     void empty_assignment_list_first_run() throws Exception {
         Path dir = copyFixture(FIRSTRUN, tmp.resolve("first"));
         // allow_cut_fixed_trip=false: the Fixed trip must come out unchanged whatever the (short) search finds
-        Result r = run(dir, envOf(dir), concat(SHORT, "--allow_cut_fixed_trip=false"));
+        // seed 3: the guards below need a search that puts t2 inside its trip, which seed 42 no longer does since the
+        // manager rule is per phase and day
+        String[] seeded = concat(SHORT, "--random_seed=3");
+        Result r = run(dir, envOf(dir), concat(seeded, "--allow_cut_fixed_trip=false"));
         Map<String, String> region = taskRegions(r.sched(), Map.of("fa", "ra", "fb", "rb"));
         assertEquals(6, region.size(), "fixture has 3 modules x 2 operation tasks: " + region);
 
@@ -290,7 +293,7 @@ class EndToEndTest {
         String sched = Files.readString(controlDir.resolve("Schedule.yaml"), StandardCharsets.UTF_8);
         Files.writeString(controlDir.resolve("Schedule.yaml"), sched.substring(0, sched.indexOf("  trip_list:")),
                 StandardCharsets.UTF_8);
-        Result control = run(controlDir, envOf(controlDir), SHORT);
+        Result control = run(controlDir, envOf(controlDir), seeded);
         List<Work> closedUsed = new ArrayList<>();
         for (Work w : work(control.sched())) {
             if (!"t2".equals(w.worker())) continue;

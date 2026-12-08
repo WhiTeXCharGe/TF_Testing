@@ -276,15 +276,26 @@ class TripListParserTest {
     }
 
     @Test
-    void start_equals_end_in_one_trip_skipped() {
+    void one_day_fixed_trip_is_enforced() {
         TripParseResult r = parse("""
                 - worker: w1
                   trips:
                   - {start_date: 2026/09/05, end_date: 2026/09/05, region: r1, plan_flexibility: Fixed}
                 """);
-        assertEquals(1, r.warnings().size());
+        assertTrue(r.warnings().isEmpty(), r.warnings().toString());
         assertEquals(1, r.entries().size());
-        assertFalse(r.entries().get(0).enforced());
+        assertTrue(r.entries().get(0).enforced());
+    }
+
+    @Test
+    void start_equals_end_in_a_flexible_trip_skipped() {
+        TripParseResult r = parse("""
+                - worker: w1
+                  trips:
+                  - {start_date: 2026/09/05, end_date: 2026/09/05, region: r1, plan_flexibility: Flexible}
+                """);
+        assertEquals(1, r.warnings().size());
+        assertEquals(0, r.entries().size());
     }
 
     @Test

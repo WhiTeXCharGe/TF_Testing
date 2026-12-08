@@ -58,7 +58,7 @@ class TripMarksSolverTest {
      * longer put w2 on r2 work inside the r2 trip, at 300, 500, 1000 or 2000 steps (nor did seeds 1, 2, 7 at 1000 steps).
      * Seed 3 satisfies every precondition at 300, 1000, 1500 and 2000 steps; 300 keeps the class at about 6 s.
      */
-    static final long SEED = 3L;
+    static final long SEED = 6L;
 
     static final String WORKER = "w2";
 
@@ -205,7 +205,7 @@ class TripMarksSolverTest {
         assertMarksHonoured(run, TRIPS);
 
         // (c) work of a trip's own region inside the trip is allowed, and the solver uses it in the r2 trip here
-        // (300..2000 steps, seed 3: e2p1o1 on 03/24 and 03/25). Only the r2 trip is asserted: that the r1 trip also
+        // (seed 6; the seed was 3 before the manager rule changed the trajectory). Only the r2 trip is asserted: that the r1 trip also
         // gets r1 work inside it (e1p2o1 03/31..04/04) is a property of this trajectory, not of the rules.
         for (String[] t : new String[][] {TRIPS[0]}) {
             boolean sameRegionInside = false;

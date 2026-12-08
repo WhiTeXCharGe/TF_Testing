@@ -9,7 +9,7 @@ import ai.timefold.solver.core.api.score.stream.ConstraintFactory;
 import ai.timefold.solver.core.api.score.stream.ConstraintProvider;
 
 /**
- * Registers the 23 scoring rules of the single-pass schedule. The rules live in the group classes
+ * Registers the 26 scoring rules of the single-pass schedule. The rules live in the group classes
  * (block, seat, region, overtime, soft); this class only fixes the order in which they are registered.
  */
 public class SinglePassConstraints implements ConstraintProvider {
@@ -22,7 +22,7 @@ public class SinglePassConstraints implements ConstraintProvider {
 
     @Override public Constraint[] defineConstraints(ConstraintFactory f) {
         List<Constraint> all = new ArrayList<>();
-        Collections.addAll(all, block.all(f));     // block feasibility, production & capacity
+        Collections.addAll(all, block.all(f));     // block feasibility, production & capacity, headcount, managers
         Collections.addAll(all, seat.all(f));      // seat-level hard rules: one task a day, daily cap
         Collections.addAll(all, region.all(f));    // region transit gap, stay maximum, annual stay
         Collections.addAll(all, overtime.all(f));  // annual and monthly overtime limits

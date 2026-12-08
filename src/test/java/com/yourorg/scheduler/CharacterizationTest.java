@@ -35,6 +35,15 @@ import com.yourorg.scheduler.model.SinglePassPlan;
  * so it is expected to still hold, but that is unverified: treat those two entries and the total as stale until
  * someone runs it with {@code -Dreal.sample=<dir>} (and {@code -Dgolden.write=true} if it reports a difference).
  *
+ * <p>{@code small-1.27.json} and {@code datagen-1.27.json} were regenerated again for the minimum number of workers: both
+ * list {@code block-min-workers} and {@code block-min-workers-overfill}. In {@code small} (minimum 1) nothing else changed;
+ * the {@code datagen} seeded run follows a new trajectory (minimum 2). {@code real-1.27.json} lacks the two ids: regenerate
+ * it before relying on the real sample.
+ *
+ * <p>Regenerated again for the manager rule per phase and day (it replaced the manager seat of every task): both list
+ * {@code phase-manager-every-day}; the {@code initial} sections are otherwise unchanged and the {@code seeded_run}
+ * sections follow a new trajectory. {@code real-1.27.json} lacks this id too.
+ *
  * <p>{@code real-1.27.json} was also EDITED BY HAND (not regenerated, not re-verified with {@code -Dreal.sample}) for the
  * conditional stay rules (25547bd): the real EnvConfig files have unlimited stay limits (10000), so
  * {@code emp-region-stay-max-on} and {@code emp-region-annual-stay-max} are no longer registered and were removed from

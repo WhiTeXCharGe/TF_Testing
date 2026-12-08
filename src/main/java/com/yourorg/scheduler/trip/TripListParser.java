@@ -26,7 +26,8 @@ import com.yourorg.scheduler.config.InvalidInputDataException;
  * warning line; with {@code strict} any warning makes {@link #parse} throw {@link InvalidInputDataException}.
  *
  * <p>Result: one {@link TripEntry} per surviving trip, in input order. {@code enforced} is true only for a valid FIXED
- * trip that survives the overlap check. An invalid FIXED trip keeps an entry (not enforced) so that it can be copied to
+ * trip that survives the overlap check. A FIXED trip whose start and end are the same day is valid (that day is closed);
+ * a FLEXIBLE one is not. An invalid FIXED trip keeps an entry (not enforced) so that it can be copied to
  * the output unchanged; an invalid FLEXIBLE trip is dropped (warning only).
  */
 public final class TripListParser {
@@ -222,10 +223,12 @@ public final class TripListParser {
         if (c.start != null && c.end != null) {
             if (c.start.isAfter(c.end)) {
                 c.blocking.add("start_date is after end_date");
-            } else if (c.start.equals(c.end)) {
+            } else if (c.start.equals(c.end) && c.flex != Flexibility.FIXED) {
                 c.blocking.add("start_date equals end_date inside one trip (equal dates are only valid between two "
                         + "different trips)");
             }
+            // A one-day FIXED trip is valid: it comes from a planner's sheet (only one FI / FO mark of a trip is
+            // known) and closes that day for the worker, like every start / end day of a Fixed trip.
         }
 
         // region

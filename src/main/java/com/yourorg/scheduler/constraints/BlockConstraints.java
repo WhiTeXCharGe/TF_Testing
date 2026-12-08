@@ -14,7 +14,7 @@ import com.yourorg.scheduler.calendar.WorkingDays;
 import com.yourorg.scheduler.model.*;
 import static com.yourorg.scheduler.constraints.ConstraintSupport.clampToInt;
 
-/** Block-level feasibility and production rules (5 constraints). */
+/** Block-level feasibility, production, headcount and manager rules (8 constraints). */
 final class BlockConstraints {
 
     // ---------- Block-level guards ----------
@@ -111,6 +111,27 @@ final class BlockConstraints {
             .asConstraint("block-no-underfill");
     }
 
+    /** Seats of the block with a worker (Fixed rows sit on their own dummy block). */
+    private static int staffedSeats(List<CrewSeat> seats) {
+        return (int) seats.stream()
+                .filter(s -> s != null && !WorkerRules.isUnassigned(s.employee) && !s.pinnedFixed)
+                .count();
+    }
+
+    /** Hours produced beyond one extra day of the staffed seats; positive = the block is booked longer than needed. */
+    private static int excessHours(BlockDecision b, List<CrewSeat> seats) {
+        return producedHoursForBlock(b, seats) - b.requiredHours - staffedSeats(seats) * b.chosenHours();
+    }
+
+    /**
+     * True while the extra workers of the block are the ones its minimum asks for. Its excess hours then count as
+     * medium, not hard: adding a worker to a long block must be possible before the block can be shortened, one move at a
+     * time. With a hard excess the solver stayed on one worker for good.
+     */
+    private static boolean staffingUpToMinimum(BlockDecision b, List<CrewSeat> seats) {
+        return b.minHeads > 1 && staffedSeats(seats) > 1 && workersOnBlock(b, seats) <= b.minHeads;
+    }
+
     Constraint overfillAtMostOneDayByBlock(ConstraintFactory f) {
         var perBlock = f.forEach(BlockDecision.class)
             .join(f.forEachIncludingUnassigned(CrewSeat.class),
@@ -119,26 +140,122 @@ final class BlockConstraints {
                     ConstraintCollectors.toList((b, s) -> s));
 
         return perBlock
-            .filter((b, seats) -> {
-                int hours = b.chosenHours();
-                int staffed = (int) seats.stream()
-                        .filter(s -> s != null && !WorkerRules.isUnassigned(s.employee) && !s.pinnedFixed)
-                        .count();
-                int prod = producedHoursForBlock(b, seats);
-                int over = prod - b.requiredHours;
-                return over > staffed * hours;
-            })
-            .penalize(HardMediumSoftScore.ONE_HARD,
-                (b, seats) -> {
-                    int hours = b.chosenHours();
-                    int staffed = (int) seats.stream()
-                            .filter(s -> s != null && !WorkerRules.isUnassigned(s.employee) && !s.pinnedFixed)
-                            .count();
-                    int prod = producedHoursForBlock(b, seats);
-                    int over = prod - b.requiredHours;
-                    return Math.max(0, over - staffed * hours);
-                })
+            .filter((b, seats) -> excessHours(b, seats) > 0 && !staffingUpToMinimum(b, seats))
+            .penalize(HardMediumSoftScore.ONE_HARD, (b, seats) -> excessHours(b, seats))
             .asConstraint("block-overfill-at-most-one-day");
+    }
+
+    // ---------- Minimum number of workers ----------
+    /**
+     * Medium penalty per missing worker. Medium ranks below every hard rule, so the minimum never makes the solver
+     * double-book someone or take hours from another block. Large enough to outweigh the recommended range
+     * (50 x 3^difference) wherever the two disagree by 5 workers or fewer.
+     */
+    static final int MIN_WORKERS_W = 10_000;
+
+    /** Different workers on the block: its seats with at least one worked day, and Fixed workers of the task in its span. */
+    private static int workersOnBlock(BlockDecision b, List<CrewSeat> seats) {
+        if (b.startDay == null || b.days == null || b.days <= 0) return 0;
+        int end = b.startDay + b.days - 1;
+        Set<String> workers = new HashSet<>();
+        for (CrewSeat s : seats) {
+            if (s == null || WorkerRules.isUnassigned(s.employee) || s.pinnedFixed) continue;
+            for (int did = b.startDay; did <= end; did++) {
+                if (WorkingDays.isWorkingDay(did, s.factory) && !isWorkerUnavailable(s.employee, did)
+                        && WorkerCalendar.isOpen(s.employee.id, did, s.regionIdx)) {
+                    workers.add(s.employee.wid);
+                    break;
+                }
+            }
+        }
+        b.fixedDaysByWorker.forEach((worker, days) -> {
+            if (days.stream().anyMatch(d -> d >= b.startDay && d <= end)) workers.add(worker);
+        });
+        return workers.size();
+    }
+
+    Constraint minWorkersByBlock(ConstraintFactory f) {
+        return f.forEach(BlockDecision.class)
+            .filter(b -> b.minHeads > 1) // one worker is already needed to produce the hours
+            .join(f.forEachIncludingUnassigned(CrewSeat.class),
+                Joiners.equal((BlockDecision b) -> b.id, (CrewSeat s) -> s.blockId))
+            .groupBy((b, s) -> b,
+                    ConstraintCollectors.toList((b, s) -> s))
+            .filter((b, seats) -> workersOnBlock(b, seats) < b.minHeads)
+            .penalize(HardMediumSoftScore.ONE_MEDIUM,
+                (b, seats) -> clampToInt((long) (b.minHeads - workersOnBlock(b, seats)) * MIN_WORKERS_W))
+            .asConstraint("block-min-workers");
+    }
+
+    /** The excess of {@link #overfillAtMostOneDayByBlock} while a block staffs up to its minimum: 1 medium per hour. */
+    Constraint minWorkersOverfill(ConstraintFactory f) {
+        return f.forEach(BlockDecision.class)
+            .filter(b -> b.minHeads > 1)
+            .join(f.forEachIncludingUnassigned(CrewSeat.class),
+                Joiners.equal((BlockDecision b) -> b.id, (CrewSeat s) -> s.blockId))
+            .groupBy((b, s) -> b,
+                    ConstraintCollectors.toList((b, s) -> s))
+            .filter((b, seats) -> excessHours(b, seats) > 0 && staffingUpToMinimum(b, seats))
+            .penalize(HardMediumSoftScore.ONE_MEDIUM, (b, seats) -> excessHours(b, seats))
+            .asConstraint("block-min-workers-overfill");
+    }
+
+    // ---------- A manager per phase and day ----------
+    /**
+     * Medium penalty per day of a phase without a manager. Medium ranks below every hard rule, so a manager short plan
+     * leaves a phase day without a manager instead of double-booking one or leaving work undone.
+     */
+    static final int NO_MANAGER_W = 10_000;
+
+    private record PhaseDay(String module, String phaseId, int day) {}
+
+    /** One worker of a phase on one day; {@code planned} = by the solver, false for a Fixed row. */
+    private record PhaseWork(PhaseDay at, boolean manager, boolean planned) {}
+
+    private static List<PhaseWork> plannedPhaseWork(CrewSeat s, BlockDecision b) {
+        List<PhaseWork> out = new ArrayList<>();
+        for (int did = b.startDay, end = b.startDay + b.days - 1; did <= end; did++) {
+            if (!WorkingDays.isWorkingDay(did, s.factory) || isWorkerUnavailable(s.employee, did)
+                    || !WorkerCalendar.isOpen(s.employee.id, did, s.regionIdx)) continue;
+            out.add(new PhaseWork(new PhaseDay(s.module, s.phaseId, did), s.employee.isManager, true));
+        }
+        return out;
+    }
+
+    private static List<PhaseWork> fixedPhaseWork(CrewSeat s) {
+        List<PhaseWork> out = new ArrayList<>();
+        if (s.pinnedWorkDays == null) return out;
+        for (int did : s.pinnedWorkDays) {
+            out.add(new PhaseWork(new PhaseDay(s.module, s.phaseId, did), s.employee.isManager, false));
+        }
+        return out;
+    }
+
+    /**
+     * Every day on which the solver plans work for a phase of a module needs a manager among the workers of that phase
+     * that day (Fixed rows included). Days with Fixed work only are the planner's own and are not checked.
+     */
+    Constraint managerPerPhaseDay(ConstraintFactory f) {
+        var planned = f.forEachIncludingUnassigned(CrewSeat.class)
+            .filter(s -> !WorkerRules.isUnassigned(s.employee) && !s.pinnedFixed)
+            .join(f.forEach(BlockDecision.class),
+                Joiners.equal((CrewSeat s) -> s.blockId, (BlockDecision b) -> b.id))
+            .filter((s, b) -> b.startDay != null && b.days != null)
+            .map((s, b) -> plannedPhaseWork(s, b))
+            .flattenLast(list -> list);
+        // Fixed seats carry their own days: they are not joined to their dummy block
+        var fixed = f.forEachIncludingUnassigned(CrewSeat.class)
+            .filter(s -> !WorkerRules.isUnassigned(s.employee) && s.pinnedFixed)
+            .map(s -> fixedPhaseWork(s))
+            .flattenLast(list -> list);
+
+        return planned.concat(fixed)
+            .groupBy(PhaseWork::at,
+                    ConstraintCollectors.sum((PhaseWork w) -> w.manager() ? 1 : 0),
+                    ConstraintCollectors.sum((PhaseWork w) -> w.planned() ? 1 : 0))
+            .filter((at, managers, plannedWorkers) -> managers == 0 && plannedWorkers > 0)
+            .penalize(HardMediumSoftScore.ONE_MEDIUM, (at, managers, plannedWorkers) -> NO_MANAGER_W)
+            .asConstraint("phase-manager-every-day");
     }
 
     Constraint[] all(ConstraintFactory f) {
@@ -151,6 +268,13 @@ final class BlockConstraints {
             // production & capacity (count only staffed seats)
             noUnderfillByBlock(f),
             overfillAtMostOneDayByBlock(f),
+
+            // headcount
+            minWorkersByBlock(f),
+            minWorkersOverfill(f),
+
+            // managers
+            managerPerPhaseDay(f),
         };
     }
 }

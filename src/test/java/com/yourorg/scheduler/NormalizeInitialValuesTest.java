@@ -49,24 +49,24 @@ class NormalizeInitialValuesTest {
         return false;
     }
 
-    private static CrewSeat firstSeat(SinglePassPlan p, boolean manager) {
-        for (CrewSeat s : p.seats) if (!s.pinnedFixed && s.blockId != 0 && s.needManager == manager) return s;
+    private static CrewSeat firstSeat(SinglePassPlan p) {
+        for (CrewSeat s : p.seats) if (!s.pinnedFixed && s.blockId != 0) return s;
         return null;
     }
 
     /** A real employee outside the seat's strict range (fails its candidate gates). */
-    private static EmployeeFact outOfGate(SinglePassPlan p, CrewSeat s, boolean wantManager) {
+    private static EmployeeFact outOfGate(SinglePassPlan p, CrewSeat s) {
         List<EmployeeFact> strict = s.strictEligibleEmployees();
         for (EmployeeFact e : p.employees) {
-            if (e != null && e.id != 0 && e.isManager == wantManager && !containsIdentity(strict, e)) return e;
+            if (e != null && e.id != 0 && !containsIdentity(strict, e)) return e;
         }
         return null;
     }
 
     @Test
-    void unassigned_copy_on_non_manager_seat_becomes_the_shared_sentinel() throws Exception {
+    void unassigned_copy_becomes_the_shared_sentinel() throws Exception {
         SinglePassPlan p = small("copy");
-        CrewSeat s = firstSeat(p, false);
+        CrewSeat s = firstSeat(p);
         assertNotNull(s);
         EmployeeFact copy = unassignedCopy();
         s.employee = copy;
@@ -79,29 +79,11 @@ class NormalizeInitialValuesTest {
     }
 
     @Test
-    void unassigned_on_manager_seat_becomes_null() throws Exception {
-        SinglePassPlan p = small("mgr");
-        CrewSeat s = firstSeat(p, true);
-        assertNotNull(s);
-        for (EmployeeFact copy : new EmployeeFact[] {unassignedCopy(), CrewSeat.UNASSIGNED}) {
-            s.employee = copy;
-            Map<String, Integer> c = PlanBuilder.normalizeInitialValues(p);
-            assertNull(s.employee, "UNASSIGNED on a manager seat is re-planned by the construction heuristic");
-            assertNull(s.warmOutOfGateEmployee, "UNASSIGNED is never appended to a range");
-            assertEquals(1, c.get("manager seat UNASSIGNED -> null"), String.valueOf(c));
-            for (EmployeeFact e : s.eligibleEmployeesForSeat()) {
-                assertTrue(e.id != 0 && e.isManager, "manager range offers " + e.wid);
-            }
-        }
-    }
-
-    @Test
     void out_of_gate_warm_employee_is_kept_and_appended_to_only_that_seats_range() throws Exception {
         SinglePassPlan p = small("warm");
-        CrewSeat seat = firstSeat(p, false);
+        CrewSeat seat = firstSeat(p);
         assertNotNull(seat);
-        EmployeeFact gated = outOfGate(p, seat, false);
-        if (gated == null) gated = outOfGate(p, seat, true);
+        EmployeeFact gated = outOfGate(p, seat);
         assertNotNull(gated, "the small fixture has no employee failing the gates of seat " + seat.id);
         final EmployeeFact warm = gated;
         int strictSize = seat.strictEligibleEmployees().size();
@@ -127,24 +109,6 @@ class NormalizeInitialValuesTest {
         // Timefold 2.x accepts it: score and a few steps run
         assertDoesNotThrow(() -> Characterization.analyze(p));
         assertDoesNotThrow(() -> Characterization.solveSeeded(p, 50, CharacterizationTest.SEED));
-    }
-
-    @Test
-    void non_manager_warm_started_on_manager_seat_is_kept_but_unassigned_never_offered() throws Exception {
-        SinglePassPlan p = small("warm-mgr");
-        CrewSeat seat = firstSeat(p, true);
-        assertNotNull(seat);
-        EmployeeFact worker = outOfGate(p, seat, false);
-        assertNotNull(worker, "no non-manager in the small fixture");
-        seat.employee = worker;
-        Map<String, Integer> c = PlanBuilder.normalizeInitialValues(p);
-        assertSame(worker, seat.employee);
-        assertEquals(1, c.get("manager seat warm employee outside candidates -> kept (range + employee)"),
-                String.valueOf(c));
-        List<EmployeeFact> range = seat.eligibleEmployeesForSeat();
-        assertTrue(containsIdentity(range, worker));
-        for (EmployeeFact e : range) assertTrue(e.id != 0, "UNASSIGNED in a manager range");
-        assertDoesNotThrow(() -> Characterization.analyze(p));
     }
 
     @Test
@@ -175,7 +139,7 @@ class NormalizeInitialValuesTest {
             assertTrue(PlanBuilder.normalizeInitialValues(p).isEmpty(), "second pass on " + fx);
             for (CrewSeat s : p.seats) {
                 if (s.employee == null) {
-                    assertTrue(s.needManager, "only manager seats start null: seat " + s.id);
+                    assertEquals(0, s.seatIndex, "only the first seat of a block starts null: seat " + s.id);
                     continue;
                 }
                 assertTrue(containsIdentity(s.eligibleEmployeesForSeat(), s.employee), "seat " + s.id);

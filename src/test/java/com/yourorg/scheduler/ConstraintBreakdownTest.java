@@ -38,7 +38,7 @@ class ConstraintBreakdownTest {
                 (Map<String, Object>) Characterization.readGolden(CharacterizationTest.SMALL_GOLDEN).get("initial"));
         assertEquals(golden.score(), String.valueOf(r.score()));
         assertEquals(golden.constraints().keySet(), r.totals().keySet(), "every registered constraint, by id");
-        assertEquals(23, r.totals().size());
+        assertEquals(26, r.totals().size());
         r.totals().forEach((id, t) -> assertEquals(golden.constraints().get(id),
                 new ConstraintTotal(String.valueOf(t.score()), t.matches()), id));
         assertTrue(r.matches().isEmpty(), "analyze() keeps no matches");
@@ -65,7 +65,7 @@ class ConstraintBreakdownTest {
         String text = ConstraintBreakdown.summarize(r, 2);
         assertTrue(text.startsWith("Explanation of score (" + r.score() + "):"), text);
         long constraintLines = text.lines().filter(l -> l.contains(": constraint (")).count();
-        assertEquals(23, constraintLines, text);
+        assertEquals(26, constraintLines, text);
         for (String id : r.totals().keySet()) {
             assertTrue(text.contains("constraint (" + id + ") has " + r.totals().get(id).matches() + " matches"), id);
         }

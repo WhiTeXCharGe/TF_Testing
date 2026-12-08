@@ -26,9 +26,7 @@ public class PlanBuilder {
         int score = 0;
         score += WorkerRules.workerTypeRank(e, s == null ? null : s.opId) * 1_000_000;
         score += WorkerRules.positiveSkillCount(e) * 1_000;
-        if (s != null && !s.needManager) {
-            score += e.isManager ? 100 : 0;
-        }
+        score += e.isManager ? 100 : 0;
         score += Math.max(0, e.histFixedTotalHours / 10);
         score += e.id;
         return score;
@@ -174,6 +172,17 @@ public class PlanBuilder {
         int bid = 1;
         int sid = 1;
 
+        // module|op -> Fixed worker -> worked days (for the minimum number of workers)
+        Map<String, Map<String, Set<Integer>>> fixedDays = new HashMap<>();
+        for (FixedAssign fa : sch.fixedRows) {
+            for (var day : fa.hoursByDay.entrySet()) {
+                if (day.getValue() == null || day.getValue() <= 0) continue;
+                fixedDays.computeIfAbsent(fa.module + "|" + fa.opId, k -> new HashMap<>())
+                        .computeIfAbsent(fa.wid, k -> new HashSet<>())
+                        .add(day.getKey());
+            }
+        }
+
         // ---- dynamic block creation ----
         for (TaskWindow w : sch.windows) {
             int totalReq;
@@ -208,6 +217,7 @@ public class PlanBuilder {
             // ADD THIS HERE
             String key = w.module + "|" + w.opId;
             b.fixedAssignedHoursActual = sch.fixedHoursByKeyAll.getOrDefault(key, 0);
+            b.fixedDaysByWorker = fixedDays.getOrDefault(key, Map.of());
 
             blocks.add(b);
 
@@ -221,8 +231,8 @@ public class PlanBuilder {
                 cs.phaseId = w.phaseId; cs.phaseNum = w.phaseNum;
                 cs.opId = w.opId;
                 cs.seatIndex = sidx;
-                cs.needManager = (sidx == 0);
-                cs.employee = CrewSeat.UNASSIGNED; // manager seats: normalizeInitialValues turns it into null
+                // the first seat starts null so that the construction heuristic staffs every block
+                cs.employee = (sidx == 0) ? null : CrewSeat.UNASSIGNED;
                 seats.add(cs);
             }
         }
@@ -253,7 +263,6 @@ public class PlanBuilder {
             cs.phaseNum = moduleOpToPhaseNum.getOrDefault(fa.module + "|" + fa.opId, fa.phaseNum);
             cs.opId = fa.opId;
             cs.seatIndex = 0;
-            cs.needManager = false;
 
             cs.pinnedFixed = true;
             Set<Integer> workDays = new HashSet<>();
@@ -375,28 +384,34 @@ public class PlanBuilder {
                 cand.add(e);
             }
 
-            // Manager gate (strict, no UNASSIGNED fallback)
-            if (s.needManager) {
-                cand = cand.stream().filter(emp -> emp != null && emp.isManager).toList();
-                if (cand.isEmpty()) {
-                    throw new IllegalStateException(
-                        "No manager candidates for block " + s.blockId +
-                        " seatIndex=" + s.seatIndex + " (" + s.module + " " + s.opId + ")."
-                    );
-                }
-            }
-
             List<EmployeeFact> ordered = new ArrayList<>(cand);
             ordered.sort(Comparator
                     .comparingInt((EmployeeFact e) -> WorkerRules.workerTypeRank(e, s.opId))
                     .thenComparingInt(WorkerRules::positiveSkillCount)
-                    .thenComparingInt(e -> (!s.needManager && e.isManager) ? 1 : 0)
+                    .thenComparingInt(e -> e.isManager ? 1 : 0) // keep managers free for the phases that need one
                     .thenComparingInt(e -> Math.max(0, e.histFixedTotalHours))
                     .thenComparingInt(e -> e.id));
 
             s.setCandidateEmployees(ordered);
 
         }
+        warnPhasesWithoutManager(seats);
+    }
+
+    /** A phase no manager can work on breaks phase-manager-every-day on every day, whatever the solver does. */
+    private static void warnPhasesWithoutManager(List<CrewSeat> seats) {
+        Map<String, Boolean> hasManager = new TreeMap<>();
+        for (CrewSeat s : seats) {
+            if (s.pinnedFixed) continue;
+            hasManager.merge(s.module + " " + s.phaseId,
+                    s.getCandidateEmployees().stream().anyMatch(e -> e.isManager), Boolean::logicalOr);
+        }
+        hasManager.forEach((phase, ok) -> {
+            if (ok) return;
+            String msg = "[manager] WARN no manager can work on any task of phase " + phase;
+            System.out.println(msg);
+            LoadLog.appendLoadLog(msg);
+        });
     }
 
     public static void applyInitialPlan(ParsedSchedule sch, List<BlockDecision> blocks) {
@@ -552,16 +567,14 @@ public class PlanBuilder {
      * Brings every initial planning value into its STRICT value range. Timefold 2.x checks once, when a working
      * solution is set (solve, score calculation, every environment mode), that each initial value lies in its
      * entity's value range, pinned entities included, and fails otherwise; {@code null} is skipped and planned by the
-     * construction heuristic. Ranges are never widened by UNASSIGNED (a manager range must never offer it), so:
+     * construction heuristic, so:
      * <ul>
-     *   <li>a real warm-start employee outside the range (fails the candidate gates, e.g. a non-manager on a manager
-     *       seat) is KEPT: it is recorded in {@link CrewSeat#warmOutOfGateEmployee}, which appends exactly that
+     *   <li>a real warm-start employee outside the range (fails the candidate gates, e.g. no skill for the operation)
+     *       is KEPT: it is recorded in {@link CrewSeat#warmOutOfGateEmployee}, which appends exactly that
      *       employee to that seat's range (warm start carried over; residual: the search may re-select him for that
      *       seat later, which 1.27 could not once he was moved away);</li>
-     *   <li>an UNASSIGNED copy (id 0, not the shared instance) on a seat whose range holds the shared
-     *       {@link CrewSeat#UNASSIGNED} (non-manager seats) becomes the shared instance (same meaning);</li>
-     *   <li>UNASSIGNED on a manager seat becomes {@code null}: the construction heuristic fills it with a
-     *       manager;</li>
+     *   <li>an UNASSIGNED copy (id 0, not the shared instance) becomes the shared {@link CrewSeat#UNASSIGNED}
+     *       (same meaning);</li>
      *   <li>a block startDay / days / hours outside its range becomes {@code null} (re-planned). applyInitialPlan
      *       already clamps into the window, so this is only a safety net;</li>
      *   <li>pinned seats are left alone: their range is exactly their own employee.</li>
@@ -583,15 +596,12 @@ public class PlanBuilder {
                 if (s.employee.id != 0) {
                     // a real warm-start employee failing the candidate gates: kept, and appended to this seat's range
                     s.warmOutOfGateEmployee = s.employee;
-                    counts.merge(s.needManager
-                            ? "manager seat warm employee outside candidates -> kept (range + employee)"
-                            : "seat warm employee outside candidates -> kept (range + employee)", 1, Integer::sum);
+                    counts.merge("seat warm employee outside candidates -> kept (range + employee)", 1, Integer::sum);
                 } else if (containsIdentity(range, CrewSeat.UNASSIGNED)) {
                     s.employee = CrewSeat.UNASSIGNED;
                     counts.merge("seat UNASSIGNED copy -> shared UNASSIGNED", 1, Integer::sum);
                 } else {
-                    counts.merge(s.needManager ? "manager seat UNASSIGNED -> null" : "seat UNASSIGNED outside range -> null",
-                            1, Integer::sum);
+                    counts.merge("seat UNASSIGNED outside range -> null", 1, Integer::sum);
                     s.employee = null;
                 }
             }
