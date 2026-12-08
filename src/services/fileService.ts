@@ -82,8 +82,8 @@ export async function openSingleYamlElectron(): Promise<{ path: string; content:
 }
 
 // Trigger browser download of the current schedule as YAML
-export function downloadScheduleYaml(data: ScheduleData, filename = 'Schedule.yaml'): void {
-  const text = stringifyScheduleYaml(resolveScheduleColors(data));
+export function downloadScheduleYaml(data: ScheduleData, filename = 'Schedule.yaml', envConfig?: EnvConfig): void {
+  const text = stringifyScheduleYaml(resolveScheduleColors(data), envConfig);
   const blob = new Blob([text], { type: 'text/yaml' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -117,7 +117,7 @@ export async function overwriteSaveFiles(
   schedulePath: string,
 ): Promise<void> {
   const envYaml = stringifyEnvConfigYaml(envConfig);
-  const scheduleYaml = stringifyScheduleYaml(resolveScheduleColors(schedule));
+  const scheduleYaml = stringifyScheduleYaml(resolveScheduleColors(schedule), envConfig);
 
   if (window.electronAPI) {
     await window.electronAPI.writeTextFile(envPath, envYaml);
@@ -152,7 +152,7 @@ export async function saveYamlFilesAsElectron(
   if (!schedulePath) return null;
 
   await api.writeTextFile(envPath, stringifyEnvConfigYaml(envConfig));
-  await api.writeTextFile(schedulePath, stringifyScheduleYaml(resolveScheduleColors(schedule)));
+  await api.writeTextFile(schedulePath, stringifyScheduleYaml(resolveScheduleColors(schedule), envConfig));
   return { envPath, schedulePath };
 }
 
@@ -164,7 +164,7 @@ export function downloadBothYamlFiles(
   scheduleFilename: string,
 ): void {
   downloadEnvConfigYaml(envConfig, envFilename);
-  setTimeout(() => downloadScheduleYaml(schedule, scheduleFilename), 200);
+  setTimeout(() => downloadScheduleYaml(schedule, scheduleFilename, envConfig), 200);
 }
 
 // Open a single file picker and return the selected File

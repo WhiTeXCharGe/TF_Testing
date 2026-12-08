@@ -1,5 +1,5 @@
 import { AppState, ActionType, DEFAULT_WORKER_VIEW_FILTER, DEFAULT_MODULE_VIEW_FILTER, DEFAULT_WORKER_COLUMN_FILTER } from '../types/appState';
-import { ScheduleData, PlanFlexibility } from '../types/schedule';
+import { ScheduleData, PlanFlexibility, OperationTask } from '../types/schedule';
 import { EnvConfig } from '../types/envConfig';
 import { MAX_UNDO_STACK } from '../config/appConfig';
 import { generateDateRange } from '../utils/dateUtils';
@@ -66,6 +66,13 @@ function removeWeekdayFromWorker<T extends { unavailableDates: Array<{ weekly?: 
     })
     .filter((e): e is NonNullable<typeof e> => e !== null);
   return { ...worker, unavailableDates: newDates };
+}
+
+// A null value removes the field (see undoEntries.ts, UPDATE_OPERATION_TASK).
+function patchOperationTask(task: OperationTask, updates: Partial<OperationTask>): OperationTask {
+  const patched: Record<string, unknown> = { ...task, ...updates };
+  for (const [key, value] of Object.entries(updates)) if (value === null) delete patched[key];
+  return patched as unknown as OperationTask;
 }
 
 export function reducer(state: AppState, action: ActionType): AppState {
@@ -342,7 +349,7 @@ export function reducer(state: AppState, action: ActionType): AppState {
             return {
               ...pt,
               operationTaskList: pt.operationTaskList.map(ot =>
-                ot.id === operationTaskId ? { ...ot, ...updates } : ot,
+                ot.id === operationTaskId ? patchOperationTask(ot, updates) : ot,
               ),
             };
           }),

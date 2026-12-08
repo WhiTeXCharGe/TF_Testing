@@ -3,6 +3,7 @@ import { ScheduleData, Assignment, WorkflowTask, PhaseTask, OperationTask, WorkD
 import { EnvConfig, Worker, WorkerCompany, Fab, Region, CustomerCompany, Workflow, Phase, Operation, UnavailableDateEntry, TransiteDayMap, AffinityTag } from '../types/envConfig';
 import { HOURS_PER_DAY } from '../config/appConfig';
 import { normalizeDate } from '../utils/dateUtils';
+import { findOperation, workerLimit } from '../utils/workerLimits';
 
 // ── Schedule YAML ────────────────────────────────────────────────────────────
 
@@ -84,6 +85,8 @@ function parseOperationTask(raw: unknown): OperationTask {
     description: r.description as string | undefined,
     operation: String(r.operation ?? ''),
     workloadHours,
+    minWorkerNum: workerLimit(r.min_worker_num),
+    maxWorkerNum: workerLimit(r.max_worker_num),
     recommendsWorkerMin:
       r.recommends_worker_min != null ? Number(r.recommends_worker_min)
       : r.recommendsWorkerMin != null ? Number(r.recommendsWorkerMin)
@@ -192,7 +195,9 @@ function emitUnavailDates(lines: string[], dates: UnavailableDateEntry[], indent
 
 // ── Schedule YAML stringify ──────────────────────────────────────────────────
 
-export function stringifyScheduleYaml(data: ScheduleData): string {
+// With an envConfig, a task's min/max equal to its operation's own limits is
+// left out, so Schedule.yaml only records what differs from EnvConfig.yaml.
+export function stringifyScheduleYaml(data: ScheduleData, envConfig?: EnvConfig): string {
   const normalTasks = data.workflowTaskList.filter(wt => wt.phaseTaskList.length > 0);
   const miscTasks   = data.workflowTaskList.filter(wt => wt.phaseTaskList.length === 0);
   const L: string[] = [];
@@ -227,6 +232,13 @@ export function stringifyScheduleYaml(data: ScheduleData): string {
         p(`        description: ${ys(ot.description)}`);
         p(`        operation: ${ot.operation}`);
         p(`        workload_hours: ${ot.workloadHours}`);
+        const op = envConfig ? findOperation(envConfig, wt.workflow, ot.operation) : undefined;
+        // An operation without a min means 1 to the solver.
+        const defaultMin = envConfig ? workerLimit(op?.minWorkerNum) ?? 1 : undefined;
+        if (ot.minWorkerNum !== undefined && ot.minWorkerNum !== defaultMin) p(`        min_worker_num: ${ot.minWorkerNum}`);
+        if (ot.maxWorkerNum !== undefined && ot.maxWorkerNum !== op?.maxWorkerNum) p(`        max_worker_num: ${ot.maxWorkerNum}`);
+        if (ot.recommendsWorkerMin !== undefined) p(`        recommends_worker_min: ${ot.recommendsWorkerMin}`);
+        if (ot.recommendsWorkerMax !== undefined) p(`        recommends_worker_max: ${ot.recommendsWorkerMax}`);
         p(`        color_code: ${ot.colorCode ?? ''}`);
       }
     }

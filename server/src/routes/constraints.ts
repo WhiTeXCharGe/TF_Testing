@@ -20,6 +20,8 @@ const OperationTaskSchema = z.object({
   name: z.string().optional(),
   operation: z.string(),
   workloadHours: z.number().default(0),
+  minWorkerNum: z.number().optional(),
+  maxWorkerNum: z.number().optional(),
   recommendsWorkerMin: z.number().optional(),
   recommendsWorkerMax: z.number().optional(),
 });

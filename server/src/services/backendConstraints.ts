@@ -145,26 +145,29 @@ function checkBarOverlaps(schedule: ScheduleData): Violation[] {
 function checkTaskWorkerCount(envConfig: EnvConfig, schedule: ScheduleData): Violation[] {
   const violations: Violation[] = [];
 
-  // operationTask → { operationId, recommendsWorkerMin, recommendsWorkerMax }
-  const opTaskInfo = new Map<string, { operationId: string; min?: number; max?: number }>();
-  for (const wt of schedule.workflowTaskList) {
-    for (const pt of wt.phaseTaskList) {
-      for (const ot of pt.operationTaskList) {
-        opTaskInfo.set(ot.id, {
-          operationId: ot.operation,
-          min: ot.recommendsWorkerMin,
-          max: ot.recommendsWorkerMax,
-        });
-      }
-    }
-  }
-
-  // operation → { minWorkerNum, maxWorkerNum } fallback when the task itself doesn't override it
+  // The task's own min/max first, else its operation's in EnvConfig. Operations
+  // are looked up inside the task's workflow first (as the solver does), since
+  // two workflows may reuse an operation id. The recommended range is a soft
+  // preference, not a limit, so it is not checked here.
   const operationRange = new Map<string, { min?: number; max?: number }>();
   for (const wf of envConfig.workflowList) {
     for (const ph of wf.phaseList) {
       for (const op of ph.operationList) {
-        operationRange.set(op.id, { min: op.minWorkerNum, max: op.maxWorkerNum });
+        const range = { min: op.minWorkerNum || undefined, max: op.maxWorkerNum || undefined };
+        operationRange.set(`${wf.id}|${op.id}`, range);
+        if (!operationRange.has(op.id)) operationRange.set(op.id, range);
+      }
+    }
+  }
+
+  const opTaskRange = new Map<string, { min?: number; max?: number }>();
+  for (const wt of schedule.workflowTaskList) {
+    for (const pt of wt.phaseTaskList) {
+      for (const ot of pt.operationTaskList) {
+        const opRange = operationRange.get(`${wt.workflow}|${ot.operation}`) ?? operationRange.get(ot.operation);
+        const min = ot.minWorkerNum || opRange?.min;
+        const max = ot.maxWorkerNum || opRange?.max;
+        opTaskRange.set(ot.id, { min, max: min != null && max != null ? Math.max(min, max) : max });
       }
     }
   }
@@ -179,12 +182,9 @@ function checkTaskWorkerCount(envConfig: EnvConfig, schedule: ScheduleData): Vio
   });
 
   for (const [operationTaskId, workerSet] of opTaskWorkers.entries()) {
-    const info = opTaskInfo.get(operationTaskId);
-    if (!info) continue;
-    const opRange = operationRange.get(info.operationId);
-
-    const min = info.min ?? opRange?.min;
-    const max = info.max ?? opRange?.max;
+    const range = opTaskRange.get(operationTaskId);
+    if (!range) continue;
+    const { min, max } = range;
 
     const relatedIndices = schedule.assignmentList
       .map((a, i) => ({ a, i }))

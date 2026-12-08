@@ -41,3 +41,45 @@ describe('POST /api/check-constraints', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('task worker count', () => {
+  // The same operation id in two workflows, with different limits.
+  const workflow = (id: string, max: number) => ({
+    id, phaseList: [{ id: 'p1', operationList: [{ id: 'op1', minWorkerNum: 1, maxWorkerNum: max }] }],
+  });
+  const env = { ...envConfig, workflowList: [workflow('wf1', 1), workflow('wf2', 5)] };
+
+  const messages = async (task: Record<string, unknown>, workflowId = 'wf1') => {
+    const body = {
+      ...schedule([{
+        id: 'm1', workflow: workflowId,
+        phaseTaskList: [{
+          id: 'pt1', phase: 'p1', startDate: '2026-01-01', endDate: '2026-01-31',
+          operationTaskList: [{ id: 'ot1', operation: 'op1', workloadHours: 0, ...task }],
+        }],
+      }]),
+      assignmentList: ['w1', 'w2'].map(worker => ({
+        worker, operationTask: 'ot1', startDate: '2026-01-05', endDate: '2026-01-05',
+        workDateList: [{ date: '2026-01-05', hour: 8 }],
+      })),
+    };
+    const res = await request(app).post('/api/check-constraints').send({ envConfig: env, schedule: body });
+    return res.body.violations
+      .filter((v: { type: string }) => v.type === 'TASK_WORKER_COUNT')
+      .map((v: { message: string }) => v.message);
+  };
+
+  it("uses the operation of the task's own workflow", async () => {
+    expect(await messages({}, 'wf1')).toHaveLength(1);
+    expect(await messages({}, 'wf2')).toEqual([]);
+  });
+
+  it("uses the task's own limits first", async () => {
+    expect(await messages({ maxWorkerNum: 2 })).toEqual([]);
+    expect(await messages({ minWorkerNum: 3, maxWorkerNum: 4 })).toEqual([expect.stringContaining('min=3')]);
+  });
+
+  it('does not treat the recommended range as a limit', async () => {
+    expect(await messages({ recommendsWorkerMax: 1 }, 'wf2')).toEqual([]);
+  });
+});

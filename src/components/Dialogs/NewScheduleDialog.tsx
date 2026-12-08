@@ -84,8 +84,8 @@ export function buildWorkflowTask(entry: WTEntry, workflow: Workflow): WorkflowT
             name: op.name,
             operation: op.id,
             workloadHours: oe?.workloadHours ?? op.workloadHours ?? op.workHours?.[0] ?? 8,
-            recommendsWorkerMin: oe?.minWorker ?? op.minWorkerNum ?? 1,
-            recommendsWorkerMax: oe?.maxWorker ?? op.maxWorkerNum ?? 1,
+            minWorkerNum: oe?.minWorker ?? op.minWorkerNum ?? 1,
+            maxWorkerNum: oe?.maxWorker ?? op.maxWorkerNum ?? 1,
           };
         }),
       };

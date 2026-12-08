@@ -1,6 +1,6 @@
 {
   "name": "gantt-chart-editor",
-  "version": "0.2.3",
+  "version": "0.2.5",
   "type": "module",
   "main": "electron-dist/main.cjs",
   "scripts": {

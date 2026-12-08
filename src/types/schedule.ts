@@ -32,6 +32,11 @@ export interface OperationTask {
   description?: string;
   operation: string;
   workloadHours: number;
+  // This task's own headcount limits (min_worker_num / max_worker_num). Absent
+  // means the EnvConfig operation's limits apply.
+  minWorkerNum?: number;
+  maxWorkerNum?: number;
+  // The soft "recommended" range, a separate pair the editor only carries through.
   recommendsWorkerMin?: number;
   recommendsWorkerMax?: number;
   colorCode?: string;

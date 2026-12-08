@@ -21,7 +21,7 @@ interface HandoffCreateResponse {
 // Web mode returns { url } for the caller to window.open() as before.
 export async function sendToScheduler(envConfig: EnvConfig, schedule: ScheduleData): Promise<{ url: string | null }> {
   const envYaml = stringifyEnvConfigYaml(envConfig);
-  const scheduleYaml = stringifyScheduleYaml(resolveScheduleColors(schedule));
+  const scheduleYaml = stringifyScheduleYaml(resolveScheduleColors(schedule), envConfig);
 
   if (window.electronAPI) {
     // Make sure SchedulerWeb is up before minting a token — /api/handoff/create's

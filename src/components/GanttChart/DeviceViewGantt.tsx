@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppContext } from '../../context/AppContext';
 import { isSessionReadOnly } from '../../lib/sessionReadOnly';
 import { UI } from '../../config/uiText';
@@ -389,6 +389,7 @@ export function DeviceViewGantt({ dates }: Props) {
             />
           ) : selectedTask ? (
             <TaskPanel
+              key={JSON.stringify([selectedTask.module.moduleId, selectedTask.phase.phaseId, selectedTask.task.taskId])}
               task={selectedTask.task}
               phase={selectedTask.phase}
               module={selectedTask.module}
@@ -463,30 +464,41 @@ function TaskPanel({ task, phase, module, envConfig, isReadOnly, onChangeWorker,
   envConfig: import('../../types/envConfig').EnvConfig;
   isReadOnly: boolean;
   onChangeWorker: (assignmentIndex: number, workerId: string) => void;
-  onChangeOpTask: (operationTaskId: string, updates: { recommendsWorkerMin?: number; recommendsWorkerMax?: number; workloadHours?: number; description?: string }) => void;
+  onChangeOpTask: (operationTaskId: string, updates: { minWorkerNum?: number; maxWorkerNum?: number; workloadHours?: number; description?: string }) => void;
 }) {
   const [minDraft, setMinDraft] = useState(task.minWorker);
   const [maxDraft, setMaxDraft] = useState(task.maxWorker);
   const [workloadDraft, setWorkloadDraft] = useState(task.workloadHours);
+  // Undo/redo and other participants change the task while this panel stays open.
+  useEffect(() => setMinDraft(task.minWorker), [task.minWorker]);
+  useEffect(() => setMaxDraft(task.maxWorker), [task.maxWorker]);
+  useEffect(() => setWorkloadDraft(task.workloadHours), [task.workloadHours]);
 
   const workerOptions = envConfig.workerList.map(w => {
     const co = envConfig.workerCompanyList.find(c => c.id === w.workerCompany);
     return { value: w.id, label: w.name ?? w.id, sub: co?.name ?? '' };
   });
 
+  // An unchanged value is not committed: leaving a box must not turn the
+  // EnvConfig default into this task's own limit.
   const commitMin = (v: number) => {
-    const clamped = Math.max(1, v);
-    setMinDraft(clamped);
-    onChangeOpTask(task.taskId, { recommendsWorkerMin: clamped });
+    const min = Math.max(1, Math.round(v));
+    setMinDraft(min);
+    if (min === task.minWorker) return;
+    const raisesMax = min > task.maxWorker;
+    if (raisesMax) setMaxDraft(min);
+    onChangeOpTask(task.taskId, raisesMax ? { minWorkerNum: min, maxWorkerNum: min } : { minWorkerNum: min });
   };
   const commitMax = (v: number) => {
-    const clamped = Math.max(minDraft, v);
-    setMaxDraft(clamped);
-    onChangeOpTask(task.taskId, { recommendsWorkerMax: clamped });
+    const max = Math.max(task.minWorker, Math.round(v));
+    setMaxDraft(max);
+    if (max === task.maxWorker) return;
+    onChangeOpTask(task.taskId, { maxWorkerNum: max });
   };
   const commitWorkload = (v: number) => {
     const clamped = Math.max(1, v);
     setWorkloadDraft(clamped);
+    if (clamped === task.workloadHours) return;
     onChangeOpTask(task.taskId, { workloadHours: clamped });
   };
 

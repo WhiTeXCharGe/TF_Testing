@@ -14,6 +14,8 @@ export interface OperationTask {
   name?: string;
   operation: string;
   workloadHours: number;
+  minWorkerNum?: number;
+  maxWorkerNum?: number;
   recommendsWorkerMin?: number;
   recommendsWorkerMax?: number;
 }

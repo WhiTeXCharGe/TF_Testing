@@ -1,7 +1,8 @@
-import { EnvConfig, Operation, Worker } from '../../types/envConfig';
+import { EnvConfig, Worker } from '../../types/envConfig';
 import { ScheduleData } from '../../types/schedule';
 import { getColorForPhaseIndex } from '../../utils/colorUtils';
 import { addDays } from '../../utils/dateUtils';
+import { findOperation, workerLimit } from '../../utils/workerLimits';
 import { UI } from '../../config/uiText';
 
 export interface HeaderMonthGroup {
@@ -124,18 +125,6 @@ function buildMonthGroups(dates: string[]): HeaderMonthGroup[] {
   return groups;
 }
 
-function buildOperationMap(envConfig: EnvConfig): Map<string, Operation> {
-  const map = new Map<string, Operation>();
-  for (const wf of envConfig.workflowList) {
-    for (const ph of wf.phaseList) {
-      for (const op of ph.operationList) {
-        map.set(op.id, op);
-      }
-    }
-  }
-  return map;
-}
-
 function getWorkerName(workerById: Map<string, Worker>, workerId: string): string {
   return workerById.get(workerId)?.name ?? workerId;
 }
@@ -159,7 +148,6 @@ export function buildModuleViewModel(
   dates: string[],
 ): ModuleViewModel {
   const monthGroups = buildMonthGroups(dates);
-  const operationMap = buildOperationMap(envConfig);
   const workerById = new Map(envConfig.workerList.map(w => [w.id, w]));
   const companyById = new Map(envConfig.workerCompanyList.map(c => [c.id, c.name ?? c.id]));
   const workflowNameById = new Map(envConfig.workflowList.map(w => [w.id, w.name ?? w.id]));
@@ -183,8 +171,8 @@ export function buildModuleViewModel(
       let phaseBarEnd: string | null = null;
 
       const tasks: ModuleTask[] = pt.operationTaskList.map(ot => {
-        const op = operationMap.get(ot.operation);
-        const minWorker = ot.recommendsWorkerMin ?? op?.minWorkerNum ?? 1;
+        const op = findOperation(envConfig, wt.workflow, ot.operation);
+        const minWorker = ot.minWorkerNum ?? workerLimit(op?.minWorkerNum) ?? 1;
         const workloadHours = ot.workloadHours ?? op?.workHours?.[0] ?? 8;
 
         const rawAssignments = assignmentsByOpTask.get(ot.id) ?? [];
@@ -197,10 +185,11 @@ export function buildModuleViewModel(
           endDate: ra.endDate,
         }));
 
-        const maxWorker =
-          ot.recommendsWorkerMax ??
-          op?.maxWorkerNum ??
-          Math.max(minWorker, slots.length, 1);
+        // Never below the min: the solver raises max to min the same way.
+        const maxWorker = Math.max(
+          minWorker,
+          ot.maxWorkerNum ?? workerLimit(op?.maxWorkerNum) ?? Math.max(slots.length, 1),
+        );
 
         let taskStart: string | null = null;
         let taskEnd: string | null = null;

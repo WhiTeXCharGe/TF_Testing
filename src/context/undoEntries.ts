@@ -51,7 +51,11 @@ const FIELD_PATCH_DEFS: Partial<Record<ActionType['type'], FieldPatchDef>> = {
       ?.phaseTaskList.find(pt => pt.id === id.phaseTaskId)
       ?.operationTaskList.find(ot => ot.id === id.operationTaskId) as unknown as Record<string, unknown> | undefined,
     toUpdates: p => p.updates,
-    toActionPayload: (id, updates) => ({ ...id, updates }),
+    // null, not undefined, for "the field was not there": undefined is dropped
+    // from JSON, so a live session would never receive the undo.
+    toActionPayload: (id, updates) => ({
+      ...id, updates: Object.fromEntries(Object.entries(updates).map(([k, v]) => [k, v ?? null])),
+    }),
   },
   UPDATE_OPERATION_TASK_COLOR: {
     idPayload: p => ({ operationTaskId: p.operationTaskId }),
