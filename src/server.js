@@ -157,6 +157,19 @@ async function createBatchTask(runId) {
         uploadOptions: { uploadCondition: 'taskSuccess' },
       },
       {
+        // The solver's score log (written when the run has write_score_files on, the default). Uploaded when the task
+        // ends either way, so it is there for a run that failed or hit its limit; no file, nothing uploaded.
+        filePattern: 'output/score_progress.txt',
+        destination: {
+          container: {
+            containerUrl,
+            path: `output/${runId}/score_progress.txt`,
+            identityReference: { resourceId: POOL_MI_RESOURCE_ID },
+          },
+        },
+        uploadOptions: { uploadCondition: 'taskCompletion' },
+      },
+      {
         filePattern: `status/${runId}.json`,
         destination: {
           container: {
@@ -321,6 +334,25 @@ app.get('/download/:runId', async (req, res) => {
     downloadResponse.readableStreamBody.pipe(res);
   } catch (e) {
     console.error('[download]', e);
+    res.status(500).json({ error: String(e.message || e) });
+  }
+});
+
+// GET /score_progress/:runId — the solver's score_progress.txt (404 when the run wrote none)
+app.get('/score_progress/:runId', async (req, res) => {
+  const { runId } = req.params;
+  if (!isValidRunId(runId)) return res.status(400).json({ error: 'Invalid runId format' });
+  try {
+    const blob = container.getBlockBlobClient(`output/${runId}/score_progress.txt`);
+    if (!(await blob.exists())) {
+      return res.status(404).json({ error: `No score_progress.txt for run "${runId}"` });
+    }
+    res.setHeader('Content-Disposition', 'attachment; filename="score_progress.txt"');
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    const downloadResponse = await blob.download();
+    downloadResponse.readableStreamBody.pipe(res);
+  } catch (e) {
+    console.error('[score_progress]', e);
     res.status(500).json({ error: String(e.message || e) });
   }
 });
