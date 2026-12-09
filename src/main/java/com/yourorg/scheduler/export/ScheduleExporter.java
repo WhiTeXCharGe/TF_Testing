@@ -439,7 +439,6 @@ public class ScheduleExporter {
                     String msg = "unreadable work date \"" + item.get("date") + "\" of worker " + worker + " task "
                             + a.get("operation_task") + " ignored for trip derivation";
                     warnings.add(msg);
-                    System.out.println("[trips] WARN " + msg);
                 }
             }
         }
@@ -454,7 +453,6 @@ public class ScheduleExporter {
             if (e.worker() == null) {
                 String msg = "trip_list Fixed trip without a worker is dropped from the output: " + e.raw();
                 warnings.add(msg);
-                System.out.println("[trips] WARN " + msg);
                 continue;
             }
             fixedEntries.add(e);
@@ -505,12 +503,10 @@ public class ScheduleExporter {
         if (warnings.isEmpty()) {
             Files.deleteIfExists(warningsFile); // our own file from an earlier run would be stale
         } else {
-            for (String w : derived.warnings()) System.out.println("[trips] WARN " + w);
             Files.write(warningsFile, warnings, java.nio.charset.StandardCharsets.UTF_8);
         }
         System.out.println("trip_list: " + tripList.size() + " worker(s), " + derived.derived().size()
-                + " derived trip(s), " + derived.cutFixed().size() + " Fixed trip(s) cut, "
-                + warnings.size() + " warning(s)");
+                + " derived trip(s), " + derived.cutFixed().size() + " Fixed trip(s) cut");
     }
 
 }

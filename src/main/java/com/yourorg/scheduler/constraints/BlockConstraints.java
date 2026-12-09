@@ -202,10 +202,15 @@ final class BlockConstraints {
 
     // ---------- A manager per phase and day ----------
     /**
-     * Medium penalty per day of a phase without a manager. Medium ranks below every hard rule, so a manager short plan
-     * leaves a phase day without a manager instead of double-booking one or leaving work undone.
+     * Hard penalty per day of a phase without a manager. As a medium rule the manager was given up whenever it was in
+     * the way and plans came out without one; as a hard rule a plan without one is not feasible. The weight is low on
+     * purpose: a day of two tasks for one worker costs 5 to 9 (1 for the clash plus the hours over the daily cap) and an
+     * hour of an unfilled block {@link #UNDERFILL_MULT}, so when there are too few managers the solver still staffs
+     * every block and double-books a worker to cover days only when that covers more phase days than the clash costs.
+     * Measured on a real sample (6 months, 5 modules): 3 reaches hard 0 in under two minutes, 1 and 2 stayed at
+     * -2 to -4 hard after six minutes, 5 took about the same time as 3.
      */
-    static final int NO_MANAGER_W = 10_000;
+    static final int NO_MANAGER_W = 3;
 
     private record PhaseDay(String module, String phaseId, int day) {}
 
@@ -254,7 +259,7 @@ final class BlockConstraints {
                     ConstraintCollectors.sum((PhaseWork w) -> w.manager() ? 1 : 0),
                     ConstraintCollectors.sum((PhaseWork w) -> w.planned() ? 1 : 0))
             .filter((at, managers, plannedWorkers) -> managers == 0 && plannedWorkers > 0)
-            .penalize(HardMediumSoftScore.ONE_MEDIUM, (at, managers, plannedWorkers) -> NO_MANAGER_W)
+            .penalize(HardMediumSoftScore.ONE_HARD, (at, managers, plannedWorkers) -> NO_MANAGER_W)
             .asConstraint("phase-manager-every-day");
     }
 

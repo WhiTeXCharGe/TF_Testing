@@ -163,6 +163,9 @@ CURRENT_PROGRESS=0
 write_running 1 0
 echo "[entrypoint] solve started (runId=${RUN_ID})"
 
+# The solver writes its log files (score_progress.txt, solver_log.txt, *_score.txt, load_log.txt) into the working
+# directory: run it from the output folder so they end up next to the result.
+cd "${OUTPUT_DIR}"
 java -Xms1g -Xmx"${JVM_MAX_HEAP:-6g}" \
      -cp '/app/lib/*' \
      com.yourorg.scheduler.Main \

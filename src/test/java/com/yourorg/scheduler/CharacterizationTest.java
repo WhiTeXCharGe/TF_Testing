@@ -44,6 +44,11 @@ import com.yourorg.scheduler.model.SinglePassPlan;
  * {@code phase-manager-every-day}; the {@code initial} sections are otherwise unchanged and the {@code seeded_run}
  * sections follow a new trajectory. {@code real-1.27.json} lacks this id too.
  *
+ * <p>{@code small-1.27.json} and {@code datagen-1.27.json} were regenerated once more when {@code phase-manager-every-day}
+ * became a hard rule (weight 3 per day instead of 10000 medium): only their {@code seeded_run} sections changed, the
+ * {@code initial} sections did not (no phase day without a manager there). {@code real-1.27.json} still holds the
+ * medium value of the rule in no entry, but is not regenerated either.
+ *
  * <p>{@code real-1.27.json} was also EDITED BY HAND (not regenerated, not re-verified with {@code -Dreal.sample}) for the
  * conditional stay rules (25547bd): the real EnvConfig files have unlimited stay limits (10000), so
  * {@code emp-region-stay-max-on} and {@code emp-region-annual-stay-max} are no longer registered and were removed from

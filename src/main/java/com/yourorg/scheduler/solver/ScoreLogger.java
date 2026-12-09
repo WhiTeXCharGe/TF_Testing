@@ -225,6 +225,16 @@ public final class ScoreLogger {
         } catch (IOException e) { /* best-effort; don't crash the solver */ }
     }
 
+    /** One free-text line in score_progress.txt (for example a restart of the search). */
+    static void appendScoreProgressNote(String text) {
+        if (!writeScoreFiles) return;
+        try (BufferedWriter bw = Files.newBufferedWriter(Paths.get("score_progress.txt"),
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
+            bw.write("-------- " + text);
+            bw.newLine();
+        } catch (IOException e) { /* best-effort */ }
+    }
+
         static final class ScoreFiles {
             static void writeText(java.nio.file.Path path, String header, String body) {
                 try (var bw = java.nio.file.Files.newBufferedWriter(

@@ -101,7 +101,7 @@ falls back to that key's DEFAULT (not to a lower source) and warns, the other ke
 | `trip_validation` | `lenient` | `lenient`: trip_list problems are warnings; `strict`: any trip_list warning fails the run (`InvalidInputData`) |
 | `misc_neutral_regions` | `[r_other]` | misc task regions that count as "no region" (list or comma separated; empty = none) |
 | `trip_history_days` | -1 | derived trips ending more than N days before the plan start are dropped from the output; -1 keeps all |
-| `write_score_files` | true | false skips `initial_score.txt`, `stage1_score.txt`, `final_score.txt`, `score_progress.txt` (`solver_log.txt` is always written) |
+| `write_score_files` | true | false skips `initial_score.txt`, `stage1_score.txt`, `final_score.txt`, `score_progress.txt` (`solver_log.txt` is always written). In the container the solver runs from `/work/output`, so these files are written next to the result |
 | `allow_cut_fixed_trip` | true | an enforced Fixed trip with no same-region work inside is removed from the output and logged (`cut_fixed_trip`); also read from `TF_ALLOWCUTFIXEDFIFO`, `ALLOW_CUT_FIXED_TRIP`, `ALLOWCUTFIXEDFIFO` |
 | `move_thread_count` | - | recognised but ignored (Timefold Enterprise Edition only) |
 
@@ -114,6 +114,12 @@ Example `SolverParams.yaml` for a quick check run:
 
 Any `TF_*` variable of the container is inherited by the solver: `docker run -e TF_STAGE1_MINUTES=10 ...` beats the file.
 The seconds-level keys are the ones to use for very short runs (`stage1_unimproved_seconds: 5` with `stage2_enabled: false`).
+
+A search that stops improving while the hard score is still negative (for example a worker booked on two tasks at once
+that no single move can resolve) is restarted from an empty plan with another random seed: after 180 s without a new best
+score, at most 5 times, within the `stage1_minutes` limit; the best result of all attempts is kept and each restart is
+noted in `score_progress.txt`. `TF_STUCK_RESTART_SECONDS` changes the 180 (0 turns the restart off) and
+`TF_MAX_STUCK_RESTARTS` the 5.
 
 The trip_list (input, marks, output) is described in the sections "trip_list input", "Trip marks (calendar)", "Stay limits
 count FI to FO", "TripDeriver" and "trip_list output" below.
@@ -164,12 +170,15 @@ On every day on which work is planned for a phase of a module, at least one of t
 
 | Constraint | Level and weight |
 |---|---|
-| `phase-manager-every-day` | medium, `NO_MANAGER_W` = 10000 per phase day without a manager |
+| `phase-manager-every-day` | hard, `NO_MANAGER_W` = 3 per phase day without a manager |
 
 - A Fixed row of a manager in the same module and phase counts. Days with Fixed work only are not checked.
 - A manager on a personal off day, or on a day a Fixed trip closes, does not cover that day.
-- Medium ranks below every hard rule: with too few managers the work is still staffed and nobody is double-booked; the
-  days without a manager show in the score and the score files.
+- It is a hard rule: a plan with a phase day without a manager is not feasible, and the days show in the score and the score
+  files. Its weight is low on purpose (a day with two tasks for one worker costs 5 to 9, an hour of missing
+  production 10): with too few managers the solver still staffs every block, and the hard score of the result shows the
+  days left without a manager. A manager is double-booked only when that covers more phase days than the clash costs.
+  On a real sample a lower weight (1 or 2) made the search much slower to reach hard 0.
 - A phase no manager has the skill for is printed at the start as `[manager] WARN ...`. It no longer stops the run.
 
 ## Misc task region

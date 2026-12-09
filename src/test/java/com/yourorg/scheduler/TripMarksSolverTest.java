@@ -223,12 +223,15 @@ class TripMarksSolverTest {
         assertTrue(fixedDays.contains("e1p1o1 2026/03/23"), "Fixed row on the FI day kept: " + fixedDays);
         assertTrue(fixedDays.contains("e1p1o1 2026/03/24"), "Fixed r1 row inside the r2 trip kept: " + fixedDays);
         assertTrue(fixedDays.contains("misc_other_1 " + MISC_DAY), "Fixed misc row on the FO day kept: " + fixedDays);
+        // reported in trip_warnings.txt next to the result, no longer on the terminal
+        assertFalse(run.stdout().contains("[trips] WARN"), "stdout:\n" + run.stdout());
+        String warned = Files.readString(run.dir().resolve(ScheduleExporter.TRIP_WARNINGS_FILE), StandardCharsets.UTF_8);
         for (String date : new String[] {"2026/03/23", "2026/03/24", MISC_DAY}) {
-            assertTrue(run.stdout().contains("[trips] WARN fixed task conflicts with fixed trip (worker w2, date "
-                    + date), "warning for " + date + " missing; stdout:\n" + run.stdout());
+            assertTrue(warned.contains("fixed task conflicts with fixed trip (worker w2, date " + date),
+                    "warning for " + date + " missing; file:\n" + warned);
         }
         // e1p1o1 03/21 and 03/22 lie before the plan (no marks there): no warning
-        assertFalse(run.stdout().contains("fixed task conflicts with fixed trip (worker w2, date 2026/03/22"));
+        assertFalse(warned.contains("fixed task conflicts with fixed trip (worker w2, date 2026/03/22"));
         // the output has a trip_list (derived from the final assignments; see TripExportTest)
         assertNotNull(run.output().get("trip_list"));
     }

@@ -564,6 +564,30 @@ public class PlanBuilder {
     // ---------------- Warm start vs. value ranges (Timefold 2.x) ----------------
 
     /**
+     * Back to an empty plan for a restart of the search: the variables of every block of the model and the employee of
+     * every seat that is not a Fixed row are cleared, so the construction heuristic fills them again. Fixed seats keep
+     * their worker. The solver was started on this object, so it holds the last state of that search.
+     */
+    public static void resetForColdStart(SinglePassPlan plan) {
+        if (plan == null) return;
+        if (plan.blocks != null) {
+            for (BlockDecision b : plan.blocks) {
+                if (b == null || b.id == 0) continue; // block 0 carries the Fixed rows
+                b.startDay = null;
+                b.days = null;
+                b.hours = null;
+            }
+        }
+        if (plan.seats != null) {
+            for (CrewSeat s : plan.seats) {
+                if (s == null || s.isPinned()) continue;
+                s.employee = null;
+                s.warmOutOfGateEmployee = null;
+            }
+        }
+    }
+
+    /**
      * Brings every initial planning value into its STRICT value range. Timefold 2.x checks once, when a working
      * solution is set (solve, score calculation, every environment mode), that each initial value lies in its
      * entity's value range, pinned entities included, and fails otherwise; {@code null} is skipped and planned by the
@@ -667,7 +691,7 @@ public class PlanBuilder {
      * Fixed rows are facts and are never moved for a trip; this only reports a Fixed row of a worker (any region,
      * history included) that lies on a start/end day of one of that worker's enforced Fixed trips, or strictly
      * inside it in another region (or without a region). One line per (trip, row, day):
-     * {@code [trips] WARN fixed task conflicts with fixed trip (...)} on stdout and in load_log.txt; the text is also
+     * {@code [trips] WARN fixed task conflicts with fixed trip (...)} in load_log.txt (not on the terminal); the text is also
      * added to {@code sch.tripWarnings}. It never fails the run (also not with trip_validation: strict).
      */
     static void warnFixedRowsConflictingWithTrips(ParsedSchedule sch, ParsedEnv env) {
@@ -705,7 +729,6 @@ public class PlanBuilder {
                             + ", task region " + (rowRegion == null || rowRegion.isBlank() ? "none" : rowRegion)
                             + ", trip " + te.trip().start().format(df) + ".." + te.trip().end().format(df)
                             + " " + te.trip().region() + "): " + why + "; the Fixed row is kept";
-                    System.out.println("[trips] WARN " + msg);
                     LoadLog.appendLoadLog("[trips] WARN " + msg);
                     if (sch.tripWarnings != null) sch.tripWarnings.add(msg);
                 }

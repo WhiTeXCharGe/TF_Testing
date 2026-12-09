@@ -112,7 +112,7 @@
   "seeded_run": {
     "step_limit": 200,
     "seed": 42,
-    "score": "-134hard/-80000medium/-8237soft",
+    "score": "-153hard/0medium/-7709soft",
     "constraints": {
       "block-end-within-window": {
         "score": "0hard/0medium/0soft",
@@ -151,24 +151,24 @@
         "matches": 5
       },
       "emp-one-task-per-day": {
-        "score": "-8hard/0medium/0soft",
+        "score": "-7hard/0medium/0soft",
         "matches": 7
       },
       "emp-region-annual-stay-max": {
-        "score": "-17hard/0medium/0soft",
+        "score": "-21hard/0medium/0soft",
         "matches": 3
       },
       "emp-region-stay-max-on": {
-        "score": "-16hard/0medium/0soft",
+        "score": "-20hard/0medium/0soft",
         "matches": 2
       },
       "emp-region-transit-gap": {
-        "score": "-1hard/0medium/0soft",
+        "score": "-2hard/0medium/0soft",
         "matches": 1
       },
       "phase-manager-every-day": {
-        "score": "0hard/-80000medium/0soft",
-        "matches": 8
+        "score": "-15hard/0medium/0soft",
+        "matches": 5
       },
       "phase-order": {
         "score": "0hard/0medium/0soft",
@@ -179,19 +179,19 @@
         "matches": 1
       },
       "seat-daily-cap-12h": {
-        "score": "-36hard/0medium/0soft",
+        "score": "-32hard/0medium/0soft",
         "matches": 7
       },
       "soft-affinity-penalty": {
         "score": "0hard/0medium/-30soft",
-        "matches": 3
+        "matches": 5
       },
       "soft-affinity-reward": {
-        "score": "0hard/0medium/10soft",
-        "matches": 3
+        "score": "0hard/0medium/30soft",
+        "matches": 5
       },
       "soft-balance-block-avg-skill": {
-        "score": "0hard/0medium/-5832soft",
+        "score": "0hard/0medium/-5332soft",
         "matches": 6
       },
       "soft-balance-total-hours": {
@@ -203,16 +203,16 @@
         "matches": 5
       },
       "soft-encourage-skill-variety": {
-        "score": "0hard/0medium/-6soft",
-        "matches": 2
+        "score": "0hard/0medium/-3soft",
+        "matches": 1
       },
       "soft-fab-preference": {
-        "score": "0hard/0medium/50soft",
+        "score": "0hard/0medium/70soft",
         "matches": 10
       },
       "soft-minimize-region-transitions": {
-        "score": "0hard/0medium/-10soft",
-        "matches": 2
+        "score": "0hard/0medium/-25soft",
+        "matches": 5
       },
       "soft-smaller-hours": {
         "score": "0hard/0medium/-1920soft",

@@ -8,6 +8,8 @@ import java.nio.file.StandardOpenOption;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 import ai.timefold.solver.core.api.score.HardMediumSoftScore;
 import ai.timefold.solver.core.api.solver.Solver;
@@ -22,6 +24,7 @@ import com.yourorg.scheduler.model.ParsedSchedule;
 import com.yourorg.scheduler.model.SinglePassPlan;
 
 import static com.yourorg.scheduler.solver.ScoreLogger.appendScoreProgress;
+import static com.yourorg.scheduler.solver.ScoreLogger.appendScoreProgressNote;
 import static com.yourorg.scheduler.solver.ScoreLogger.appendSolveLog;
 import static com.yourorg.scheduler.solver.ScoreLogger.fmt;
 import static com.yourorg.scheduler.solver.ScoreLogger.nowClock;
@@ -82,17 +85,7 @@ public final class TwoStageRunner {
                 timer.stage1Minutes(), timer.stage1UnimprovedSeconds(),
                 timer.stage1StopWhenFeasible() ? "0hard/*medium/*soft" : null,
                 timer.seed());
-        Solver<SinglePassPlan> stage1 = factoryStage1.buildSolver();
-        {
-            ConstraintBreakdown bdS1 = ConstraintBreakdown.of(factoryStage1);
-            stage1.addEventListener(event -> {
-                if (event.getNewBestScore() == null) return;
-                appendScoreProgress("Stage1", event.getTimeMillisSpent(),
-                        (HardMediumSoftScore) event.getNewBestScore(),
-                        bdS1, event.getNewBestSolution());
-            });
-        }
-        SinglePassPlan best1 = stage1.solve(p);
+        SinglePassPlan best1 = solveStage1(p, timer, factoryStage1);
 
         long t1 = System.nanoTime();
         System.out.printf("Stage1 done %s | duration=%s | score=%s | blocks=%d | seats=%d%n",
@@ -175,5 +168,99 @@ public final class TwoStageRunner {
         RunResult rr = new RunResult();
         rr.plan = best2; rr.planStart = sch.planStart;
         return rr;
+    }
+
+    // ---------------- Stage 1 with restarts ----------------
+
+    /** Seconds without a new best score, while the hard score is still negative, before stage 1 restarts cold. */
+    static final int STUCK_RESTART_SECONDS = 180;
+    /** At most this many cold restarts in one stage 1. */
+    static final int MAX_STUCK_RESTARTS = 5;
+
+    private static int intEnv(String name, int fallback) {
+        try {
+            String v = System.getenv(name);
+            return (v == null || v.isBlank()) ? fallback : Integer.parseInt(v.trim());
+        } catch (NumberFormatException ex) {
+            return fallback;
+        }
+    }
+
+    private static SolverFactory<SinglePassPlan> stage1Factory(TimerConfig timer, int attempt) {
+        return SolverFactories.build(
+                new Class<?>[]{ BlockDecision.class, CrewSeat.class },
+                timer.stage1Minutes(), timer.stage1UnimprovedSeconds(),
+                timer.stage1StopWhenFeasible() ? "0hard/*medium/*soft" : null,
+                timer.seed() == null ? null : timer.seed() + attempt);
+    }
+
+    /**
+     * Stage 1: the normal search; when it makes no progress for {@link #STUCK_RESTART_SECONDS} seconds while the plan
+     * still breaks a hard rule (a worker on two tasks at once, over the daily cap, a block short of hours), it is
+     * stopped and started again from an empty plan with another random seed. The start plan can be a deep local optimum
+     * (every single move of a seat or block makes it worse: late acceptance, annealing, tabu and ruin-and-recreate all
+     * stayed on it), while an empty start reached 0 hard in about two minutes on the same data. The best result of all
+     * attempts is returned. The restart rules are read from the environment: TF_STUCK_RESTART_SECONDS (0 turns the
+     * restart off) and TF_MAX_STUCK_RESTARTS.
+     */
+    static SinglePassPlan solveStage1(SinglePassPlan p, TimerConfig timer, SolverFactory<SinglePassPlan> first) {
+        final long stuckMs = intEnv("TF_STUCK_RESTART_SECONDS", STUCK_RESTART_SECONDS) * 1000L;
+        final int maxRestarts = intEnv("TF_MAX_STUCK_RESTARTS", MAX_STUCK_RESTARTS);
+        final long budgetMs = timer.stage1Minutes() * 60_000L;
+        final long t0 = System.currentTimeMillis();
+
+        SinglePassPlan best = null;
+        for (int attempt = 0; ; attempt++) {
+            SolverFactory<SinglePassPlan> factory = attempt == 0 ? first : stage1Factory(timer, attempt);
+            Solver<SinglePassPlan> solver = factory.buildSolver();
+            ConstraintBreakdown breakdown = ConstraintBreakdown.of(factory);
+            final long attemptStart = System.currentTimeMillis();
+            final AtomicLong lastImprovement = new AtomicLong(attemptStart);
+            final AtomicBoolean hardBroken = new AtomicBoolean(false);
+            final AtomicBoolean restart = new AtomicBoolean(false);
+            final int attemptNo = attempt;
+            final boolean canRestart = stuckMs > 0 && attempt < maxRestarts;
+            solver.addEventListener(event -> {
+                if (event.getNewBestScore() == null) return;
+                HardMediumSoftScore score = (HardMediumSoftScore) event.getNewBestScore();
+                lastImprovement.set(System.currentTimeMillis());
+                hardBroken.set(score.hardScore() < 0);
+                appendScoreProgress("Stage1", System.currentTimeMillis() - t0, score, breakdown,
+                        event.getNewBestSolution());
+            });
+            ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "stage1-watchdog");
+                t.setDaemon(true);
+                return t;
+            });
+            watchdog.scheduleAtFixedRate(() -> {
+                long now = System.currentTimeMillis();
+                boolean stuck = canRestart && hardBroken.get()
+                        && now - lastImprovement.get() >= stuckMs
+                        && budgetMs - (now - t0) >= stuckMs; // enough time left to make a restart worth it
+                if (stuck) {
+                    restart.set(true);
+                    solver.terminateEarly();
+                } else if (attemptNo > 0 && now - t0 >= budgetMs) {
+                    solver.terminateEarly(); // the stage 1 time limit counts for all attempts together
+                }
+            }, 2, 2, TimeUnit.SECONDS);
+
+            SinglePassPlan result;
+            try {
+                result = solver.solve(p);
+            } finally {
+                watchdog.shutdownNow();
+            }
+            if (best == null || result.getScore().compareTo(best.getScore()) > 0) best = result;
+            if (!restart.get()) return best;
+
+            String note = "restart " + (attempt + 1) + ": no new best score for " + (stuckMs / 1000)
+                    + " s with " + result.getScore() + ", starting again from an empty plan (best so far "
+                    + best.getScore() + ")";
+            System.out.println("Stage1 " + note);
+            appendScoreProgressNote(note);
+            PlanBuilder.resetForColdStart(p);
+        }
     }
 }

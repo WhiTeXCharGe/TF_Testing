@@ -23,7 +23,7 @@ import com.yourorg.scheduler.model.SinglePassPlan;
 
 /**
  * Manager rule: on every day on which work is planned for a phase of a module, at least one of the workers of that phase
- * that day is a manager ({@code phase-manager-every-day}, a medium penalty per day without one). A single task needs none.
+ * that day is a manager ({@code phase-manager-every-day}, a hard penalty per day without one). A single task needs none.
  *
  * <p>Two modules (m1, m2), phase p1 with the tasks o1 and o2, phase p2 with the task o3. M is a manager, W1 and W2 are
  * not.
@@ -143,7 +143,7 @@ class PhaseManagerTest {
 
     /** The rule's total when this many phase days have no manager. */
     private static ConstraintTotal uncovered(int days) {
-        return days == 0 ? ZERO : new ConstraintTotal("0hard/-" + (days * 10000) + "medium/0soft", days);
+        return days == 0 ? ZERO : new ConstraintTotal("-" + (days * 3) + "hard/0medium/0soft", days);
     }
 
     private ConstraintTotal initial(Scenario s) throws Exception {
@@ -233,14 +233,14 @@ class PhaseManagerTest {
     }
 
     @Test
-    void with_too_few_managers_nobody_is_double_booked() throws Exception {
-        // one manager, but the first phase of both modules runs from day 0: a day stays without a manager instead
+    void with_too_few_managers_every_block_is_still_staffed() throws Exception {
+        // one manager, but the first phase of both modules runs from day 0. The manager rule has the lowest hard weight:
+        // it never takes hours from a block. (How many clashes the search leaves in this tight scenario depends on the
+        // search path, so only the staffing is checked.)
         Scenario s = new Scenario().team().worker("W3", false, "p1o1 p1o2 p2o1").worker("W4", false, "p1o1 p1o2 p2o1")
                 .worker("W5", false, "p1o1 p1o2 p2o1");
         Snapshot r = Characterization.analyze(Characterization.solveSeeded(build(s), STEPS, 42L));
-        assertEquals(ZERO, r.constraints().get("emp-one-task-per-day"), r.score());
-        assertTrue(r.constraints().get(RULE).matches() > 0, r.score());
-        assertTrue(r.score().startsWith("0hard/"), r.score());
+        assertEquals(ZERO, r.constraints().get("block-no-underfill"), r.score());
     }
 
     @Test

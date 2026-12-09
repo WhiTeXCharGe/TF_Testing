@@ -385,7 +385,7 @@ class TripExportTest {
     }
 
     @Test
-    void workerless_fixed_trip_is_dropped_warned_and_echoed_to_the_console() throws Exception {
+    void workerless_fixed_trip_is_dropped_and_warned_in_the_file_not_on_the_console() throws Exception {
         Path dir = tmp.resolve("workerless");
         Files.createDirectories(dir);
         Files.copy(SMALL.resolve("EnvConfig.yaml"), dir.resolve("EnvConfig.yaml"));
@@ -408,7 +408,7 @@ class TripExportTest {
             System.setOut(old);
         }
         String console = buf.toString(StandardCharsets.UTF_8);
-        assertTrue(console.contains("[trips] WARN trip_list Fixed trip without a worker is dropped"), console);
+        assertFalse(console.contains("[trips] WARN"), "trip warnings are not printed on the terminal: " + console);
         String file = Files.readString(dir.resolve(ScheduleExporter.TRIP_WARNINGS_FILE), StandardCharsets.UTF_8);
         assertTrue(file.contains("without a worker"), file);
         assertEquals(List.of(), ScheduleExporterTest.schedule(dir.resolve("Schedule.yaml")).get("trip_list"));

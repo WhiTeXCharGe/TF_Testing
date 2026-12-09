@@ -99,9 +99,9 @@ public class ScheduleParser {
     /**
      * Reads {@code trip_list} of the schedule file (root may be {@code schedule:}-wrapped or bare, as for
      * assignment_list), validates it against {@code ctx} and stores the result in {@code sch.tripEntries} /
-     * {@code sch.tripWarnings} (empty when the key is absent). Every warning is printed as {@code [trips] WARN <text>}
-     * and appended to the load log. In strict mode a warning makes this throw InvalidInputDataException (after the
-     * warnings were printed). Validation only: nothing else in {@code sch} is touched.
+     * {@code sch.tripWarnings} (empty when the key is absent). Every warning is appended to the load log as
+     * {@code [trips] WARN <text>} (it is not printed on the terminal). In strict mode a warning makes this throw InvalidInputDataException (after the
+     * warnings were logged). Validation only: nothing else in {@code sch} is touched.
      *
      * <p>Not part of {@link #parseSchedule}: the region ids of the context come from the EnvConfig calendars, which are
      * built from the plan range that parseSchedule reads.
@@ -125,7 +125,6 @@ public class ScheduleParser {
 
     private static void reportTripWarnings(List<String> warnings) {
         for (String w : warnings) {
-            System.out.println("[trips] WARN " + w);
             LoadLog.appendLoadLog("[trips] WARN " + w);
         }
     }
