@@ -13,6 +13,7 @@ built, pushed to `$ACR`, and deployed onto the real `$ACA_APP`. By the end,
 | `POST /runSolver`        | Upload EnvConfig.yaml + Schedule.yaml to Blob, write `status/{runId}.json` = Submitted, create the Batch task (same JSON as Phase 5 Step 8) |
 | `GET /status/:runId`     | Read `status/{runId}.json` from Blob; while the Batch task is running, return the live file from the node instead — see [Phase 8](./Azure-Company-08-Running-Status-Check.md) |
 | `GET /download/:runId`   | Stream `output/{runId}/result_Schedule.yaml` straight from Blob as a file download |
+| `GET /score_progress/:runId` | Stream `output/{runId}/score_progress.txt`, the solver's score log (uploaded by the Batch task when the run has `write_score_files` on, the default); 404 when the run wrote none |
 | `DELETE /run/:runId`     | Terminate the Batch task if still running, delete all blobs for that run |
 | `GET /health`            | Returns `{ok:true}` — smoke test |
 
