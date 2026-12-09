@@ -9,6 +9,7 @@
  *   POST   /runSolver       — env + sched (files) + options → Blob input/ + Batch task
  *   GET    /status/:runId   — Blob status (+ live status from the node, + queuePosition)
  *   GET    /download/:runId — stream output/{runId}/result_Schedule.yaml
+ *   GET    /score_progress/:runId — stream output/{runId}/score_progress.txt (the Timefold score log; 404 when none)
  *   DELETE /run/:runId      — terminate the Batch task + delete input/output/status blobs
  *   GET    /health          — { ok, version, engines: [...] }  ← SchedulerWeb checks `engines`
  *
@@ -144,6 +145,8 @@ function timefoldTaskSpec(runId) {
     resourceFiles: inputResourceFiles(runId),
     outputFiles: [
       outputFile('output/result_Schedule.yaml', `output/${runId}/result_Schedule.yaml`, 'taskSuccess'),
+      // the solver's score log (write_score_files, on by default); uploaded whatever the outcome, no file = nothing
+      outputFile('output/score_progress.txt', `output/${runId}/score_progress.txt`, 'taskCompletion'),
       outputFile(`status/${runId}.json`, `status/${runId}.json`, 'taskCompletion'),
     ],
   };
@@ -388,6 +391,23 @@ app.get('/download/:runId', async (req, res) => {
     (await blob.download()).readableStreamBody.pipe(res);
   } catch (e) {
     console.error('[download]', e);
+    res.status(500).json({ error: String(e.message || e) });
+  }
+});
+
+app.get('/score_progress/:runId', async (req, res) => {
+  const { runId } = req.params;
+  if (!isValidRunId(runId)) return res.status(400).json({ error: 'Invalid runId format' });
+  try {
+    const blob = container.getBlockBlobClient(`output/${runId}/score_progress.txt`);
+    if (!(await blob.exists())) {
+      return res.status(404).json({ error: `No score_progress.txt for run "${runId}"` });
+    }
+    res.setHeader('Content-Disposition', 'attachment; filename="score_progress.txt"');
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    (await blob.download()).readableStreamBody.pipe(res);
+  } catch (e) {
+    console.error('[score_progress]', e);
     res.status(500).json({ error: String(e.message || e) });
   }
 });
