@@ -40,11 +40,13 @@ plan_assist/
 ├─ 02_UpdateSchedule.exe + _internal_update/
 ├─ config/plan_assist.config.txt   settings of both programs (see the comments in the file)
 ├─ common/, 2-2-3..., 2-4..., 2-5..., 2-6..., 3-1..., 3-2..., 3-3..., update_schedule/    the scripts (a copy of weekly_planning)
+├─ Macro/CompareSuOthers.bas   the comparison macro; 02_UpdateSchedule puts it here each time it runs
 ├─ Master/                     first week only: EnvConfig_start.yaml and the skill workbook ("*skill*")
 └─ Work/<YYYYMMDD>/            one folder per week
    ├─ week_status.json         started / ready / submitted / failed, the step, the run id
    ├─ input/                   copies of the two files (01_SU_Others, 02_SeibanList); the originals are never changed
    ├─ steps/                   every file of the tools (01_*, 02_*, 03_*, FlexibleWork, reports, config_2-4.txt, config_2-6.txt, run_info.json)
+   ├─ output/                  made by 02_UpdateSchedule: result_SU_Others.xlsx|.xlsm, the workbook that was written to the real SU_Others
    └─ logs/start_log.txt
 ```
 - **Previous week** = the newest earlier folder of `Work` that has `FlexibleSchedule.yaml` and `EnvConfig.yaml` (part 2 writes them). None:

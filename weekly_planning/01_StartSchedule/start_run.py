@@ -240,7 +240,7 @@ def run_start(settings, su_others, seiban_list, day, log=None, runner=None, subm
                 run_id = json.loads((steps_dir / weeks.RUN_INFO_FILE).read_text(encoding="utf-8")).get("runId")
             except (OSError, ValueError):
                 run_id = None
-            message = f"ソルバーへ送信しました（実行ID: {run_id}）。計算が終わったら 02_UpdateSchedule を実行してください。"
+            message = f"ソルバーへ送信しました（実行ID: {run_id}）。週明けの出社後に 02_UpdateSchedule を実行してください。"
             stage = "submitted"
         else:
             message = "準備だけ行いました（ソルバーへは送信していません）。ソルバーへの入力は steps/03_Schedule.yaml と steps/03_EnvConfig.yaml です。"

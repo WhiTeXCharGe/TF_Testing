@@ -36,7 +36,8 @@ class DeliveredConfig(unittest.TestCase):
 class Params(unittest.TestCase):
     def test_defaults_are_stage2_on_and_one_hour_in_total(self):
         p = api.build_params()
-        self.assertEqual({"stage1_minutes": 45, "stage2_enabled": True, "stage2_minutes": 15, "allow_cut_fixed_trip": False}, p)
+        self.assertEqual({"stage1_minutes": 45, "stage2_enabled": True, "stage2_minutes": 15, "allow_cut_fixed_trip": False,
+                          "write_score_files": True}, p)
         self.assertEqual(60, api.time_budget_minutes(p))
 
     def test_options_win_and_no_stage2_removes_its_time(self):

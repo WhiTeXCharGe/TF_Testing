@@ -2,13 +2,13 @@ Attribute VB_Name = "CompareSuOthers"
 Option Explicit
 
 ' =====================================================================================================
-' CompareSuOthers  -  compare the REWRITTEN SU_Others (step 3-3) with the OLD one (its input)
+' CompareSuOthers  -  compare a NEW SU_Others (the result of 02_UpdateSchedule, or the copy it took before writing) with the OLD one (input\01_SU_Others)
 '
 ' The texts on screen (sheets, button, messages) are Japanese: see JpText below. Keep this file ASCII with CR LF line ends.
 '
 ' Install : Alt+F11 -> File -> Import File -> this .bas   (remove an older "CompareSuOthers" module first)
 '           then run CreateCompareButton once (Alt+F8): it makes the compare sheet with a button.
-' Use     : open the rewritten file, click the button, choose the OLD SU_Others (the input of step 3-3).
+' Use     : open the NEW file, click the button, choose the OLD SU_Others (Work\<date>\input\01_SU_Others).
 '           The task sheet of THIS workbook is the NEW version, the file you choose is the OLD version.
 '
 ' Three sheets are added to THIS workbook (the old file is only read; nothing existing is changed):
@@ -99,8 +99,8 @@ Public Sub CreateCompareButton()
     b.OnAction = "'" & ThisWorkbook.Name & "'!CompareWithOldVersion"
     ' 1. Click the button.
     ws.Range("B5").Value = JpText("~FF11~FF0E~4E0A~306E~30DC~30BF~30F3~3092~62BC~3057~307E~3059~3002")
-    ' 2. Choose the old file (steps\02_SU_Others).
-    ws.Range("B6").Value = JpText("~FF12~FF0E~5909~66F4~524D~306E~30D5~30A1~30A4~30EB~FF08Work ~30D5~30A9~30EB~30C0~5185~306E ~65E5~4ED8 ~2192 steps ~306B~3042~308B 02_SU_Others~FF09~3092~9078~3073~307E~3059~3002")
+    ' 2. Choose the old file (input\01_SU_Others).
+    ws.Range("B6").Value = JpText("~FF12~FF0E~5909~66F4~524D~306E~30D5~30A1~30A4~30EB~FF08Work ~30D5~30A9~30EB~30C0~5185~306E ~65E5~4ED8 ~2192 input ~306B~3042~308B 01_SU_Others~FF09~3092~9078~3073~307E~3059~3002")
     ' 3. Three sheets are added.
     ws.Range("B7").Value = JpText("~FF13~FF0E~3053~306E~30D5~30A1~30A4~30EB~306B~300C~6BD4~8F03_~5909~66F4~524D~300D~300C~6BD4~8F03_~5909~66F4~5F8C~300D~300C~6BD4~8F03_~4E00~89A7~300D~306E3~3064~306E~30B7~30FC~30C8~304C~8FFD~52A0~3055~308C~307E~3059~3002")
     ' Red frame = changed bar, circle = changed row.
@@ -125,9 +125,9 @@ Public Sub CompareWithOldVersion()
     Dim rO As Long, rN As Long, cO As Long, cN As Long, txtOld As String, txtNew As String
     Dim counts(1 To 3) As Long, nSummary As Long
 
-    ' dialog title: Select the file BEFORE the change (02_SU_Others in the steps folder)
+    ' dialog title: Select the file BEFORE the change (01_SU_Others in the input folder)
     oldPath = Application.GetOpenFilename(JpText("Excel ~30D5~30A1~30A4~30EB") & " (*.xlsm;*.xlsx),*.xlsm;*.xlsx", , _
-                                          JpText("~5909~66F4~524D~306E~30D5~30A1~30A4~30EB~3092~9078~3093~3067~304F~3060~3055~3044~FF08steps ~30D5~30A9~30EB~30C0~306E 02_SU_Others~FF09"))
+                                          JpText("~5909~66F4~524D~306E~30D5~30A1~30A4~30EB~3092~9078~3093~3067~304F~3060~3055~3044~FF08input ~30D5~30A9~30EB~30C0~306E 01_SU_Others~FF09"))
     If VarType(oldPath) = vbBoolean Then Exit Sub
     If LCase$(CStr(oldPath)) = LCase$(ThisWorkbook.FullName) Then
         ' Choose the old file, not this one.

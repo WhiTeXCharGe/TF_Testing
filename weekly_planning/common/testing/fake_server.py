@@ -11,6 +11,7 @@ class FakeApi:
         self.uploads = []                 # [{"runId", "files": {field: (filename, bytes)}, "fields": {...}}]
         self.statuses = []                # answers of /status, one per call; the last one repeats
         self.result = b"schedule:\n  result: true\n"
+        self.score_progress = None        # the score log /score_progress hands out (bytes); None = the server has none (404)
         self.refuse_with = None           # e.g. (400, {"error": "..."}) to refuse /runSolver
         self.status_code = 200            # of /status (404 = run not found)
         self.flaky = {}                   # path prefix -> status codes answered first (one per GET), e.g. {"/health": [503, 503]}
@@ -64,6 +65,8 @@ class FakeApi:
                     return self._send(200, status)
                 if self.path.startswith("/download/"):
                     return self._send(200, outer.result, "application/octet-stream")
+                if self.path.startswith("/score_progress/") and outer.score_progress is not None:
+                    return self._send(200, outer.score_progress, "text/plain")
                 self._send(404, {"error": "unknown path"})
 
         self.server = HTTPServer(("127.0.0.1", 0), Handler)

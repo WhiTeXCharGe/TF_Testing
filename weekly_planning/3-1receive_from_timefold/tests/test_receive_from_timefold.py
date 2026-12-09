@@ -84,6 +84,40 @@ class Receive(unittest.TestCase):
         self.assertEqual(srv.result, (self.dir / "04_Schedule.yaml").read_bytes())
         self.assertEqual(self.env.read_bytes(), (self.dir / "04_EnvConfig.yaml").read_bytes())
 
+    def test_the_score_log_of_the_solver_is_saved_next_to_the_result(self):
+        with FakeApi() as srv:
+            srv.statuses = [COMPLETED]
+            srv.score_progress = b"Stage1 | t+ 5s | total=0hard/0medium/-1soft\n"
+            code, out, _ = run(["--run-info", self.info(srv.url), "--yes"])
+        self.assertEqual(0, code)
+        self.assertEqual(srv.score_progress, (self.dir / "score_progress.txt").read_bytes())
+        self.assertIn("score log", out)
+
+    def test_a_server_without_a_score_log_is_fine(self):
+        with FakeApi() as srv:
+            srv.statuses = [COMPLETED]
+            code, _out, _ = run(["--run-info", self.info(srv.url), "--yes"])
+        self.assertEqual(0, code)
+        self.assertTrue((self.dir / "04_Schedule.yaml").is_file())
+        self.assertFalse((self.dir / "score_progress.txt").exists())
+
+    def test_no_download_means_no_score_log_either(self):
+        with FakeApi() as srv:
+            srv.statuses = [COMPLETED]
+            srv.score_progress = b"x\n"
+            run(["--run-info", self.info(srv.url), "--no"])
+        self.assertFalse((self.dir / "score_progress.txt").exists())
+
+    def test_the_python_api_saves_the_score_log_into_the_output_folder(self):
+        steps = self.dir / "steps"
+        with FakeApi() as srv:
+            srv.statuses = [COMPLETED]
+            srv.score_progress = b"log\n"
+            result = rcv.receive_result(Path(self.info(srv.url)), steps, Path(self.config(f"mode = local\nlocal_url = {srv.url}\n")))
+        self.assertEqual("completed", result.status)
+        self.assertEqual(b"log\n", (steps / "score_progress.txt").read_bytes())
+        self.assertTrue((steps / "04_Schedule.yaml").is_file())
+
     def test_finished_asks_and_y_downloads(self):
         with FakeApi() as srv:
             srv.statuses = [COMPLETED]

@@ -6,7 +6,7 @@ stub_solver.py  --  a stand-in for the solver server, to test tools 2-6 / 3-1 an
     python stub_solver.py --make-run <runId> --result <file> [--data-dir <folder>]     (makes a finished run, then ends)
 
 It speaks the same contract as the local MockServer and the API controller on Azure (see common/timefold_api.py):
-    POST /runSolver, GET /status/<runId>, GET /download/<runId>, GET /health
+    POST /runSolver, GET /status/<runId>, GET /download/<runId>, GET /score_progress/<runId>, GET /health
 but it does not solve anything. A run goes Submitted -> Running (stage 1, then stage 2) -> Completed in --seconds seconds
 (--fail: -> Failed instead). The "result" it hands out is --result (a Schedule.yaml of your choice, e.g. an old solved week)
 or, without that option, the Schedule.yaml that was sent. Every run is kept in --data-dir (default: stub_solver_data in the current folder), so the server can be restarted and an old run is still found.
@@ -119,10 +119,15 @@ def make_handler(runs):
             if self.path == "/health":
                 return self._send(200, {"ok": True})
             kind, _, run_id = self.path.lstrip("/").partition("/")
-            if kind not in ("status", "download") or not RUN_ID.match(run_id):
+            if kind not in ("status", "download", "score_progress") or not RUN_ID.match(run_id):
                 return self._send(404, {"error": "unknown path"})
             if not runs.known(run_id):
                 return self._send(404, {"error": f'Run "{run_id}" not found'})
+            if kind == "score_progress":            # a file score_progress.txt in the run folder; none = this solver wrote no log
+                log = runs.dir / run_id / "score_progress.txt"
+                if not log.is_file():
+                    return self._send(404, {"error": f'No score_progress.txt for run "{run_id}"'})
+                return self._send(200, log.read_bytes(), "text/plain")
             status = runs.status(run_id)
             if kind == "status":
                 return self._send(200, status)

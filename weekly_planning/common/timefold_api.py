@@ -33,12 +33,14 @@ RUN_INFO_NAME = "run_info.json"
 
 # Parameters the tool sets unless told otherwise (they go into SolverParams.yaml). Everything else keeps the solver default.
 #   stage 2 on, at most 45 + 15 = 60 minutes in total (the solver default would allow 300 + 60 minutes);
-#   Fixed trips taken from the schedule workbook are not cut away by the solver.
+#   Fixed trips taken from the schedule workbook are not cut away by the solver;
+#   the solver writes its score log (score_progress.txt), which tool 3-1 fetches after the run.
 DEFAULT_PARAMS = {
     "stage1_minutes": 45,
     "stage2_enabled": True,
     "stage2_minutes": 15,
     "allow_cut_fixed_trip": False,
+    "write_score_files": True,
 }
 
 
@@ -146,6 +148,13 @@ def download(conn, run_id):
     if status != 200:
         raise ApiError(f"download failed ({status}): {_json(raw).get('error') or raw[:200]!r}")
     return raw
+
+
+def download_score_progress(conn, run_id):
+    """The score log of the solver (score_progress.txt), or None when the server has none: an older server, or a run
+    that was sent with write_score_files: false. Only a server that cannot be reached raises ApiError."""
+    status, raw = _request(conn, "GET", f"/score_progress/{run_id}", timeout=300, retry=True)
+    return raw if status == 200 else None
 
 
 # ----------------------------------------------------------------------------- solver parameters

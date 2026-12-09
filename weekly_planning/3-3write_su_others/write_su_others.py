@@ -780,9 +780,10 @@ def _run_write(
     dry_run: bool = False,
     verbose: bool = False,
     deleted_path: Path | None = None,
+    output_name: str | None = None,
 ) -> WriteResult:
     src = Path(su_others_path)
-    out = Path(output_dir) / f"{src.stem}_rewritten{src.suffix}"
+    out = Path(output_dir) / (output_name or f"{src.stem}_rewritten{src.suffix}")
     if out.resolve() == src.resolve():
         raise ValueError("the output would overwrite the input")
     from_date_text = ymd(from_date) if from_date else date.today().strftime("%Y/%m/%d")
@@ -990,9 +991,11 @@ def write_su_others(
     previous_flexible_path: Path | None = None,
     previous_env_path: Path | None = None,
     deleted_path: Path | None = None,
+    output_name: str | None = None,
 ) -> WriteResult:
     """Excelへ計画を反映し、出力先と警告・競合数を返す。
-    deleted_path: 02_DeletedItems.yaml of tool 2-4; omitted, it is taken from the folder of flexible_work_path when it is there."""
+    deleted_path: 02_DeletedItems.yaml of tool 2-4; omitted, it is taken from the folder of flexible_work_path when it is there.
+    output_name: file name of the new workbook (with extension); omitted it is <input name>_rewritten<extension>."""
     return _run_write(
         schedule_path,
         env_path,
@@ -1008,6 +1011,7 @@ def write_su_others(
         previous_flexible_path=previous_flexible_path,
         previous_env_path=previous_env_path,
         deleted_path=deleted_path,
+        output_name=output_name,
     )
 
 

@@ -7,6 +7,7 @@ Any command line option replaces the same setting of config.txt for that run.
 
 Input   run_info.json (written by tool 2-6) or a run id
 Output  04_Schedule.yaml, 04_EnvConfig.yaml   (only if you answer Y, or download=yes in config.txt)
+        score_progress.txt, the solver's score log, next to them (when the server has one)
 
   * not finished  -> prints that it is still running (stage and progress) and ends; run it again later, or use --watch
   * finished      -> prints that it is done and asks whether to download:  Y downloads, N ends
@@ -34,6 +35,7 @@ CONFIG_FILE = HERE / tfc.CONFIG_NAME        # the settings of this tool
 
 EXIT_DONE, EXIT_RUNNING, EXIT_FAILED, EXIT_CANCELLED, EXIT_UNREACHABLE, EXIT_ARGS = 0, 1, 2, 3, 4, 5
 TERMINAL = ("Completed", "Failed", "Cancelled")
+SCORE_PROGRESS_NAME = "score_progress.txt"
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,20 @@ def ask_download():
         return input("Download the result? [Y/N] ").strip().lower() in ("y", "yes")
     except EOFError:
         return False
+
+
+def save_score_progress(conn, run_id, folder):
+    """Saves the solver's score log into folder. Returns its path, or None when the server has none or cannot be asked:
+    the log is a help for checking the run, never a reason to lose the result."""
+    try:
+        data = api.download_score_progress(conn, run_id)
+    except api.ApiError:
+        return None
+    if data is None:
+        return None
+    path = Path(folder) / SCORE_PROGRESS_NAME
+    path.write_bytes(data)
+    return path
 
 
 def find_run_record(arg, cfg):
@@ -111,6 +127,7 @@ def receive_result(
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "04_Schedule.yaml").write_bytes(api.download(conn, run_id))
     shutil.copyfile(env_src, output_dir / "04_EnvConfig.yaml")
+    save_score_progress(conn, run_id, output_dir)
     return ReceiveResult(status="completed")
 
 
@@ -204,6 +221,9 @@ def main(argv=None):
     else:
         print("04_EnvConfig.yaml not written: the run record does not point to the EnvConfig that was sent. "
               "Copy 03_EnvConfig.yaml to 04_EnvConfig.yaml.")
+    saved = save_score_progress(conn, run_id, out_dir)
+    if saved:
+        print(f"Saved {saved} (the solver's score log)")
     return EXIT_DONE
 
 

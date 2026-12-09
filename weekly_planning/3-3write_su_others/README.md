@@ -22,13 +22,15 @@ python write_su_others.py --schedule <new FlexibleSchedule.yaml> --env <new EnvC
 Other options: `--sheet`, `--new-module-text`, `--new-module-style-from`, `--no-trips`, `--dry-run`. Reading the workbook takes about 25 seconds. In Excel the changes are far from where the file opens: use the cell list of the report.
 
 ## Python API
-`write_su_others(schedule_path, env_path, su_others_path, output_dir, flexible_work_path, *, sheet="予定表_2026", from_date=None, write_report=False, previous_flexible_path=None, previous_env_path=None, deleted_path=None)` performs the same workbook update without CLI output. It returns a `WriteResult` with the output path, optional report path, warning count, and conflict count. Conflicts raise `WriteConflictError` before writing. `flexible_work_path` may be `None`. If `previous_env_path` is omitted, the current EnvConfig resolves old worker IDs; pass the old EnvConfig if those IDs changed. UpdateSchedule automatically uses StartSchedule's recorded previous run and its EnvConfig (or no previous inputs for the first run). Input, output, or verification failures are raised as exceptions.
+`write_su_others(schedule_path, env_path, su_others_path, output_dir, flexible_work_path, *, sheet="予定表_2026", from_date=None, write_report=False, previous_flexible_path=None, previous_env_path=None, deleted_path=None, output_name=None)` performs the same workbook update without CLI output. It returns a `WriteResult` with the output path, optional report path, warning count, and conflict count. `output_name` sets the file name of the new workbook; without it the name is `<input name>_rewritten<extension>`. UpdateSchedule passes `result_SU_Others<extension>` and the folder `Work/<date>/output`. Conflicts raise `WriteConflictError` before writing. `flexible_work_path` may be `None`. If `previous_env_path` is omitted, the current EnvConfig resolves old worker IDs; pass the old EnvConfig if those IDs changed. UpdateSchedule automatically uses StartSchedule's recorded previous run and its EnvConfig (or no previous inputs for the first run). Input, output, or verification failures are raised as exceptions.
 
 ## Compare old and new (VBA, `vba/CompareSuOthers.bas`)
 A macro for reviewing the result before it replaces the real workbook.
 1. Alt+F11 → File → Import File → `CompareSuOthers.bas` (remove an older copy of the module first), then run `CreateCompareButton` once; save as `.xlsm`.
 2. Open the rewritten file, click the button, choose the old workbook.
 3. Three sheets are added: `比較_変更前` and `比較_変更後` (a red frame around every changed bar, and a first column `変更` with a circle and a filter for the rows that changed) and `比較_一覧` (a list of 追加 / 変更 / 削除 with seiban, worker, dates before and after, and the text).
+
+02_UpdateSchedule puts a copy of `CompareSuOthers.bas` in the `Macro` folder next to the exe each time it runs, so users take it from there.
 
 Everything the macro shows is Japanese. The `.bas` file itself stays ASCII with CR LF line ends.
 

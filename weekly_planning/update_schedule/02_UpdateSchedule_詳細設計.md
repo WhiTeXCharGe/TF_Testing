@@ -40,9 +40,10 @@
 | `Work/YYYYMMDD/steps/02_SU_Others.{xlsx,xlsm}` | ローカル出力 | 結果反映開始時点のSU_Othersコピー |
 | `Work/YYYYMMDD/steps/04_Schedule.yaml`, `steps/04_EnvConfig.yaml` | ローカル出力 | 3-1が取得する結果とEnvConfig |
 | `Work/YYYYMMDD/steps/FlexibleSchedule.yaml` | ローカル出力 | 3-2が抽出した情報。反映済みの場合のみ次週の01が利用 |
-| `Work/YYYYMMDD/steps/02_SU_Others_rewritten.{xlsx,xlsm}` | ローカル出力 | 3-3の反映結果 |
+| `Work/YYYYMMDD/output/result_SU_Others.{xlsx,xlsm}` | ローカル出力 | 3-3の反映結果。利用者が探しやすいよう `steps` ではなく専用の `output` フォルダーに置く |
+| `<exeのフォルダー>/Macro/CompareSuOthers.bas` | ローカル出力 | 比較マクロ。02が起動のたびに `weekly_planning/3-3write_su_others/vba/` からコピーする（同じ内容なら何もしない。置けなくても反映は続行し、警告のみ表示する） |
 | `Work/YYYYMMDD/steps/update_status.json` | ローカル出力 | 02の反映状態。別PCとは共有しない |
-| `Work/YYYYMMDD/history/` | ローカル出力 | 制御された失敗後、再実行前に退避する途中成果物 |
+| `Work/YYYYMMDD/history/` | ローカル出力 | 制御された失敗後、再実行前に退避する途中成果物（`steps` の02の成果物と `output/result_SU_Others.*`） |
 
 `01_SU_Others.{xlsx,xlsm}` は01_StartScheduleが自動計画を開始する時点で作成し、`02_SU_Others.{xlsx,xlsm}` は02_UpdateScheduleが結果反映を開始する時点で作成する。`{xlsx,xlsm}` は元ブックの形式に応じた拡張子を表す。作業用コピーと3-3の反映結果は元ブックと同じ形式とする。両コピーのバイナリ差分は、自動計画実行中にSU_Othersが変更された可能性を検出するために使う。
 
@@ -73,7 +74,7 @@
 4. 制御された失敗後の再実行の場合、ローカル対象回の途中成果物を一意な `history` 配下へ退避する。01の入力、状態ファイル、他回のファイルは退避・上書きしない。退避失敗時は中止してWorkbookStoreに復旧を依頼する。
 5. 反映状態を `in_progress` に更新する。WorkbookStoreでロック中の元Workbookを元の拡張子に対応する `02_SU_Others.{xlsx,xlsm}` に取得し、同じ形式の `01_SU_Others.{xlsx,xlsm}` と全バイト比較する。不一致は自動計画開始後に変更された可能性として警告し、処理は続行する。取得・比較エラーは中止する。
 6. 3-1を1回呼び出し、完了済みなら確認なしで結果を取得する。未完了ならWorkbookStoreでロック解除し、後から再実行できる状態で終了する。
-7. 3-2で `FlexibleSchedule.yaml` を生成し、3-3で入力コピーと同じ拡張子の `02_SU_Others_rewritten.{xlsx,xlsm}` を `steps/` に生成する。レポートは生成しない。既存処理のエラーは中止する。
+7. 3-2で `FlexibleSchedule.yaml` を生成し、3-3で入力コピーと同じ拡張子の `result_SU_Others.{xlsx,xlsm}` を `output/` に生成する。レポートは生成しない。既存処理のエラーは中止する。
 8. WorkbookStoreにより反映結果を選択時の元のファイル名で公開する。既存の元名ファイルを上書きする操作は禁止する。ファイルシステム実装は同じ保存先に一時ファイルを書いてから配置する。SharePoint実装は `upload_file()` で同じ親フォルダーに元名の新しいアイテムを作成し、既存アイテムを上書きしない。ロック中の既存アイテムの内容は更新しない。
 9. 公開成功後、ローカル状態を `applied` に記録し、WorkbookStoreでロック名の旧ファイルを削除してロックを解除する。SharePointでは新規公開したアイテムを残し、リネームしていた旧アイテムを削除する。解除失敗は反映済みの警告とし、再反映しない。
 

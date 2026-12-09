@@ -23,9 +23,10 @@ plan_assist/
 ├─ Master/                    skill workbook and EnvConfig_start.yaml (first week only)
 └─ Work/
    └─ 20261117/               one folder per week, named by the run date
-      ├─ FlexibleSchedule.yaml, EnvConfig.yaml, SU_Others_rewritten.xlsm   (written by part 2; what the next week reads)
+      ├─ FlexibleSchedule.yaml, EnvConfig.yaml   (written by part 2; what the next week reads)
       ├─ week_status.json     where the week stands (started / ready / submitted / failed ...)
-      ├─ input/               copies of the two files the user picked
+      ├─ input/               copies of the two files the user picked (01_SU_Others, 02_SeibanList)
+      ├─ output/              made by part 2: result_SU_Others.xlsx/.xlsm, the workbook that was written to the real SU_Others
       ├─ steps/               every file of the tools: 01_*, 02_*, 03_*, FlexibleWork, run_info.json, configs, reports
       └─ logs/                start_log.txt
 ```

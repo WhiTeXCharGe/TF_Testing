@@ -22,9 +22,11 @@ _INTERMEDIATE_NAMES = (
     "04_Schedule.yaml",
     "04_EnvConfig.yaml",
     "FlexibleSchedule.yaml",
-    "02_SU_Others_rewritten.xlsx",
+    "02_SU_Others_rewritten.xlsx",   # written here by older versions
     "02_SU_Others_rewritten.xlsm",
 )
+RESULT_NAME = "result_SU_Others"     # the reflected workbook: output/result_SU_Others.xlsx|.xlsm
+_RESULT_FILES = (f"{RESULT_NAME}.xlsx", f"{RESULT_NAME}.xlsm")
 
 
 class RunStateError(RuntimeError):
@@ -56,6 +58,18 @@ class RunDirectory:
     @property
     def steps(self) -> Path:
         return self.directory / "steps"
+
+    @property
+    def output(self) -> Path:
+        """対象回の出力フォルダ(反映結果のSU_Othersを置く場所)のパスを返す。"""
+        return self.directory / "output"
+
+    def result_for_suffix(self, suffix: str) -> Path:
+        """指定された拡張子に対応する反映結果のブックのパスを返す。"""
+        normalized_suffix = suffix.casefold()
+        if normalized_suffix not in {".xlsx", ".xlsm"}:
+            raise ValueError(f"Unsupported workbook extension: {suffix}")
+        return self.output / f"{RESULT_NAME}{normalized_suffix}"
 
     @property
     def flexible_work(self) -> Path:
@@ -212,7 +226,7 @@ class UpdateStateStore:
                 names = ", ".join(item.name for item in intermediates)
                 raise StateUnknownError(
                     f"update_status.json is missing while intermediate files exist "
-                    f"in {self.run.steps}: {names}"
+                    f"in {self.run.steps} or {self.run.output}: {names}"
                 )
             return UpdateStatus.READY
         if not path.is_file():
@@ -342,13 +356,10 @@ class UpdateStateStore:
                 temporary_path.unlink(missing_ok=True)
 
     def _intermediate_files(self) -> list[Path]:
-        """steps内にある既知の02途中成果物を名前順で返す。"""
-        files = [
-            self.run.steps / name
-            for name in _INTERMEDIATE_NAMES
-            if (self.run.steps / name).exists()
-            or (self.run.steps / name).is_symlink()
-        ]
+        """steps内とoutput内にある既知の02途中成果物を名前順で返す。"""
+        candidates = [self.run.steps / name for name in _INTERMEDIATE_NAMES]
+        candidates += [self.run.output / name for name in _RESULT_FILES]
+        files = [path for path in candidates if path.exists() or path.is_symlink()]
         return sorted(files, key=lambda path: path.name.casefold())
 
     def _status_temporary_files(self) -> list[Path]:

@@ -36,3 +36,6 @@ __pycache__/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Made by 02_UpdateSchedule next to the exe when it runs from the source folder
+/Macro/

@@ -53,6 +53,13 @@ class Stub(unittest.TestCase):
         api.submit(failing, self.env, self.sched, None, "run_d")
         self.assertEqual("Failed", api.get_status(failing, "run_d")["status"])
 
+    def test_the_score_log_is_handed_out_when_the_run_folder_has_one(self):
+        conn = self.serve()
+        api.submit(conn, self.env, self.sched, None, "run_s")
+        self.assertIsNone(api.download_score_progress(conn, "run_s"))          # none written: 404, not an error
+        (self.root / "runs" / "run_s" / "score_progress.txt").write_bytes(b"Stage1 | t+ 1s\n")
+        self.assertEqual(b"Stage1 | t+ 1s\n", api.download_score_progress(conn, "run_s"))
+
     def test_an_unknown_run_is_not_found_and_a_bad_run_id_gets_a_new_one(self):
         conn = self.serve()
         with self.assertRaises(api.ApiError) as ctx:

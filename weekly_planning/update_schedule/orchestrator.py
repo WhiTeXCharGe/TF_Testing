@@ -9,6 +9,7 @@ from typing import Callable, Literal, Protocol
 
 from common import week_folders
 from update_schedule.paths import ApplicationPaths
+from update_schedule.macro import publish_macro
 from update_schedule.run_state import (
     InvalidStateTransitionError,
     RunDirectory,
@@ -212,6 +213,7 @@ def run_update(
 ) -> UpdateResult:
     """対象回をロックし、既存3-1〜3-3を実行してブックを公開する。"""
     paths.prepare()
+    macro_warning = publish_macro(paths.application_directory)
     run = select_latest_run(paths.work_directory)
     if isinstance(selected_workbook, str) and selected_workbook.casefold().startswith(
         "https://"
@@ -282,7 +284,7 @@ def run_update(
         work_copy = run.steps / f"02_SU_Others{suffix}"
         store.download_locked(lock, work_copy)
         reference_copy = run.workbook_for_suffix(suffix)
-        warnings: list[str] = []
+        warnings: list[str] = [macro_warning] if macro_warning else []
         if not _same_bytes(reference_copy, work_copy):
             warnings.append(
                 f"{reference_copy} と {work_copy} の内容が異なります。"
@@ -351,17 +353,18 @@ def run_update(
         previous_inputs = week_folders.previous_week_inputs(previous) if previous is not None else None
         if previous is not None and previous_inputs is None:
             raise RunStateError(f"Previous flexible schedule inputs are unavailable: {previous}")
+        expected_result = run.result_for_suffix(suffix)
         write_result = tools.write_su_others(
             schedule_path=flexible_schedule,
             env_path=env_path,
             su_others_path=work_copy,
-            output_dir=run.steps,
+            output_dir=run.output,
             flexible_work_path=run.flexible_work,
             write_report=False,
+            output_name=expected_result.name,
             previous_flexible_path=previous_inputs[0] if previous_inputs is not None else None,
             previous_env_path=previous_inputs[1] if previous_inputs is not None else None,
         )
-        expected_result = run.steps / f"02_SU_Others_rewritten{suffix}"
         if Path(write_result.output_path).resolve() != expected_result.resolve():
             raise RunStateError(
                 f"3-3 returned an unexpected workbook path: "

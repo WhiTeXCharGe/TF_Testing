@@ -13,6 +13,7 @@ Needs PyInstaller (python -m pip install pyinstaller) and, because SharePoint li
     weekly_planning/                            Python, libraries, and the scripts the programs run
     Master/                                     where the first-week files go
     Work/                                       one folder per week is made here
+    Macro/CompareSuOthers.bas                   the comparison macro (02_UpdateSchedule also puts it there when it runs)
 
 The scripts are NOT inside the exes: the programs load them from weekly_planning at run time, so a script can be updated
 by replacing its folder, without a new build. What is inside an exe: Python, tkinter and the libraries the scripts import (found by
@@ -180,6 +181,10 @@ def build(out, console, only, allow_missing):
     (target / "Master").mkdir()
     (target / "Master" / "README.txt").write_text(MASTER_README, encoding="utf-8")
     (target / "Work").mkdir()
+    macro = HERE / "3-3write_su_others" / "vba" / "CompareSuOthers.bas"
+    if macro.is_file():
+        (target / "Macro").mkdir()
+        shutil.copy2(macro, target / "Macro" / macro.name)
     shutil.rmtree(work, ignore_errors=True)
 
     size = sum(f.stat().st_size for f in target.rglob("*") if f.is_file()) / 1e6
