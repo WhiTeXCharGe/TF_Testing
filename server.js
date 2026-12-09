@@ -8,6 +8,7 @@
  *   POST /runSolver              — upload EnvConfig.yaml + Schedule.yaml, start solve
  *   GET  /status/:runId          — poll solve progress
  *   GET  /download/:runId        — download output YAML when completed
+ *   GET  /score_progress/:runId  — download the solver's score_progress.txt (404 when the run wrote none)
  *
  * Test-only helpers (Postman / manual testing):
  *   PUT  /status/:runId          — manually set status (simulates Docker writing status)
@@ -348,6 +349,38 @@ app.get('/download/:runId', (req, res) => {
   }
 });
 
+// ── GET /score_progress/:runId ────────────────────────────────────────────────
+//
+// Sends score_progress.txt, the log the solver writes into the output folder when the run has write_score_files
+// switched on (the default). It can be fetched while the run is still going.
+//
+// Response 200: file download (text/plain)
+// Response 400: { error: "..." }   — invalid runId format
+// Response 404: { error: "..." }   — run not found, or it wrote no score_progress.txt
+
+app.get('/score_progress/:runId', (req, res) => {
+  const { runId } = req.params;
+
+  if (!isValidRunId(runId)) {
+    return res.status(400).json({ error: 'Invalid runId format' });
+  }
+
+  try {
+    if (!readStatus(runId)) {
+      return res.status(404).json({ error: `Run "${runId}" not found` });
+    }
+    const file = path.join(OUTPUT_DIR, runId, 'score_progress.txt');
+    if (!fs.existsSync(file)) {
+      return res.status(404).json({ error: `No score_progress.txt for run "${runId}"` });
+    }
+    console.log(`[score_progress] ${runId}`);
+    return res.download(file, 'score_progress.txt');
+  } catch (err) {
+    console.error(`[score_progress] error for ${runId}:`, err);
+    return res.status(500).json({ error: `Download failed: ${err.message}` });
+  }
+});
+
 // ── GET /queue ────────────────────────────────────────────────────────────────
 //
 // Returns the current concurrency state: how many containers are running,
@@ -565,6 +598,7 @@ app.listen(PORT, () => {
   console.log(`  POST http://localhost:${PORT}/runSolver`);
   console.log(`  GET  http://localhost:${PORT}/status/:runId`);
   console.log(`  GET  http://localhost:${PORT}/download/:runId`);
+  console.log(`  GET  http://localhost:${PORT}/score_progress/:runId`);
   console.log(`  GET  http://localhost:${PORT}/queue`);
   console.log('\nTest helpers (Postman only):');
   console.log(`  PUT  http://localhost:${PORT}/status/:runId`);
