@@ -115,10 +115,18 @@ Example `SolverParams.yaml` for a quick check run:
 Any `TF_*` variable of the container is inherited by the solver: `docker run -e TF_STAGE1_MINUTES=10 ...` beats the file.
 The seconds-level keys are the ones to use for very short runs (`stage1_unimproved_seconds: 5` with `stage2_enabled: false`).
 
-A search that stops improving while the hard score is still negative (for example a worker booked on two tasks at once
-that no single move can resolve) is restarted from an empty plan with another random seed: after 180 s without a new best
-score, at most 5 times, within the `stage1_minutes` limit; the best result of all attempts is kept and each restart is
-noted in `score_progress.txt`. `TF_STUCK_RESTART_SECONDS` changes the 180 (0 turns the restart off) and
+Stage 1 runs several searches at once. Timefold's own multi-threaded move evaluation (`moveThreadCount`) is Enterprise only,
+so the searches are independent runs of the same problem: the first starts from the warm start, the others from an empty plan
+with another random seed. The first one that reaches 0 hard stops the others (with `stage1_stop_when_feasible`); otherwise the
+best result of all searches is kept. Without a setting the number is half of the processors, at most 4, and 1 when a random
+seed is set (the winner of a race is not reproducible). `TF_PARALLEL_SEARCHES` sets it (1 = a single search). Memory grows with
+the number of searches (each has its own copy of the plan).
+
+A search that stops improving while the hard score is still negative (for example a worker booked on two tasks at once that no
+single move can resolve) is restarted from an empty plan with another random seed, at most 5 times per search and within the
+`stage1_minutes` limit. The wait is 300 s plus one second per two blocks (a plan with 100 new modules needs longer to show
+progress), at most 1200 s. The best result of all attempts is kept and the progress of the searches (`Stage1.2` ...) and each
+restart are noted in `score_progress.txt`. `TF_STUCK_RESTART_SECONDS` sets the wait (0 turns the restart off) and
 `TF_MAX_STUCK_RESTARTS` the 5.
 
 The trip_list (input, marks, output) is described in the sections "trip_list input", "Trip marks (calendar)", "Stay limits
@@ -130,7 +138,7 @@ Three hard penalties of a block (named constants in `constraints/BlockConstraint
 
 | Constraint | Weight |
 |---|---|
-| underfill (`UNDERFILL_MULT`) | 10 per missing hour |
+| underfill (`UNDERFILL_MULT`) | 1 per missing hour (was 10 until 2026-12-11) |
 | `phase-order` (`TIME_VIOLATION_MULT`) | 100 per day |
 | `block-end-within-window` (`TIME_VIOLATION_MULT`) | 100 per day |
 
@@ -138,10 +146,15 @@ Why: a late block can only be fixed by shortening it and adding a worker. With 1
 costs more (missing hours x 10) than it gains, so both steps were rejected and the search stayed stuck (5-module sample:
 -98 hard for good). With 100 per day it reaches 0 hard in 13 to 30 s on 4 of 5 seeds.
 
-Underfill stays larger than the worker rules (1 per clash day or hour over the cap), so a block is never left completely
-empty: an infeasible plan breaks worker rules first. A late block with few workers may still be partly underfilled, because
-shortening it can cost less than the phase-order violation it removes (for example 3 blocks / 68 hours on the
-`data_generator` sample).
+Underfill was 10 per hour so that an infeasible plan broke worker rules before it left a block empty. At 1 per hour (the
+user's choice of 2026-12-11) a block can be left short of hours instead of breaking a rule that costs more than the missing hours
+(a clash day 5 to 9, a day without a manager 3, a FI/FO conflict 30, a late block 100 per day). Check the blocks with missing
+hours in `final_score.txt` (`block-no-underfill`). Measured on the `data_generator` sample (241 blocks, too few workers,
+3 minutes, one search): underfill 10 left 4 blocks short but 861 days with a worker on two tasks (about -15.7k hard in all);
+underfill 1 leaves 130 blocks short and 57 such days (about -15.5k hard in all). The plan trades staffed hours for fewer
+double bookings. Same sample, seed 42, 3 minutes, one search each (blocks short of hours / days with a worker on two tasks):
+1: 131 / 41; 3: 103 / 328; 5: 76 / 478; 10: 8 / 815. The middle values keep most of the clashes and still leave many blocks
+short, so 1 was kept (2026-12-11).
 
 ## Minimum number of workers
 
@@ -328,12 +341,25 @@ loop plus the `+2` arithmetic (`TripCalendar.tripsOf` returns one shared empty l
 the trip intervals in. A problem-fact stream adds one marker row per (worker, trip region), so a trip without tasks still forms a
 (worker, region) group; it never changes while solving.
 
+## FI and FO days stay free of other work
+
+`emp-trip-day-conflict` (hard, 30 per pair, `RegionConstraints.TRIP_DAY_CONFLICT_W`): a flexible worked day of a worker in a
+region may not be right next to a day of that worker's other work in another region or without a region (a misc task such as
+`misc_other_*`, a Fixed module row, a flexible module of another region). The output trip puts its FI on the day before the
+first worked day and its FO on the day after the last one, and a day of other work cannot hold that mark. Work of the same
+region next to it is part of the same stay and counts as no conflict. 30 is more than a worked day of production (about 10 hours
+at 1 per hour of underfill), so the search prefers another day or another worker, and less than a late block (100 per day). The
+rule reads the pinned rows directly (not through the dummy block 0), so it works before and after construction. A plan that still
+has such a pair loses that trip at export time (`trip_skipped`, see "TripDeriver").
+
 ## TripDeriver (output FI/FO derivation)
 
-`trip/TripDeriver.derive(days, fixedTrips, intervalOf, allowCutFixedTrip)` is a pure class (no solver, no file access; the
+`trip/TripDeriver.derive(days, fixedTrips, intervalOf, allowCutFixedTrip, busyDays)` is a pure class (no solver, no file access; the
 exporter calls it, see "trip_list output" below) that turns the final worked days into the trips of the output `trip_list` (design section 6). It returns
 `DeriveResult(derived, cutFixed, warnings)`; the caller merges `derived` with the Fixed trips it keeps. Input days are
-`WorkedDay(worker, date, region)` (region-less days are never passed in). Per worker, independently; results sorted by worker, start:
+`WorkedDay(worker, date, region, flexible)` (region-less days are never passed in; `flexible` is true for a Flexible module task, false
+for a Fixed row or a misc task) and `BusyDay(worker, date, task)` (every worked day of any kind, region or not).
+Per worker, independently; results sorted by worker, start:
 
 1. Dedupe days. Two regions on one day: the alphabetically smaller wins, warning `region_conflict_day`.
 2. Cut (only if `allowCutFixedTrip`): a Fixed trip with no worked day of its own region strictly inside (`start < day < end`)
@@ -343,10 +369,18 @@ exporter calls it, see "trip_list output" below) that turns the final worked day
 3. Days inside a remaining Fixed window (`start <= day <= end`) belong to that trip and are not derived.
 4. Runs: a new run starts when the region changes, when the off-days between two worked days are `>= max(1, interval)`
    (`gap = next - previous - 1`; interval null/0 count as 1), or when a remaining Fixed trip lies between the two days (barrier).
-5. Each run is a FLEXIBLE trip `first - 1 .. last + 1` (calendar days, weekends count, `description` null, no extras).
+5. Each run that holds at least one flexible day is a FLEXIBLE trip `first - 1 .. last + 1` (calendar days, weekends count,
+   `description` null, no extras). A run made only of Fixed or misc days gets no trip; Fixed or misc days of the same region
+   next to flexible days belong to the run.
 6. Neighbour check in start order over derived and remaining Fixed trips: a trip may start on the previous trip's end date
    (region to region, or right after a Fixed trip) but never before it; otherwise the start moves to that end date and
    `tight_transit` is warned (zero/missing transit days). Fixed trips are never modified.
+7. A derived trip whose FI day or FO day (after step 6) is a busy day of the worker (a misc task, a Fixed row, work of another
+   region, work without a region) is not created: such a mark could not be written into the sheet without hiding the work, and
+   02_UpdateSchedule would stop on the conflict. It is reported as `trip_skipped worker=<w> region=<r> start=<d> end=<d>
+   reason=work_on_fi_day|work_on_fo_day date=<d> task=<id>`; the exporter also prints it on the terminal as `[trips] ERROR ...`
+   and appends it to `load_log.txt` (and `trip_warnings.txt`). A skipped trip no longer pushes its neighbour (the check is repeated).
+   Fixed input trips are copied as they are; a Fixed trip that ends on a day of misc work is the user's own data.
 
 Step 3 also warns, without changing the result: a worked day on the FI or FO day of a remaining Fixed trip, or of another region
 strictly inside it, is reported as `fixed_trip_conflict worker=<w> date=<d> region=<day region> trip_region=<trip region>`. The solver
@@ -365,7 +399,9 @@ per-worker nested form (`- worker: w1`, `trips: [...]`), workers sorted, trips s
 
 - Worked days come from the final assignment list (Fixed rows, Fixed history, newly solved rows): module task -> its fab's region,
   misc task -> its own region from `misc_task_list` (neutral regions per `misc_neutral_regions` and region-less rows are ignored).
-  `TripDeriver` turns them into Flexible trips (`description: ''`); `intervalOf` is the region's `stay_off_interval`.
+  `TripDeriver` turns them into Flexible trips (`description: ''`); `intervalOf` is the region's `stay_off_interval`. Only runs
+  with a Flexible module task get a trip, and a trip whose FI / FO day is a day of other work is skipped (`trip_skipped`, see
+  "TripDeriver").
 - Fixed input trips are copied from the parsed trip unchanged (extra keys and key order kept; the flat form is written nested).
   Fixed trips the parser could not use (malformed, not enforced) are copied too and never cut. With `allow_cut_fixed_trip=true`
   (default) an enforced Fixed trip with no same-region day strictly inside is removed and logged as `cut_fixed_trip`.
@@ -373,7 +409,7 @@ per-worker nested form (`- worker: w1`, `trips: [...]`), workers sorted, trips s
 - `trip_history_days` (N >= 0): derived trips with `end < plan start - N days` are dropped; negative (default) keeps all.
   Fixed entries are never trimmed.
 - `trip_warnings.txt` is written next to the result file only when there is at least one warning (parser warnings, Fixed rows vs.
-  Fixed trips, `cut_fixed_trip`, `tight_transit`, `region_conflict_day`, `fixed_trip_conflict`, workerless Fixed trip). Without
+  Fixed trips, `cut_fixed_trip`, `tight_transit`, `trip_skipped`, `region_conflict_day`, `fixed_trip_conflict`, workerless Fixed trip). Without
   warnings the file is not written and a file of an earlier run is deleted. Under `trip_validation: strict` a trip_list problem
   stops the run before solving; `trip_warnings.txt` then holds those problems and the exit code is 5.
 - `solver_version` (last top-level key of `schedule`) is `SolverConstants.SOLVER_VERSION`, for example
@@ -471,7 +507,7 @@ breaks. Public fallback: a one-constraint provider (via `withConstraintProviderC
 `SolutionManager.update` gives a constraint's score, and a `ConstraintVerifier` assertion gives its match count. That
 route is slow, so it only suits tests.
 
-#### Goldens: proof that the 23 constraints evaluate identically (21 on data with unlimited stay limits)
+#### Goldens: proof that the 23 constraints evaluate identically (21 on data with unlimited stay limits; `emp-trip-day-conflict` and the underfill weight 1 came later)
 
 - `small` and `datagen`: the `initial` sections were byte-identical to 1.35/1.27. The goldens were regenerated afterwards
   in the commit "fix: weigh phase-order and window violations 100 per day" (see "Block weights"): in the `initial`

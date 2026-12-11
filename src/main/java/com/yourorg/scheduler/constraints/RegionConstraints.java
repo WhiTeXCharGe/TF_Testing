@@ -15,7 +15,7 @@ import com.yourorg.scheduler.model.*;
 import static com.yourorg.scheduler.constraints.ConstraintSupport.seatCoveredDays;
 
 /**
- * Region rules: transit gap between regions, maximum stay, annual stay (3 constraints).
+ * Region rules: transit gap between regions, FI/FO days free of other work, maximum stay, annual stay (4 constraints).
  *
  * <p>The transit gap reads worked days only. The two stay limits measure a stay from FI to FO, both included (design
  * section 4.1, decision D14): see {@link #longestStay} and {@link #totalStay}.
@@ -214,6 +214,70 @@ final class RegionConstraints {
                 return Math.max(1, penalty);
             })
             .asConstraint("emp-region-transit-gap");
+    }
+
+    // ------------------------------------------------------------------ FI / FO days stay free of other work
+
+    /**
+     * Hard penalty per pair of adjacent days (same worker) that would put a trip's FI or FO on a day of other work. The
+     * output trip_list gives every run of flexible work in one region an FI on the day before the first day and an FO on
+     * the day after the last day. When the worker works on another task on such a day (a misc task, a Fixed row, a module
+     * of another region, work without a region) the mark cannot be written into the sheet, so the trip is not created
+     * (TripDeriver, {@code trip_skipped}). 30 is more than a worked day of production (about 10 hours at one per hour of
+     * underfill) so that the search prefers another day or another worker, and less than a late block
+     * ({@code BlockConstraints.TIME_VIOLATION_MULT}, 100 per day).
+     */
+    static final int TRIP_DAY_CONFLICT_W = 30;
+
+    /**
+     * Every worked (employee, day) of a staffed seat: the days of the dynamic seats (flexible, trip-closed days dropped)
+     * and the days of the pinned seats (Fixed module rows and misc tasks, with or without a region). {@code pinnedFixed}
+     * tells them apart; {@code region} is null for work that has none. Pinned seats are read directly, not through the
+     * dummy block 0, so before and after construction see the same rows.
+     */
+    private static UniConstraintStream<EmpDayRegion> allWorkRows(ConstraintFactory f) {
+        var flexible = f.forEachIncludingUnassigned(CrewSeat.class)
+            .filter(s -> !s.pinnedFixed && !WorkerRules.isUnassigned(s.employee))
+            .join(BlockDecision.class,
+                Joiners.equal((CrewSeat s) -> s.blockId, (BlockDecision b) -> b.id))
+            .map((CrewSeat s, BlockDecision b) -> {
+                String region = s.regionId();
+                List<EmpDayRegion> rows = new ArrayList<>();
+                for (int dayId : seatCoveredDays(s, b)) {
+                    rows.add(new EmpDayRegion(s.employee, dayId, region, false, s.phaseNum, 0, s.module, s.opId));
+                }
+                return rows;
+            })
+            .flattenLast(rows -> rows);
+        var pinned = f.forEachIncludingUnassigned(CrewSeat.class)
+            .filter(s -> s.pinnedFixed && !WorkerRules.isUnassigned(s.employee))
+            .map(s -> {
+                String region = s.regionId();
+                List<EmpDayRegion> rows = new ArrayList<>();
+                if (s.pinnedWorkDays != null) {
+                    for (int dayId : s.pinnedWorkDays) {
+                        rows.add(new EmpDayRegion(s.employee, dayId, region, true, s.phaseNum, 0, s.module, s.opId));
+                    }
+                }
+                return rows;
+            })
+            .flattenLast(rows -> rows);
+        return flexible.concat(pinned);
+    }
+
+    /**
+     * A flexible day with a region next to a day of other work (another region, or no region). Counted once per pair of
+     * adjacent days. Work of the same region next to it is no conflict: it belongs to the same stay.
+     */
+    Constraint tripDayConflict(ConstraintFactory f) {
+        return allWorkRows(f)
+            .join(allWorkRows(f),
+                Joiners.equal((EmpDayRegion a) -> a.emp.id, (EmpDayRegion b) -> b.emp.id),
+                Joiners.equal((EmpDayRegion a) -> a.dayId + 1, (EmpDayRegion b) -> b.dayId))
+            .filter((a, b) -> ((!a.pinnedFixed && a.region != null) || (!b.pinnedFixed && b.region != null))
+                    && !Objects.equals(a.region, b.region))
+            .penalize(HardMediumSoftScore.ofHard(TRIP_DAY_CONFLICT_W))
+            .asConstraint("emp-trip-day-conflict");
     }
 
     // ------------------------------------------------------------------ stay length (FI -> FO)
@@ -461,8 +525,9 @@ final class RegionConstraints {
      */
     Constraint[] all(ConstraintFactory f) {
         var cal = SolveContext.current().calendars;
-        List<Constraint> out = new ArrayList<>(3);
+        List<Constraint> out = new ArrayList<>(4);
         out.add(regionTransitGap(f));
+        out.add(tripDayConflict(f));
         if (cal.hasFiniteStayMaxOn()) out.add(regionStayMaxOn(f));
         if (cal.hasFiniteAnnualMaxStay()) out.add(regionAnnualStayMax(f));
         return out.toArray(new Constraint[0]);

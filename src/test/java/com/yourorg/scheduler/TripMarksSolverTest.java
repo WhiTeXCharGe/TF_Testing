@@ -69,7 +69,7 @@ class TripMarksSolverTest {
     };
     static final String[][] OTHER_REGION_TRIP = {{"r1", "2026/03/24", "2026/03/27"}};
 
-    static final String INSIDE_UNAVAILABLE = "2026/03/25";
+    static final String INSIDE_UNAVAILABLE = "2026/04/01"; // a day w2 works inside the r1 trip
     static final String MISC_DAY = "2026/03/27";
 
     @TempDir
@@ -204,18 +204,9 @@ class TripMarksSolverTest {
         // (a) + (b)
         assertMarksHonoured(run, TRIPS);
 
-        // (c) work of a trip's own region inside the trip is allowed, and the solver uses it in the r2 trip here
-        // (seed 6; the seed was 3 before the manager rule changed the trajectory). Only the r2 trip is asserted: that the r1 trip also
-        // gets r1 work inside it (e1p2o1 03/31..04/04) is a property of this trajectory, not of the rules.
-        for (String[] t : new String[][] {TRIPS[0]}) {
-            boolean sameRegionInside = false;
-            for (String[] td : workDays(run.output(), WORKER, false)) {
-                if (tripAround(new String[][] {t}, td[1]) != null && t[0].equals(regionOf(fabs, td[0]))) {
-                    sameRegionInside = true;
-                }
-            }
-            assertTrue(sameRegionInside, "expected " + t[0] + " work of w2 inside the trip " + t[1] + ".." + t[2]);
-        }
+        // (c) work of a trip's own region inside the trip is allowed. It is not asserted any more: w2's Fixed rows
+        // (r1 on 03/21..03/24, the misc row on 03/27) now make every r2 day inside the r2 trip a day next to other
+        // work, which emp-trip-day-conflict keeps the search away from.
 
         // (e) the conflicting Fixed rows of w2 are kept unchanged and reported
         List<String> fixedDays = new ArrayList<>();

@@ -248,7 +248,12 @@ class PhaseManagerTest {
         Scenario s = new Scenario().worker("W1", false, "p1o1 p1o2 p2o1").worker("W2", false, "p1o1 p1o2 p2o1")
                 .worker("W3", false, "p1o1 p1o2 p2o1");
         Snapshot r = Characterization.analyze(Characterization.solveSeeded(build(s), STEPS, 42L));
-        assertEquals(ZERO, r.constraints().get("block-no-underfill"), r.score());
+        // underfill costs 1 per missing hour since 2026-12-11 (it was 10): with no manager at all the search may leave
+        // one block-day short (8 h here, the same at 3000 and 30000 steps) instead of paying for it with clash and
+        // manager penalties, but the work is still mostly staffed
+        String underfill = r.constraints().get("block-no-underfill").score();
+        int missing = -Integer.parseInt(underfill.substring(0, underfill.indexOf("hard")));
+        assertTrue(missing <= 16, "at most two block-days short: " + r.score());
         assertTrue(r.constraints().get(RULE).matches() > 0, r.score());
     }
 }

@@ -35,6 +35,7 @@ import com.yourorg.scheduler.trip.DeriveResult;
 import com.yourorg.scheduler.trip.Flexibility;
 import com.yourorg.scheduler.trip.Trip;
 import com.yourorg.scheduler.trip.TripDeriver;
+import com.yourorg.scheduler.trip.BusyDay;
 import com.yourorg.scheduler.trip.WorkedDay;
 
 /**
@@ -170,10 +171,18 @@ class EndToEndTest {
      */
     static void assertDerivedTripsAreConsistent(Map<String, Object> sched, Map<String, String> taskRegion,
                                                 int stayOffInterval) {
+        // the exporter's inputs: flexible days (Flexible rows) with a region, and every worked day as a busy day
         List<WorkedDay> days = new ArrayList<>();
+        List<BusyDay> busy = new ArrayList<>();
+        Map<String, Boolean> fixedRow = new HashMap<>();
+        for (Map<String, Object> a : ScheduleExporterTest.assignments(sched)) {
+            fixedRow.put(a.get("worker") + "|" + a.get("operation_task"), ScheduleExporterTest.isFixed(a));
+        }
         for (Work w : work(sched)) {
+            busy.add(new BusyDay(w.worker(), date(w.date()), w.task()));
             String region = taskRegion.get(w.task());
-            if (region != null) days.add(new WorkedDay(w.worker(), date(w.date()), region));
+            boolean flexible = !Boolean.TRUE.equals(fixedRow.get(w.worker() + "|" + w.task()));
+            if (region != null) days.add(new WorkedDay(w.worker(), date(w.date()), region, flexible));
         }
         List<Trip> fixed = new ArrayList<>();
         Set<String> outFlexible = new TreeSet<>();
@@ -190,7 +199,7 @@ class EndToEndTest {
                 assertTrue(trip.start().isBefore(trip.end()), "start < end: " + t);
             }
         }
-        DeriveResult again = TripDeriver.derive(days, fixed, r -> stayOffInterval, false);
+        DeriveResult again = TripDeriver.derive(days, fixed, r -> stayOffInterval, false, busy);
         Set<String> expected = new TreeSet<>();
         for (Trip t : again.derived()) expected.add(key(t));
         assertEquals(expected, outFlexible, "output Flexible trips differ from a fresh derivation of the output assignments");

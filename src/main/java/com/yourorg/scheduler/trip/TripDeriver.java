@@ -16,9 +16,12 @@ import java.util.function.Function;
  *
  * <p>Per worker: dedupe days; optionally cut Fixed trips with no same-region day strictly inside (section 6.2);
  * drop days inside the remaining Fixed windows; split the rest into runs (region change, off-days
- * {@code >= max(1, interval)}, or a remaining Fixed trip in between); every run becomes a FLEXIBLE trip
- * {@code first - 1 .. last + 1}; finally a trip may start on, but never before, the previous trip's end
- * ({@code tight_transit} warning when it has to be moved).
+ * {@code >= max(1, interval)}, or a remaining Fixed trip in between); every run that holds a flexible day becomes a
+ * FLEXIBLE trip {@code first - 1 .. last + 1} (a run of Fixed or misc days alone gets none; Fixed and misc days of the
+ * same region next to flexible days belong to the run); a trip may start on, but never before, the previous trip's end
+ * ({@code tight_transit} warning when it has to be moved); finally a trip whose FI or FO day is a day on which the
+ * worker works on another task is not created ({@code trip_skipped} warning), because that mark could not be written
+ * into the sheet without hiding the work.
  */
 public final class TripDeriver {
 
@@ -33,6 +36,15 @@ public final class TripDeriver {
      */
     public static DeriveResult derive(List<WorkedDay> days, List<Trip> fixedTrips,
                                       Function<String, Integer> intervalOf, boolean allowCutFixedTrip) {
+        return derive(days, fixedTrips, intervalOf, allowCutFixedTrip, null);
+    }
+
+    /**
+     * @param busyDays every day on which a worker works on any task (null or empty: the FI / FO days are not checked)
+     */
+    public static DeriveResult derive(List<WorkedDay> days, List<Trip> fixedTrips,
+                                      Function<String, Integer> intervalOf, boolean allowCutFixedTrip,
+                                      List<BusyDay> busyDays) {
         List<Trip> derived = new ArrayList<>();
         List<Trip> cutFixed = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
@@ -47,20 +59,32 @@ public final class TripDeriver {
             if (t != null && t.worker() != null) workers.add(t.worker());
         }
 
+        // worker -> date -> first task id; kept in a map so that the lookup per FI / FO day is cheap
+        Map<String, Map<LocalDate, String>> busy = new java.util.HashMap<>();
+        if (busyDays != null) {
+            for (BusyDay b : busyDays) {
+                if (b == null || b.worker() == null || b.date() == null) continue;
+                busy.computeIfAbsent(b.worker(), k -> new TreeMap<>()).putIfAbsent(b.date(), b.task());
+            }
+        }
         for (String worker : workers) {
-            deriveWorker(worker, dayList, fixedList, intervalOf, allowCutFixedTrip, derived, cutFixed, warnings);
+            deriveWorker(worker, dayList, fixedList, intervalOf, allowCutFixedTrip,
+                    busy.getOrDefault(worker, Map.of()), derived, cutFixed, warnings);
         }
         return new DeriveResult(derived, cutFixed, warnings);
     }
 
     private static void deriveWorker(String worker, List<WorkedDay> allDays, List<Trip> allFixed,
                                      Function<String, Integer> intervalOf, boolean allowCut,
+                                     Map<LocalDate, String> busy,
                                      List<Trip> derivedOut, List<Trip> cutOut, List<String> warnings) {
         // 0. dedupe; two regions on one day -> the alphabetically smaller region wins
         TreeMap<LocalDate, String> dayRegion = new TreeMap<>();
+        TreeSet<LocalDate> flexibleDays = new TreeSet<>();
         TreeSet<LocalDate> conflictWarned = new TreeSet<>();
         for (WorkedDay d : allDays) {
             if (d == null || !worker.equals(d.worker()) || d.date() == null || d.region() == null) continue;
+            if (d.flexible()) flexibleDays.add(d.date());
             String old = dayRegion.get(d.date());
             if (old == null) {
                 dayRegion.put(d.date(), d.region());
@@ -120,6 +144,7 @@ public final class TripDeriver {
             String region = free.get(i).getValue();
             LocalDate first = free.get(i).getKey();
             LocalDate last = first;
+            boolean flexible = flexibleDays.contains(first);
             int j = i + 1;
             while (j < free.size()) {
                 LocalDate next = free.get(j).getKey();
@@ -128,22 +153,54 @@ public final class TripDeriver {
                 if (gap >= interval(intervalOf, region)) break;
                 if (barrierBetween(remaining, last, next)) break;
                 last = next;
+                if (flexibleDays.contains(next)) flexible = true;
                 j++;
             }
-            items.add(new Item(first.minusDays(1), last.plusDays(1), region, true));
+            // a run of Fixed / misc days alone gets no trip: the FIFO part follows the flexible modules
+            if (flexible) items.add(new Item(first.minusDays(1), last.plusDays(1), region, true));
             i = j;
         }
 
-        // 5. neighbour check over derived + remaining Fixed trips in start order (Fixed first on equal start)
-        items.sort(Comparator.<Item, LocalDate>comparing(it -> it.start)
-                .thenComparing(it -> it.derived ? 1 : 0).thenComparing(it -> it.end));
-        LocalDate prevEnd = null;
-        for (Item it : items) {
-            if (it.derived && prevEnd != null && it.start.isBefore(prevEnd)) {
-                it.start = prevEnd;
-                warnings.add("tight_transit worker=" + worker + " region=" + it.region + " start=" + it.start);
+        // 5. neighbour check over derived + remaining Fixed trips in start order (Fixed first on equal start), then
+        // drop the derived trips whose FI or FO day is a day of other work; a dropped trip no longer pushes its
+        // neighbour, so the check is repeated until nothing is dropped
+        while (true) {
+            for (Item it : items) it.start = it.originalStart;
+            items.sort(Comparator.<Item, LocalDate>comparing(it -> it.start)
+                    .thenComparing(it -> it.derived ? 1 : 0).thenComparing(it -> it.end));
+            List<String> pass = new ArrayList<>();
+            LocalDate prevEnd = null;
+            for (Item it : items) {
+                if (it.derived && prevEnd != null && it.start.isBefore(prevEnd)) {
+                    it.start = prevEnd;
+                    pass.add("tight_transit worker=" + worker + " region=" + it.region + " start=" + it.start);
+                }
+                if (prevEnd == null || it.end.isAfter(prevEnd)) prevEnd = it.end;
             }
-            if (prevEnd == null || it.end.isAfter(prevEnd)) prevEnd = it.end;
+            Item dropped = null;
+            String why = null;
+            for (Item it : items) {
+                if (!it.derived || busy.isEmpty()) continue;
+                String task;
+                if (busy.containsKey(it.start)) {
+                    task = busy.get(it.start);
+                    why = "reason=work_on_fi_day date=" + it.start + " task=" + task;
+                } else if (busy.containsKey(it.end)) {
+                    task = busy.get(it.end);
+                    why = "reason=work_on_fo_day date=" + it.end + " task=" + task;
+                } else {
+                    continue;
+                }
+                dropped = it;
+                break;
+            }
+            if (dropped == null) {
+                warnings.addAll(pass);
+                break;
+            }
+            warnings.add("trip_skipped worker=" + worker + " region=" + dropped.region + " start=" + dropped.start
+                    + " end=" + dropped.end + " " + why);
+            items.remove(dropped);
         }
         items.sort(Comparator.<Item, LocalDate>comparing(it -> it.start).thenComparing(it -> it.end));
         for (Item it : items) {
@@ -176,12 +233,14 @@ public final class TripDeriver {
 
     private static final class Item {
         LocalDate start;
+        final LocalDate originalStart;
         final LocalDate end;
         final String region;
         final boolean derived;
 
         Item(LocalDate start, LocalDate end, String region, boolean derived) {
             this.start = start;
+            this.originalStart = start;
             this.end = end;
             this.region = region;
             this.derived = derived;

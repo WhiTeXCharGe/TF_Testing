@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -30,6 +31,7 @@ import com.yourorg.scheduler.model.SinglePassPlan;
 class MiscRegionTest {
 
     static final String TRANSIT = "emp-region-transit-gap";
+    static final String TRIP_DAY = "emp-trip-day-conflict";
     static final LocalDate DAY0 = LocalDate.of(2027, 1, 11);
     static final ConstraintTotal ZERO = new ConstraintTotal("0hard/0medium/0soft", 0);
 
@@ -234,5 +236,111 @@ class MiscRegionTest {
         String diff = Characterization.diff(golden, initial);
         assertFalse(diff.isEmpty(), "an r_other misc row that counts must change the small fixture totals");
         System.out.println("[MiscRegionTest] empty neutral list changes the small fixture initial totals:\n" + diff);
+    }
+
+    // ------------------------------------------------------------------ FI / FO days stay free of other work
+
+    private static ConstraintTotal tripDay(SinglePassPlan p) {
+        return Characterization.initialTotals(p).get(TRIP_DAY);
+    }
+
+    @Test
+    void flexible_work_right_after_misc_work_is_a_conflict() throws Exception {
+        // misc without a region on day 5, flexible r1 from day 6: the FI of the r1 trip would be day 5
+        ConstraintTotal t = tripDay(scenario("next-to-misc", "", 1, 6));
+        assertEquals(1, t.matches(), t.toString());
+        assertEquals("-30hard/0medium/0soft", t.score());
+
+        // the default neutral r_other misc counts the same
+        assertEquals("-30hard/0medium/0soft", tripDay(scenario("next-to-rother", "    region: r_other", 1, 6)).score());
+
+        // a free day between the misc work and the flexible work: no conflict
+        assertEquals(ZERO, tripDay(scenario("one-day-between", "", 1, 7)));
+    }
+
+    @Test
+    void misc_work_of_the_same_region_is_part_of_the_stay() throws Exception {
+        // misc in r1 on day 5, flexible r1 from day 6: one stay, nothing to keep free
+        assertEquals(ZERO, tripDay(scenario("same-region", "    region: r1", 1, 6)));
+        // misc in r2, flexible r1 next to it: another region next to the flexible work
+        assertEquals("-30hard/0medium/0soft", tripDay(scenario("other-region", "    region: r2", 1, 6)).score());
+    }
+
+    @Test
+    void flexible_work_right_before_misc_work_is_a_conflict_too() throws Exception {
+        // the flexible task ends on day 9 + ... here: flexible from day 0 for 5 days ends on day 4, misc on day 5
+        ConstraintTotal t = tripDay(scenario("before-misc", "", 1, 0));
+        assertEquals(1, t.matches(), t.toString());
+        assertEquals("-30hard/0medium/0soft", t.score());
+    }
+
+    @Test
+    void copy_of_a_plan_has_its_own_entities_with_the_same_values() throws Exception {
+        SinglePassPlan p = scenario("copy", "", 1, 6);
+        SinglePassPlan c = com.yourorg.scheduler.build.PlanBuilder.copyPlan(p);
+        assertEquals(p.blocks.size(), c.blocks.size());
+        assertEquals(p.seats.size(), c.seats.size());
+        for (int i = 0; i < p.seats.size(); i++) {
+            CrewSeat a = p.seats.get(i), b = c.seats.get(i);
+            assertTrue(a != b);
+            assertEquals(a.id, b.id);
+            assertEquals(a.blockId, b.blockId);
+            assertEquals(a.pinnedFixed, b.pinnedFixed);
+            assertEquals(a.regionIdx, b.regionIdx);
+            assertTrue(a.employee == b.employee);
+            assertEquals(a.pinnedWorkDays, b.pinnedWorkDays);
+            assertEquals(a.getCandidateEmployees(), b.getCandidateEmployees());
+        }
+        for (int i = 0; i < p.blocks.size(); i++) {
+            assertTrue(p.blocks.get(i) != c.blocks.get(i));
+            assertEquals(p.blocks.get(i).startDay, c.blocks.get(i).startDay);
+            assertEquals(p.blocks.get(i).requiredHours, c.blocks.get(i).requiredHours);
+        }
+        // changing the copy leaves the original alone, and both score the same
+        c.blocks.get(c.blocks.size() - 1).startDay = null;
+        assertTrue(p.blocks.get(p.blocks.size() - 1).startDay != null);
+        assertTrue(p.employees == c.employees);
+    }
+
+    /** Exports the warm-start plan of a scenario; returns {stdout, trip_list of the result, trip_warnings.txt or ""}. */
+    @SuppressWarnings("unchecked")
+    private Object[] exportScenario(String name, String miscRegionLine, int flexStartDay) throws Exception {
+        SinglePassPlan p = scenario(name, miscRegionLine, 1, flexStartDay);
+        Path dir = tmp.resolve(name);
+        java.io.PrintStream old = System.out;
+        java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(buf, true, java.nio.charset.StandardCharsets.UTF_8));
+        try {
+            com.yourorg.scheduler.export.ScheduleExporter.overwriteScheduleWithAssignments(p, DAY0,
+                    dir.resolve("Schedule.yaml").toString(), dir.resolve("EnvConfig.yaml").toString());
+        } finally {
+            System.setOut(old);
+        }
+        Map<String, Object> out = new org.yaml.snakeyaml.Yaml().load(Files.readString(dir.resolve("Schedule.yaml")));
+        Map<String, Object> sched = (Map<String, Object>) out.getOrDefault("schedule", out);
+        Path warn = dir.resolve(com.yourorg.scheduler.export.ScheduleExporter.TRIP_WARNINGS_FILE);
+        return new Object[] {buf.toString(java.nio.charset.StandardCharsets.UTF_8), sched.get("trip_list"),
+                Files.exists(warn) ? Files.readString(warn) : ""};
+    }
+
+    @Test
+    void no_fi_is_written_on_the_day_of_a_neutral_misc_task() throws Exception {
+        // the reported case: misc work (neutral r_other) on day 5, flexible r1 work from day 6: FI would be day 5
+        Object[] r = exportScenario("export-next", "    region: r_other", 6);
+        assertEquals(List.of(), r[1], "no trip, so no FI on the misc day");
+        assertTrue(String.valueOf(r[0]).contains("[trips] ERROR trip_skipped worker=W region=r1"), String.valueOf(r[0]));
+        assertTrue(String.valueOf(r[0]).contains("work_on_fi_day date=2027-01-16 task=misc_1"), String.valueOf(r[0]));
+        assertTrue(String.valueOf(r[2]).contains("trip_skipped worker=W"), String.valueOf(r[2]));
+
+        // one free day between: the trip is written, FI on day 6
+        Object[] ok = exportScenario("export-gap", "    region: r_other", 7);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> list = (List<Map<String, Object>>) ok[1];
+        assertEquals(1, list.size(), String.valueOf(list));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> trips = (List<Map<String, Object>>) list.get(0).get("trips");
+        assertEquals(1, trips.size());
+        assertEquals(date(6), trips.get(0).get("start_date"));
+        assertEquals(date(12), trips.get(0).get("end_date"));
     }
 }

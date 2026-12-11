@@ -564,6 +564,47 @@ public class PlanBuilder {
     // ---------------- Warm start vs. value ranges (Timefold 2.x) ----------------
 
     /**
+     * A copy of the plan whose entities (blocks and seats) are new objects with the same field values, so that two
+     * searches can plan the same problem at the same time. Problem facts (days, employees) and the values inside the
+     * entities (lists, maps, employees) are shared: nothing of them is changed while solving. Copies every non-static
+     * field by reflection, so a field added to an entity later is carried over without a change here.
+     */
+    public static SinglePassPlan copyPlan(SinglePassPlan plan) {
+        if (plan == null) return null;
+        SinglePassPlan copy = new SinglePassPlan();
+        copy.days = plan.days;
+        copy.employees = plan.employees;
+        copy.blocks = plan.blocks == null ? null : copyEntities(plan.blocks, BlockDecision::new);
+        copy.seats = plan.seats == null ? null : copyEntities(plan.seats, CrewSeat::new);
+        copy.setScore(plan.getScore());
+        return copy;
+    }
+
+    private static <T> List<T> copyEntities(List<T> source, java.util.function.Supplier<T> factory) {
+        List<T> out = new ArrayList<>(source.size());
+        for (T e : source) {
+            if (e == null) {
+                out.add(null);
+                continue;
+            }
+            T c = factory.get();
+            for (Class<?> k = e.getClass(); k != null && k != Object.class; k = k.getSuperclass()) {
+                for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                    try {
+                        f.setAccessible(true);
+                        f.set(c, f.get(e));
+                    } catch (ReflectiveOperationException ex) {
+                        throw new IllegalStateException("cannot copy field " + f + " of " + k.getName(), ex);
+                    }
+                }
+            }
+            out.add(c);
+        }
+        return out;
+    }
+
+    /**
      * Back to an empty plan for a restart of the search: the variables of every block of the model and the employee of
      * every seat that is not a Fixed row are cleared, so the construction heuristic fills them again. Fixed seats keep
      * their worker. The solver was started on this object, so it holds the last state of that search.

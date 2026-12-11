@@ -16,6 +16,7 @@ import com.yourorg.scheduler.model.*;
 import com.yourorg.scheduler.trip.DeriveResult;
 import com.yourorg.scheduler.trip.Flexibility;
 import com.yourorg.scheduler.trip.Trip;
+import com.yourorg.scheduler.trip.BusyDay;
 import com.yourorg.scheduler.trip.TripDeriver;
 import com.yourorg.scheduler.trip.TripEntry;
 import com.yourorg.scheduler.trip.TripWriter;
@@ -394,6 +395,7 @@ public class ScheduleExporter {
 
         // ---- operation_task id -> region: module task = its fab's region; misc task = its own non-neutral region
         Map<String,String> taskRegion = new HashMap<>();
+        Set<String> miscIds = new HashSet<>();
         for (Map<String,Object> wf : (List<Map<String,Object>>) sched.getOrDefault("workflow_task_list", List.of())) {
             String region = ctx.calendars.regionOfFab(String.valueOf(wf.get("fab")));
             if (region == null) continue;
@@ -409,18 +411,24 @@ public class ScheduleExporter {
                 if (!(o instanceof Map)) continue;
                 Map<?,?> mt = (Map<?,?>) o;
                 String id = YamlFiles.safeStr(mt.get("id"));
+                if (!id.isBlank()) miscIds.add(id);
                 String region = YamlFiles.safeStr(mt.get("region")).trim();
                 if (id.isBlank() || region.isBlank() || ctx.miscNeutralRegions.contains(region)) continue;
                 taskRegion.putIfAbsent(id, region);
             }
         }
 
-        // ---- worked days of the final assignment list (rows without a region are not worked days for a trip)
+        // ---- worked days of the final assignment list (rows without a region are not worked days for a trip, but
+        // they are busy days: no FI / FO may be put on them). A day is "flexible" when it belongs to a Flexible module
+        // task; Fixed rows and misc tasks only stretch a run that has a flexible day.
         List<WorkedDay> days = new ArrayList<>();
+        List<BusyDay> busy = new ArrayList<>();
         for (Map<String,Object> a : assignments) {
             if (a == null || a.get("worker") == null) continue;
-            String region = taskRegion.get(String.valueOf(a.get("operation_task")));
-            if (region == null) continue;
+            String task = String.valueOf(a.get("operation_task"));
+            String region = taskRegion.get(task);
+            boolean flexible = !"fixed".equalsIgnoreCase(String.valueOf(a.getOrDefault("plan_flexibility", "Flexible")))
+                    && !miscIds.contains(task);
             String worker = String.valueOf(a.get("worker")).trim();
             String wdKey = a.containsKey("work_date_lsit") ? "work_date_lsit" : "work_date_list";
             Object wdl = a.get(wdKey);
@@ -430,9 +438,9 @@ public class ScheduleExporter {
                 Map<?,?> item = (Map<?,?>) o;
                 if (item.get("hour") instanceof Number && ((Number) item.get("hour")).doubleValue() <= 0) continue;
                 try {
-                    days.add(new WorkedDay(worker,
-                            planStart.plusDays(YamlFiles.dayIdFromDate(planStart, String.valueOf(item.get("date")))),
-                            region));
+                    LocalDate date = planStart.plusDays(YamlFiles.dayIdFromDate(planStart, String.valueOf(item.get("date"))));
+                    busy.add(new BusyDay(worker, date, task));
+                    if (region != null) days.add(new WorkedDay(worker, date, region, flexible));
                 } catch (java.time.format.DateTimeParseException e) {
                     // defensive net, normally unreachable (earlier loops already throw on an unreadable date): an
                     // unreadable date is not a worked day, but say so instead of dropping it silently
@@ -461,8 +469,16 @@ public class ScheduleExporter {
         }
 
         DeriveResult derived = TripDeriver.derive(days, enforced,
-                region -> ctx.calendars.regionStayOffInterval.get(region), ctx.allowCutFixedTrip);
+                region -> ctx.calendars.regionStayOffInterval.get(region), ctx.allowCutFixedTrip, busy);
         warnings.addAll(derived.warnings());
+        // a trip that could not be created is an error to look at: terminal, load_log.txt and trip_warnings.txt
+        for (String w : derived.warnings()) {
+            if (w.startsWith("trip_skipped")) {
+                String line = "[trips] ERROR " + w + " (no FI/FO is written for this trip)";
+                System.out.println(line);
+                com.yourorg.scheduler.io.LoadLog.appendLoadLog(line);
+            }
+        }
         Set<Trip> cut = Collections.newSetFromMap(new IdentityHashMap<>());
         cut.addAll(derived.cutFixed());
         List<TripEntry> kept = new ArrayList<>();

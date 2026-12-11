@@ -5,7 +5,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -170,12 +174,16 @@ public final class TwoStageRunner {
         return rr;
     }
 
-    // ---------------- Stage 1 with restarts ----------------
+    // ---------------- Stage 1: parallel searches, each with cold restarts ----------------
 
-    /** Seconds without a new best score, while the hard score is still negative, before stage 1 restarts cold. */
-    static final int STUCK_RESTART_SECONDS = 180;
-    /** At most this many cold restarts in one stage 1. */
+    /** Base of the seconds without a new best score, while the hard score is still negative, before a search restarts cold. */
+    static final int STUCK_RESTART_SECONDS = 300;
+    /** The base grows by one second per two blocks (a plan with 100 new modules needs longer to show progress), up to this. */
+    static final int MAX_STUCK_RESTART_SECONDS = 1200;
+    /** At most this many cold restarts per search. */
     static final int MAX_STUCK_RESTARTS = 5;
+    /** Without TF_PARALLEL_SEARCHES: half of the processors, at most this many searches at once. */
+    static final int MAX_AUTO_PARALLEL_SEARCHES = 4;
 
     private static int intEnv(String name, int fallback) {
         try {
@@ -186,32 +194,137 @@ public final class TwoStageRunner {
         }
     }
 
-    private static SolverFactory<SinglePassPlan> stage1Factory(TimerConfig timer, int attempt) {
+    /**
+     * Number of searches that run at the same time in stage 1. Timefold's own multi-threaded move evaluation
+     * ({@code moveThreadCount}) is Enterprise only, so the searches are independent runs of the same problem: the first
+     * from the warm start, the others from an empty plan with another seed; the best result wins and the first one that
+     * reaches 0 hard stops the others (when stage 1 stops on feasibility). TF_PARALLEL_SEARCHES sets it (1 = one search
+     * as before); without it: half of the processors, at most {@link #MAX_AUTO_PARALLEL_SEARCHES}, and 1 when a random
+     * seed is set (which is meant to give the same result every time; which search wins first is a race).
+     */
+    static int parallelSearches(TimerConfig timer) {
+        int forced = intEnv("TF_PARALLEL_SEARCHES", 0);
+        if (forced >= 1) return Math.min(forced, 16);
+        if (timer.seed() != null) return 1;
+        return Math.max(1, Math.min(MAX_AUTO_PARALLEL_SEARCHES, Runtime.getRuntime().availableProcessors() / 2));
+    }
+
+    /** Milliseconds without a new best score (hard still negative) before a search restarts cold; 0 = never. */
+    static long stuckRestartMillis(SinglePassPlan p) {
+        int forced = intEnv("TF_STUCK_RESTART_SECONDS", -1);
+        if (forced >= 0) return forced * 1000L;
+        int blocks = (p == null || p.blocks == null) ? 0 : p.blocks.size();
+        return Math.min(MAX_STUCK_RESTART_SECONDS, STUCK_RESTART_SECONDS + blocks / 2) * 1000L;
+    }
+
+    private static SolverFactory<SinglePassPlan> stage1Factory(TimerConfig timer, int seedOffset) {
         return SolverFactories.build(
                 new Class<?>[]{ BlockDecision.class, CrewSeat.class },
                 timer.stage1Minutes(), timer.stage1UnimprovedSeconds(),
                 timer.stage1StopWhenFeasible() ? "0hard/*medium/*soft" : null,
-                timer.seed() == null ? null : timer.seed() + attempt);
+                timer.seed() == null ? null : timer.seed() + seedOffset);
     }
 
+    /** Writes to score_progress.txt from several searches one at a time, and only for a score that beats all searches. */
+    private static final class ProgressGate {
+        private HardMediumSoftScore best;
+
+        synchronized boolean improves(HardMediumSoftScore s) {
+            if (best != null && s.compareTo(best) <= 0) return false;
+            best = s;
+            return true;
+        }
+    }
+
+    private static final Object PROGRESS_LOCK = new Object();
+
     /**
-     * Stage 1: the normal search; when it makes no progress for {@link #STUCK_RESTART_SECONDS} seconds while the plan
-     * still breaks a hard rule (a worker on two tasks at once, over the daily cap, a block short of hours), it is
-     * stopped and started again from an empty plan with another random seed. The start plan can be a deep local optimum
-     * (every single move of a seat or block makes it worse: late acceptance, annealing, tabu and ruin-and-recreate all
-     * stayed on it), while an empty start reached 0 hard in about two minutes on the same data. The best result of all
-     * attempts is returned. The restart rules are read from the environment: TF_STUCK_RESTART_SECONDS (0 turns the
-     * restart off) and TF_MAX_STUCK_RESTARTS.
+     * Stage 1: the normal search. The plan can be a deep local optimum (every single move of a seat or block makes it
+     * worse: late acceptance, annealing, tabu and ruin-and-recreate all stayed on it), while an empty start reached 0
+     * hard in about two minutes on the same data. So several searches run at once (see {@link #parallelSearches}), and
+     * each of them, when it makes no progress for {@link #stuckRestartMillis} while the plan still breaks a hard rule
+     * (a worker on two tasks at once, over the daily cap, a block short of hours), is stopped and started again from an
+     * empty plan with another seed. The best result of all searches and attempts is returned. Environment:
+     * TF_PARALLEL_SEARCHES, TF_STUCK_RESTART_SECONDS (0 turns the restart off) and TF_MAX_STUCK_RESTARTS.
      */
     static SinglePassPlan solveStage1(SinglePassPlan p, TimerConfig timer, SolverFactory<SinglePassPlan> first) {
-        final long stuckMs = intEnv("TF_STUCK_RESTART_SECONDS", STUCK_RESTART_SECONDS) * 1000L;
+        final long stuckMs = stuckRestartMillis(p);
         final int maxRestarts = intEnv("TF_MAX_STUCK_RESTARTS", MAX_STUCK_RESTARTS);
-        final long budgetMs = timer.stage1Minutes() * 60_000L;
         final long t0 = System.currentTimeMillis();
+        final int n = parallelSearches(timer);
+        final AtomicBoolean stopAll = new AtomicBoolean(false);
+        if (n <= 1) {
+            return runSearch(0, null, p, timer, first, stuckMs, maxRestarts, t0, stopAll);
+        }
+
+        String startNote = n + " searches at once: search 1 from the warm start, the others from an empty plan"
+                + " (restart after " + (stuckMs / 1000) + " s without a new best score)";
+        System.out.println("Stage1 " + startNote);
+        appendScoreProgressNote(startNote);
+
+        // the cold plans are copied before any search starts: search 1 may reset the original later
+        List<SinglePassPlan> starts = new ArrayList<>();
+        starts.add(p);
+        for (int w = 1; w < n; w++) {
+            SinglePassPlan copy = PlanBuilder.copyPlan(p);
+            PlanBuilder.resetForColdStart(copy);
+            starts.add(copy);
+        }
+        ProgressGate gate = new ProgressGate();
+        ExecutorService pool = Executors.newFixedThreadPool(n, r -> {
+            Thread t = new Thread(r, "stage1-search");
+            t.setDaemon(true);
+            return t;
+        });
+        List<Future<SinglePassPlan>> futures = new ArrayList<>();
+        for (int w = 0; w < n; w++) {
+            final int worker = w;
+            futures.add(pool.submit(() -> {
+                SolverFactory<SinglePassPlan> factory = worker == 0 ? first : stage1Factory(timer, worker * 100);
+                SinglePassPlan r = runSearch(worker, gate, starts.get(worker), timer, factory, stuckMs, maxRestarts,
+                        t0, stopAll);
+                if (timer.stage1StopWhenFeasible() && r.getScore() != null && r.getScore().hardScore() == 0) {
+                    stopAll.set(true);
+                }
+                return r;
+            }));
+        }
+        pool.shutdown();
+
+        SinglePassPlan best = null;
+        Exception failure = null;
+        for (int w = 0; w < n; w++) {
+            try {
+                SinglePassPlan r = futures.get(w).get();
+                if (best == null || r.getScore().compareTo(best.getScore()) > 0) {
+                    best = r;
+                    System.out.println("Stage1 search " + (w + 1) + " best so far: " + r.getScore());
+                }
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                stopAll.set(true);
+                failure = ex;
+            } catch (java.util.concurrent.ExecutionException ex) {
+                System.err.println("Stage1 search " + (w + 1) + " failed: " + ex.getCause());
+                if (failure == null) failure = ex;
+            }
+        }
+        if (best == null) {
+            throw new IllegalStateException("every stage 1 search failed", failure);
+        }
+        return best;
+    }
+
+    /** One search of stage 1 with its cold restarts; {@code gate} is null when it is the only search. */
+    private static SinglePassPlan runSearch(int worker, ProgressGate gate, SinglePassPlan p, TimerConfig timer,
+                                            SolverFactory<SinglePassPlan> first, long stuckMs, int maxRestarts,
+                                            long t0, AtomicBoolean stopAll) {
+        final long budgetMs = timer.stage1Minutes() * 60_000L;
+        final String label = gate == null ? "Stage1" : "Stage1." + (worker + 1);
 
         SinglePassPlan best = null;
         for (int attempt = 0; ; attempt++) {
-            SolverFactory<SinglePassPlan> factory = attempt == 0 ? first : stage1Factory(timer, attempt);
+            SolverFactory<SinglePassPlan> factory = attempt == 0 ? first : stage1Factory(timer, worker * 100 + attempt);
             Solver<SinglePassPlan> solver = factory.buildSolver();
             ConstraintBreakdown breakdown = ConstraintBreakdown.of(factory);
             final long attemptStart = System.currentTimeMillis();
@@ -225,8 +338,11 @@ public final class TwoStageRunner {
                 HardMediumSoftScore score = (HardMediumSoftScore) event.getNewBestScore();
                 lastImprovement.set(System.currentTimeMillis());
                 hardBroken.set(score.hardScore() < 0);
-                appendScoreProgress("Stage1", System.currentTimeMillis() - t0, score, breakdown,
-                        event.getNewBestSolution());
+                if (gate != null && !gate.improves(score)) return;
+                synchronized (PROGRESS_LOCK) {
+                    appendScoreProgress(label, System.currentTimeMillis() - t0, score, breakdown,
+                            event.getNewBestSolution());
+                }
             });
             ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "stage1-watchdog");
@@ -238,10 +354,12 @@ public final class TwoStageRunner {
                 boolean stuck = canRestart && hardBroken.get()
                         && now - lastImprovement.get() >= stuckMs
                         && budgetMs - (now - t0) >= stuckMs; // enough time left to make a restart worth it
-                if (stuck) {
+                if (stopAll.get()) {
+                    solver.terminateEarly(); // another search reached 0 hard
+                } else if (stuck) {
                     restart.set(true);
                     solver.terminateEarly();
-                } else if (attemptNo > 0 && now - t0 >= budgetMs) {
+                } else if ((attemptNo > 0 || gate != null) && now - t0 >= budgetMs) {
                     solver.terminateEarly(); // the stage 1 time limit counts for all attempts together
                 }
             }, 2, 2, TimeUnit.SECONDS);
@@ -253,13 +371,15 @@ public final class TwoStageRunner {
                 watchdog.shutdownNow();
             }
             if (best == null || result.getScore().compareTo(best.getScore()) > 0) best = result;
-            if (!restart.get()) return best;
+            if (!restart.get() || stopAll.get()) return best;
 
-            String note = "restart " + (attempt + 1) + ": no new best score for " + (stuckMs / 1000)
+            String note = label + " restart " + (attempt + 1) + ": no new best score for " + (stuckMs / 1000)
                     + " s with " + result.getScore() + ", starting again from an empty plan (best so far "
                     + best.getScore() + ")";
-            System.out.println("Stage1 " + note);
-            appendScoreProgressNote(note);
+            System.out.println(note);
+            synchronized (PROGRESS_LOCK) {
+                appendScoreProgressNote(note);
+            }
             PlanBuilder.resetForColdStart(p);
         }
     }

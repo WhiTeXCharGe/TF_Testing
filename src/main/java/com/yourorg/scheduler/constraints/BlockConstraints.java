@@ -77,16 +77,19 @@ final class BlockConstraints {
     }
     // ---------- Production from staffed seats ----------
     /**
-     * Hard penalty per missing hour of production. Kept larger than the worker rules (1 per clash day / hour over the cap)
-     * so that, when a plan cannot be made feasible, the solver still staffs every block and breaks worker rules
-     * instead of leaving blocks empty.
+     * Hard penalty per missing hour of production. It was 10 (so that an impossible plan was still staffed rather than
+     * left empty); at the user's request (2026-12-11) it is 1 per hour. The other hard rules are not rescaled: a block
+     * that is late costs {@link #TIME_VIOLATION_MULT} per day, a worker on two tasks 1 per clash day plus the hours over
+     * the daily cap, a day without a manager {@link #NO_MANAGER_W}. With 1 per hour a plan that cannot satisfy every
+     * rule may leave a block short of hours instead of breaking one of them, so check the unstaffed blocks of a result.
      */
-    static final int UNDERFILL_MULT = 10;
+    static final int UNDERFILL_MULT = 1;
     /**
-     * Hard penalty per day of a phase-order or window violation: 10 times the underfill weight, about one working day
-     * of hours. A late block can only be fixed by shortening it AND adding a worker. Shortening alone leaves hours
-     * missing, which costs hours x UNDERFILL_MULT; with a day weighing only 1 the solver never took that step and
-     * stayed on the violation for good (5-module sample: stuck at -98 hard, 0 hard in 13 to 30 s with this ratio).
+     * Hard penalty per day of a phase-order or window violation: about one working day of hours (it was 10 times the
+     * underfill weight of 10; the underfill weight is 1 now and this stays 100). A late block can only be fixed by
+     * shortening it AND adding a worker. Shortening alone leaves hours missing, which costs hours x UNDERFILL_MULT; with
+     * a day weighing only 1 the solver never took that step and stayed on the violation for good (5-module sample:
+     * stuck at -98 hard, 0 hard in 13 to 30 s with this ratio).
      * See Timefold_WeightFinding5Modules20261023.md.
      */
     static final int TIME_VIOLATION_MULT = 100;
@@ -205,8 +208,8 @@ final class BlockConstraints {
      * Hard penalty per day of a phase without a manager. As a medium rule the manager was given up whenever it was in
      * the way and plans came out without one; as a hard rule a plan without one is not feasible. The weight is low on
      * purpose: a day of two tasks for one worker costs 5 to 9 (1 for the clash plus the hours over the daily cap) and an
-     * hour of an unfilled block {@link #UNDERFILL_MULT}, so when there are too few managers the solver still staffs
-     * every block and double-books a worker to cover days only when that covers more phase days than the clash costs.
+     * hour of an unfilled block {@link #UNDERFILL_MULT}, so when there are too few managers the solver double-books a
+     * worker to cover days only when that covers more phase days than the clash costs.
      * Measured on a real sample (6 months, 5 modules): 3 reaches hard 0 in under two minutes, 1 and 2 stayed at
      * -2 to -4 hard after six minutes, 5 took about the same time as 3.
      */

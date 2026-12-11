@@ -227,25 +227,20 @@ class TripExportTest {
 
     @Test
     void history_days_trims_old_trips() throws Exception {
-        // w3 works r2 on 03/05 and 03/06 (Fixed history) -> derived r2 trip 03/04..03/07; plan start is 03/23
-        Run all = solveAndExport(prepare(tmp.resolve("all"), OLD_ROW, null), true, -1);
-        assertTrue(tripsOf(all, "w3").stream().anyMatch(t -> "2026/03/04".equals(t.get("start_date"))
-                && "2026/03/07".equals(t.get("end_date")) && "r2".equals(t.get("region"))
-                && "Flexible".equals(t.get("plan_flexibility"))), "history trip present: " + tripsOf(all, "w3"));
-
-        // 03/07 is 16 days before the plan start: N = 20 keeps it, N = 16 keeps it (end < start - N is false)
-        for (int n : new int[] {20, 16}) {
-            Run keep = solveAndExport(prepare(tmp.resolve("keep" + n), OLD_ROW, null), true, n);
-            assertTrue(tripsOf(keep, "w3").stream().anyMatch(t -> "2026/03/04".equals(t.get("start_date"))),
-                    "N=" + n + ": " + tripsOf(keep, "w3"));
+        // w3 works r2 on 03/05 and 03/06 (Fixed history); plan start is 03/23. A run of Fixed days alone gets no trip,
+        // whatever trip_history_days says (the FIFO part follows the Flexible modules)
+        for (int n : new int[] {-1, 20, 0}) {
+            Run run = solveAndExport(prepare(tmp.resolve("hist" + n), OLD_ROW, null), true, n);
+            assertTrue(tripsOf(run, "w3").stream().noneMatch(t -> "2026/03/04".equals(t.get("start_date"))),
+                    "N=" + n + ": no trip from Fixed history alone: " + tripsOf(run, "w3"));
         }
-        // N = 15 and N = 0 drop it, the recent trips stay
-        for (int n : new int[] {15, 0}) {
-            Run trimmed = solveAndExport(prepare(tmp.resolve("trim" + n), OLD_ROW, null), true, n);
-            assertTrue(tripsOf(trimmed, "w3").stream().noneMatch(t -> "2026/03/04".equals(t.get("start_date"))),
-                    "N=" + n + ": " + tripsOf(trimmed, "w3"));
-            assertFalse(tripList(trimmed).isEmpty(), "recent trips are kept");
-        }
+        // the trim itself, on a derived trip that ends 16 days before the plan start: N = 16 keeps it, N = 15 drops it
+        LocalDate planStart = LocalDate.of(2026, 3, 23);
+        Trip old = new Trip("w3", LocalDate.of(2026, 3, 4), LocalDate.of(2026, 3, 7), "r2",
+                Flexibility.FLEXIBLE, null, Map.of());
+        assertEquals(1, TripWriter.toYaml(List.of(), List.of(old), 16, planStart).size());
+        assertEquals(0, TripWriter.toYaml(List.of(), List.of(old), 15, planStart).size());
+        assertEquals(1, TripWriter.toYaml(List.of(), List.of(old), -1, planStart).size());
     }
 
     // ------------------------------------------------------------------ derived trips without an input trip_list
@@ -274,11 +269,11 @@ class TripExportTest {
             }
         }
 
-        // w1's Fixed history 03/20..03/22 (r1) gives FI on 03/19
-        assertTrue(tripsOf(run, "w1").stream().anyMatch(t -> "2026/03/19".equals(t.get("start_date"))
-                && "r1".equals(t.get("region"))), "w1: " + tripsOf(run, "w1"));
+        // w1's Fixed history 03/20..03/22 (r1) alone gives no trip (no FI on 03/19): the FIFO part follows the flexible modules
+        assertTrue(tripsOf(run, "w1").stream().noneMatch(t -> "2026/03/19".equals(t.get("start_date"))),
+                "w1: " + tripsOf(run, "w1"));
 
-        // every worked day of the final assignment_list lies strictly inside a trip of its region. The 50-step plan
+        // every flexible worked day of the final assignment_list lies strictly inside a trip of its region. The 50-step plan
         // is not feasible (w1 hops regions without the transit gap), the deriver reports that as region_conflict_day /
         // tight_transit; workers named in such a warning are not checked (their trips are moved on purpose).
         String log = Files.exists(run.warningsFile()) ? Files.readString(run.warningsFile(), StandardCharsets.UTF_8) : "";
@@ -286,7 +281,8 @@ class TripExportTest {
         int checked = 0;
         for (String worker : workers) {
             if (log.contains("worker=" + worker + " ")) continue;
-            for (String[] td : TripMarksSolverTest.workDays(run.sched(), worker, null)) {
+            // only the solved (Flexible) rows: Fixed history rows get no trip of their own
+            for (String[] td : TripMarksSolverTest.workDays(run.sched(), worker, false)) {
                 String region = TripMarksSolverTest.regionOf(fabs, td[0]);
                 if (region == null) continue;
                 checked++;
@@ -375,13 +371,10 @@ class TripExportTest {
     }
 
     @Test
-    void misc_row_with_its_own_region_counts_as_a_worked_day() throws Exception {
+    void misc_row_with_its_own_region_alone_gets_no_trip() throws Exception {
+        // a misc task is a worked day of its region, but a run of misc days without a Flexible module gets no FI / FO
         Run run = exportOnly(tmp.resolve("own"), "r1", true);
-        List<Map<String, Object>> trips = tripsOf(run, "w2");
-        assertEquals(1, trips.size(), String.valueOf(trips));
-        assertEquals("2026/03/26", trips.get(0).get("start_date"));
-        assertEquals("2026/03/28", trips.get(0).get("end_date"));
-        assertEquals("r1", trips.get(0).get("region"));
+        assertEquals(List.of(), tripsOf(run, "w2"));
     }
 
     @Test

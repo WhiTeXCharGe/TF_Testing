@@ -55,6 +55,10 @@
         "score": "0hard/0medium/0soft",
         "matches": 0
       },
+      "emp-trip-day-conflict": {
+        "score": "0hard/0medium/0soft",
+        "matches": 0
+      },
       "phase-manager-every-day": {
         "score": "0hard/0medium/0soft",
         "matches": 0
@@ -112,31 +116,31 @@
   "seeded_run": {
     "step_limit": 2000,
     "seed": 42,
-    "score": "-202105hard/-462928medium/-234166soft",
+    "score": "-28228hard/-520736medium/-194988soft",
     "constraints": {
       "block-end-within-window": {
-        "score": "-300hard/0medium/0soft",
-        "matches": 1
+        "score": "0hard/0medium/0soft",
+        "matches": 0
       },
       "block-hours-in-allowed": {
         "score": "0hard/0medium/0soft",
         "matches": 0
       },
       "block-min-workers": {
-        "score": "0hard/-460000medium/0soft",
-        "matches": 33
+        "score": "0hard/-520000medium/0soft",
+        "matches": 38
       },
       "block-min-workers-overfill": {
-        "score": "0hard/-2928medium/0soft",
-        "matches": 29
+        "score": "0hard/-736medium/0soft",
+        "matches": 14
       },
       "block-no-underfill": {
-        "score": "-160140hard/0medium/0soft",
-        "matches": 145
+        "score": "-27954hard/0medium/0soft",
+        "matches": 187
       },
       "block-overfill-at-most-one-day": {
-        "score": "-544hard/0medium/0soft",
-        "matches": 20
+        "score": "-60hard/0medium/0soft",
+        "matches": 2
       },
       "block-recommend-headcount-range": {
         "score": "0hard/0medium/0soft",
@@ -147,12 +151,12 @@
         "matches": 0
       },
       "emp-monthly-overtime-limit": {
-        "score": "-2046hard/0medium/0soft",
-        "matches": 68
+        "score": "-18hard/0medium/0soft",
+        "matches": 4
       },
       "emp-one-task-per-day": {
-        "score": "-641hard/0medium/0soft",
-        "matches": 485
+        "score": "-18hard/0medium/0soft",
+        "matches": 18
       },
       "emp-region-annual-stay-max": {
         "score": "0hard/0medium/0soft",
@@ -163,59 +167,63 @@
         "matches": 0
       },
       "emp-region-transit-gap": {
-        "score": "-81hard/0medium/0soft",
-        "matches": 51
+        "score": "0hard/0medium/0soft",
+        "matches": 0
+      },
+      "emp-trip-day-conflict": {
+        "score": "0hard/0medium/0soft",
+        "matches": 0
       },
       "phase-manager-every-day": {
-        "score": "-105hard/0medium/0soft",
-        "matches": 35
+        "score": "0hard/0medium/0soft",
+        "matches": 0
       },
       "phase-order": {
-        "score": "-32100hard/0medium/0soft",
-        "matches": 81
+        "score": "0hard/0medium/0soft",
+        "matches": 0
       },
       "prefer-regular-over-spot": {
-        "score": "0hard/0medium/-4360soft",
-        "matches": 109
+        "score": "0hard/0medium/-3680soft",
+        "matches": 92
       },
       "seat-daily-cap-12h": {
-        "score": "-6148hard/0medium/0soft",
-        "matches": 485
+        "score": "-178hard/0medium/0soft",
+        "matches": 18
       },
       "soft-affinity-penalty": {
         "score": "0hard/0medium/-10soft",
-        "matches": 461
+        "matches": 437
       },
       "soft-affinity-reward": {
-        "score": "0hard/0medium/760soft",
-        "matches": 461
+        "score": "0hard/0medium/850soft",
+        "matches": 437
       },
       "soft-balance-block-avg-skill": {
-        "score": "0hard/0medium/-97449soft",
-        "matches": 229
+        "score": "0hard/0medium/-71381soft",
+        "matches": 232
       },
       "soft-balance-total-hours": {
-        "score": "0hard/0medium/-27374soft",
+        "score": "0hard/0medium/-11832soft",
         "matches": 80
       },
       "soft-earlier-start": {
-        "score": "0hard/0medium/-1995soft",
+        "score": "0hard/0medium/-1477soft",
         "matches": 241
       },
       "soft-encourage-skill-variety": {
-        "score": "0hard/0medium/-528soft",
-        "matches": 126
+        "score": "0hard/0medium/-513soft",
+        "matches": 135
       },
       "soft-fab-preference": {
-        "score": "0hard/0medium/4930soft",
-        "matches": 568
+        "score": "0hard/0medium/5080soft",
+        "matches": 553
       },
       "soft-minimize-region-transitions": {
-        "score": "0hard/0medium/-6220soft",
-        "matches": 1244
+        "score": "0hard/0medium/-4825soft",
+        "matches": 965
       },
       "soft-smaller-hours": {
-        "score": "0hard/0medium/-101920soft",
+        "score": "0hard/0medium/-107200soft",
         "matches": 241
       }
     }

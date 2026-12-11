@@ -54,6 +54,11 @@ import com.yourorg.scheduler.model.SinglePassPlan;
  * {@code emp-region-stay-max-on} and {@code emp-region-annual-stay-max} are no longer registered and were removed from
  * its {@code initial} section (21 constraint ids instead of 23). Both entries had 0 matches and score 0, so the total
  * and every other entry are unchanged.
+ *
+ * <p>{@code small-1.27.json} and {@code datagen-1.27.json} were regenerated on 2026-12-11 for two intended changes: the
+ * underfill weight went from 10 to 1 per missing hour (every {@code block-no-underfill} entry, and the search that follows
+ * it), and the new rule {@code emp-trip-day-conflict} (hard, 30 per pair of adjacent days: a flexible day next to other
+ * work in another region or without one) is listed in both. {@code real-1.27.json} was not regenerated.
  */
 class CharacterizationTest {
 

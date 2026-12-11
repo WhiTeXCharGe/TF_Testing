@@ -22,6 +22,7 @@ import com.yourorg.scheduler.trip.DeriveResult;
 import com.yourorg.scheduler.trip.Flexibility;
 import com.yourorg.scheduler.trip.Trip;
 import com.yourorg.scheduler.trip.TripDeriver;
+import com.yourorg.scheduler.trip.BusyDay;
 import com.yourorg.scheduler.trip.WorkedDay;
 
 /** Output trip derivation (design section 6): runs, FI/FO, barrier, cut, neighbour check. */
@@ -414,5 +415,110 @@ class TripDeriverTest {
         DeriveResult other = run(List.of(wd("w2", "2026-09-01", "r2"), wd("w1", "2026-08-31", "r2")),
                 List.of(f), I3, false);
         assertTrue(other.warnings().isEmpty(), other.warnings().toString());
+    }
+
+    // ------------------------------------------------------------------ flexible-only trips and busy FI/FO days
+
+    private static WorkedDay fixedDay(String w, String date, String region) {
+        return new WorkedDay(w, LocalDate.parse(date), region, false);
+    }
+
+    private static BusyDay busy(String w, String date, String task) {
+        return new BusyDay(w, LocalDate.parse(date), task);
+    }
+
+    @Test
+    void a_run_of_fixed_or_misc_days_alone_gets_no_trip() {
+        DeriveResult r = TripDeriver.derive(List.of(fixedDay("w1", "2026-09-03", "r1"), fixedDay("w1", "2026-09-04", "r1")),
+                List.of(), I3, true, null);
+        assertTrue(r.derived().isEmpty());
+        assertTrue(r.warnings().isEmpty());
+    }
+
+    @Test
+    void fixed_days_of_the_same_region_next_to_flexible_days_belong_to_the_trip() {
+        // fixed 3rd, flexible 4th and 5th, all r1: one trip 2nd..6th
+        DeriveResult r = TripDeriver.derive(List.of(fixedDay("w1", "2026-09-03", "r1"), wd("w1", "2026-09-04", "r1"),
+                wd("w1", "2026-09-05", "r1")), List.of(), I3, true, null);
+        assertEquals(1, r.derived().size());
+        assertTrip(r.derived().get(0), "w1", "2026-09-02", "2026-09-06", "r1");
+    }
+
+    @Test
+    void a_fixed_run_of_another_region_next_to_a_flexible_run_makes_no_trip_of_its_own() {
+        // fixed r2 on the 3rd; flexible r1 on the 10th: only the r1 trip
+        DeriveResult r = TripDeriver.derive(List.of(fixedDay("w1", "2026-09-03", "r2"), wd("w1", "2026-09-10", "r1")),
+                List.of(), I3, true, null);
+        assertEquals(1, r.derived().size());
+        assertTrip(r.derived().get(0), "w1", "2026-09-09", "2026-09-11", "r1");
+    }
+
+    @Test
+    void work_on_the_fi_day_skips_the_trip_and_says_why() {
+        // the case of w266: a Fixed misc task on the 8th, flexible work from the 9th: FI would be the 8th
+        List<WorkedDay> days = List.of(wd("w1", "2027-01-09", "r1"), wd("w1", "2027-01-11", "r1"),
+                wd("w1", "2027-01-12", "r1"), wd("w1", "2027-01-13", "r1"));
+        List<BusyDay> busy = List.of(busy("w1", "2027-01-08", "misc_other_1622"), busy("w1", "2027-01-09", "e1p1o1"),
+                busy("w1", "2027-01-11", "e1p1o1"), busy("w1", "2027-01-12", "e1p1o1"), busy("w1", "2027-01-13", "e1p1o1"));
+        DeriveResult r = TripDeriver.derive(days, List.of(), I3, true, busy);
+        assertTrue(r.derived().isEmpty(), r.derived().toString());
+        assertEquals(1, r.warnings().size(), r.warnings().toString());
+        String w = r.warnings().get(0);
+        assertTrue(w.startsWith("trip_skipped worker=w1 region=r1 start=2027-01-08 end=2027-01-14"), w);
+        assertTrue(w.contains("reason=work_on_fi_day date=2027-01-08 task=misc_other_1622"), w);
+    }
+
+    @Test
+    void work_on_the_fo_day_skips_the_trip() {
+        DeriveResult r = TripDeriver.derive(List.of(wd("w1", "2026-09-03", "r1")), List.of(), I3, true,
+                List.of(busy("w1", "2026-09-03", "t1"), busy("w1", "2026-09-04", "misc_1")));
+        assertTrue(r.derived().isEmpty());
+        assertTrue(r.warnings().get(0).contains("reason=work_on_fo_day date=2026-09-04 task=misc_1"), r.warnings().toString());
+    }
+
+    @Test
+    void the_fo_of_a_fixed_trip_with_misc_work_on_that_day_skips_the_next_trip() {
+        // second case of the report: Fixed r_other trip ends on the 27th, misc work goes on until the 27th, the
+        // flexible r21 work starts on the 28th: its FI would be the 27th
+        Trip f = fixed("w1", "2026-12-29", "2027-01-27", "r_other");
+        List<WorkedDay> days = List.of(wd("w1", "2027-01-28", "r21"), wd("w1", "2027-01-29", "r21"));
+        List<BusyDay> busy = List.of(busy("w1", "2027-01-27", "misc_other_1147"), busy("w1", "2027-01-28", "e2p2o1"),
+                busy("w1", "2027-01-29", "e2p2o1"));
+        DeriveResult r = TripDeriver.derive(days, List.of(f), I3, false, busy);
+        assertTrue(r.derived().isEmpty(), r.derived().toString());
+        assertTrue(r.warnings().stream().anyMatch(x -> x.startsWith("trip_skipped worker=w1 region=r21")
+                && x.contains("work_on_fi_day date=2027-01-27 task=misc_other_1147")), r.warnings().toString());
+    }
+
+    @Test
+    void busy_days_elsewhere_and_other_workers_do_not_matter() {
+        DeriveResult r = TripDeriver.derive(List.of(wd("w1", "2026-09-03", "r1")), List.of(), I3, true,
+                List.of(busy("w1", "2026-09-03", "t1"), busy("w1", "2026-09-10", "misc_1"), busy("w2", "2026-09-02", "t2"),
+                        busy("w2", "2026-09-04", "t2")));
+        assertEquals(1, r.derived().size());
+        assertTrip(r.derived().get(0), "w1", "2026-09-02", "2026-09-04", "r1");
+        assertTrue(r.warnings().isEmpty());
+    }
+
+    @Test
+    void a_shared_fo_fi_day_without_work_is_kept() {
+        // r1 work on the 3rd, r2 work on the 5th: FO of the first and FI of the second are both the 4th, nobody works then
+        List<WorkedDay> days = List.of(wd("w1", "2026-09-03", "r1"), wd("w1", "2026-09-05", "r2"));
+        List<BusyDay> busy = List.of(busy("w1", "2026-09-03", "a"), busy("w1", "2026-09-05", "b"));
+        DeriveResult r = TripDeriver.derive(days, List.of(), I3, true, busy);
+        assertEquals(2, r.derived().size());
+        assertTrip(r.derived().get(0), "w1", "2026-09-02", "2026-09-04", "r1");
+        assertTrip(r.derived().get(1), "w1", "2026-09-04", "2026-09-06", "r2");
+        assertTrue(r.warnings().isEmpty());
+    }
+
+    @Test
+    void two_regions_on_adjacent_days_leave_no_trip_for_either() {
+        // r1 on the 3rd and r2 on the 4th: FO of r1 is the 4th and FI of r2 is the 3rd, both days of work
+        List<WorkedDay> days = List.of(wd("w1", "2026-09-03", "r1"), wd("w1", "2026-09-04", "r2"));
+        List<BusyDay> busy = List.of(busy("w1", "2026-09-03", "a"), busy("w1", "2026-09-04", "b"));
+        DeriveResult r = TripDeriver.derive(days, List.of(), I3, true, busy);
+        assertTrue(r.derived().isEmpty(), r.derived().toString());
+        assertEquals(2, r.warnings().stream().filter(x -> x.startsWith("trip_skipped")).count(), r.warnings().toString());
     }
 }
