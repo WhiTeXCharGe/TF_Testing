@@ -37,6 +37,7 @@ final class SoftConstraints {
 
     Constraint preferSmallerHours(ConstraintFactory f) {
         return f.forEach(BlockDecision.class)
+            .filter(b -> b.id != 0) // the dummy block of the Fixed rows is not a task
             .penalize(HardMediumSoftScore.ONE_SOFT, b -> SMALLER_HOURS_W * b.chosenHours())
             .asConstraint("soft-smaller-hours");
     }
@@ -50,7 +51,7 @@ final class SoftConstraints {
     Constraint preferEarlierStart(ConstraintFactory f) {
         return f.forEach(BlockDecision.class)
                 // only consider blocks that actually have a startDay
-                .filter(b -> b.startDay != null)
+                .filter(b -> b.startDay != null && b.id != 0)
                 .penalize(HardMediumSoftScore.ONE_SOFT, b -> {
                     // delay relative to earliest allowed day in the window
                     int delay = b.startDay - b.windowStart;

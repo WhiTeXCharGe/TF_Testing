@@ -39,6 +39,13 @@ public class BlockDecision {
     public int recommendMinHeads;
     public int recommendMaxHeads;
 
+    /** Longest length {@link #days} may take; 0 = no narrower than the window (see PlanBuilder). */
+    public int maxDays = 0;
+
+    public int maxDaysValue() {
+        return maxDays > 0 ? maxDays : Math.max(1, windowEnd - windowStart + 1);
+    }
+
     public int fixedAssignedHoursActual = 0;
     /** Fixed workers of this block's task: worker id -> the days they work. They count towards {@link #minHeads}. */
     public Map<String, Set<Integer>> fixedDaysByWorker = Map.of();
@@ -108,8 +115,7 @@ public class BlockDecision {
     }
     @ValueRangeProvider(id = "vrDaysWithinWindow")
     public ValueRange<Integer> vrDaysWithinWindow() {
-        int maxLen = Math.max(1, windowEnd - windowStart + 1);
-        return ValueRangeFactory.createIntValueRange(1, maxLen + 1);
+        return ValueRangeFactory.createIntValueRange(1, maxDaysValue() + 1);
     }
 
     //  discrete list value range for hours (8,10,12, …)
@@ -152,8 +158,12 @@ public class BlockDecision {
                 : allowed.stream().mapToInt(Integer::intValue).min().orElse(8);
     }
 
+    /**
+     * The dummy block of the Fixed rows (id 0) never moves. It used to be movable: every change of it made the score
+     * re-check every Fixed seat, which are joined to it, for no possible gain.
+     */
     @PlanningPin
     public boolean isPinned() {
-        return false;
+        return id == 0;
     }
 }

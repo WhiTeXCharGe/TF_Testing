@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -53,12 +52,11 @@ class TripMarksSolverTest {
     static final Path SMALL_FIXTURE = CharacterizationTest.SMALL_FIXTURE;
     static final int STEPS = 300;
     /**
-     * Not 42: the scenario preconditions below depend on the seeded search trajectory. When phase-order and
-     * block-end-within-window were re-weighted to 100 per day (task 20) the trajectory of seed 42 changed and no
-     * longer put w2 on r2 work inside the r2 trip, at 300, 500, 1000 or 2000 steps (nor did seeds 1, 2, 7 at 1000 steps).
-     * Seed 3 satisfies every precondition at 300, 1000, 1500 and 2000 steps; 300 keeps the class at about 6 s.
+     * Not 42: the scenario preconditions below depend on the seeded search trajectory, and a change of the search (move
+     * selectors, block ranges) moves it. Seed 3 satisfies every precondition with the
+     * current search; pick another the same way (or move OTHER_REGION_TRIP to days w2 works r2) if one stops holding.
      */
-    static final long SEED = 6L;
+    static final long SEED = 3L;
 
     static final String WORKER = "w2";
 
@@ -67,7 +65,7 @@ class TripMarksSolverTest {
             {"r2", "2026/03/23", "2026/03/27"},
             {"r1", "2026/03/30", "2026/04/05"},
     };
-    static final String[][] OTHER_REGION_TRIP = {{"r1", "2026/03/24", "2026/03/27"}};
+    static final String[][] OTHER_REGION_TRIP = {{"r1", "2026/03/30", "2026/04/03"}};
 
     static final String INSIDE_UNAVAILABLE = "2026/04/01"; // a day w2 works inside the r1 trip
     static final String MISC_DAY = "2026/03/27";
@@ -307,20 +305,22 @@ class TripMarksSolverTest {
     // ------------------------------------------------------------------ Task 12 review question
 
     /**
-     * The dummy fixed block (id 0) holds every pinned seat. It has planning variables (startDay, days, hours) and is
-     * not pinned, so the construction heuristic initialises it; from then on the pinned module seats join the
-     * region rules through the CrewSeat-BlockDecision join (before solving they do not, block 0 being uninitialised).
+     * The dummy fixed block (id 0) holds every pinned seat. It is pinned and has its values from the build on (so the
+     * pinned module seats join the region rules through the CrewSeat-BlockDecision join at once), and the search never
+     * changes it: a change would re-check every Fixed seat for nothing.
      */
     @Test
-    void dummy_fixed_block_is_initialised_after_construction() throws Exception {
+    void dummy_fixed_block_is_pinned_and_never_moved() throws Exception {
         SinglePassPlan p = Characterization.buildFrom(SMALL_FIXTURE, tmp.resolve("dummy"));
         BlockDecision before = block0(p);
-        assertNull(before.startDay, "before solving the dummy block is uninitialised");
-        assertNull(before.days, "before solving the dummy block is uninitialised");
+        assertTrue(before.isPinned());
+        assertNotNull(before.startDay);
+        int start = before.startDay;
+        int days = before.days;
         SinglePassPlan best = Characterization.solveSeeded(p, CharacterizationTest.STEP_LIMIT, SEED);
         BlockDecision after = block0(best);
-        assertNotNull(after.startDay, "dummy block startDay after construction");
-        assertNotNull(after.days, "dummy block days after construction");
+        assertEquals(start, after.startDay);
+        assertEquals(days, after.days);
     }
 
     static BlockDecision block0(SinglePassPlan p) {

@@ -264,6 +264,7 @@ public class ScheduleParser {
                     // }
                     TaskWindow tw = new TaskWindow();
                     tw.module = module; tw.workflowId = workflowId; tw.factory = fab;
+                    tw.moduleName = YamlFiles.safeStr(wf.get("name"));
                     tw.phaseId = phId; tw.phaseNum = phNum;
                     tw.opId = opId; tw.startDayId = startId; tw.endDayId = endId;
                     tw.allowed = od.allowed;

@@ -167,6 +167,10 @@ public class PlanBuilder {
         fixedBlock.allowed = List.of(8);
         fixedBlock.minHeads = 0;
         fixedBlock.maxHeads = 0;
+        // pinned, so it needs values from the start: a block without them would drop out of the joins with its seats
+        fixedBlock.startDay = minDayId;
+        fixedBlock.days = 1;
+        fixedBlock.hours = 8;
         blocks.add(fixedBlock);
 
         int bid = 1;
@@ -412,6 +416,32 @@ public class PlanBuilder {
             System.out.println(msg);
             LoadLog.appendLoadLog(msg);
         });
+    }
+
+    /** Extra calendar days a block may be longer than one worker at the smallest hours would need. */
+    private static final int MAX_DAYS_SLACK = 14;
+
+    /**
+     * Caps the length a block may take. A block could use its whole window (often five months) although its hours need
+     * a few weeks, and nearly all of those lengths are far from any solution. The cap is one and a half times what a
+     * single worker at the fewest hours per day needs, plus two weeks (for days off); a longer warm-start length stays
+     * allowed. Off with TF_NARROW_DAYS=off.
+     */
+    public static void narrowBlockLengths(List<BlockDecision> blocks) {
+        if ("off".equalsIgnoreCase(System.getenv("TF_NARROW_DAYS"))) return;
+        for (BlockDecision b : blocks) {
+            if (b == null || b.id == 0 || b.requiredHours <= 0) continue;
+            int window = Math.max(1, b.windowEnd - b.windowStart + 1);
+            int fewest = b.vrAllowedHours().get(0);
+            int needed = Math.max(1, (b.requiredHours + fewest - 1) / fewest);
+            int span = 0;
+            for (int found = 0, d = b.windowStart; found < needed && d <= b.windowEnd; d++) {
+                span++;
+                if (WorkingDays.isWorkingDay(d, b.factory)) found++;
+            }
+            b.maxDays = Math.min(window, span * 3 / 2 + MAX_DAYS_SLACK);
+            if (b.days != null) b.maxDays = Math.max(b.maxDays, Math.min(window, b.days));
+        }
     }
 
     public static void applyInitialPlan(ParsedSchedule sch, List<BlockDecision> blocks) {
@@ -897,6 +927,8 @@ public class PlanBuilder {
         }
 
         applyInitialPlan(sch, built.blocks);
+
+        narrowBlockLengths(built.blocks); // after the warm start: its lengths stay allowed
         // Performance redesign: seed the coveredWorkingDays shadow variable from
         // the warm-started block spans so code that reads the plan before Timefold
         // touches it sees correct values. Timefold itself recomputes it through

@@ -4,6 +4,8 @@ import java.util.List;
 
 public class TaskWindow {
     public String module;
+    /** The module's name in the schedule (the seiban), for reports. */
+    public String moduleName;
     public String workflowId;
     public String factory;
     public String phaseId;

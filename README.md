@@ -59,6 +59,7 @@ The tests, including the end-to-end scenarios (`EndToEndTest`, about 30 s), run 
 | File | Content |
 |---|---|
 | `/work/output/result_Schedule.yaml` | `Schedule.yaml` with the new `assignment_list`, the `trip_list` right after it, and `solver_version` as the last key |
+| `/work/output/hard_report.txt` | what is still broken and why (see "Hard rule report") |
 | `/work/output/trip_warnings.txt` | only when there is something to report (see "trip_list output"); a file of an earlier run is deleted when there is none |
 | `/work/status/<RUN_ID>.json` | `runId`, `status` (`Running`, `Completed`, `Failed`, `Cancelled`), `stage`, `progress`, `startedAt`, `updatedAt`, `finishedAt`, `error`, `output` |
 
@@ -101,7 +102,7 @@ falls back to that key's DEFAULT (not to a lower source) and warns, the other ke
 | `trip_validation` | `lenient` | `lenient`: trip_list problems are warnings; `strict`: any trip_list warning fails the run (`InvalidInputData`) |
 | `misc_neutral_regions` | `[r_other]` | misc task regions that count as "no region" (list or comma separated; empty = none) |
 | `trip_history_days` | -1 | derived trips ending more than N days before the plan start are dropped from the output; -1 keeps all |
-| `write_score_files` | true | false skips `initial_score.txt`, `stage1_score.txt`, `final_score.txt`, `score_progress.txt` (`solver_log.txt` is always written). In the container the solver runs from `/work/output`, so these files are written next to the result |
+| `write_score_files` | true | false skips `initial_score.txt`, `stage1_score.txt`, `final_score.txt`, `score_progress.txt`, `hard_report.txt` (`solver_log.txt` is always written). In the container the solver runs from `/work/output`, so these files are written next to the result |
 | `allow_cut_fixed_trip` | true | an enforced Fixed trip with no same-region work inside is removed from the output and logged (`cut_fixed_trip`); also read from `TF_ALLOWCUTFIXEDFIFO`, `ALLOW_CUT_FIXED_TRIP`, `ALLOWCUTFIXEDFIFO` |
 | `move_thread_count` | - | recognised but ignored (Timefold Enterprise Edition only) |
 
@@ -122,12 +123,31 @@ best result of all searches is kept. Without a setting the number is half of the
 seed is set (the winner of a race is not reproducible). `TF_PARALLEL_SEARCHES` sets it (1 = a single search). Memory grows with
 the number of searches (each has its own copy of the plan).
 
-A search that stops improving while the hard score is still negative (for example a worker booked on two tasks at once that no
-single move can resolve) is restarted from an empty plan with another random seed, at most 5 times per search and within the
-`stage1_minutes` limit. The wait is 300 s plus one second per two blocks (a plan with 100 new modules needs longer to show
-progress), at most 1200 s. The best result of all attempts is kept and the progress of the searches (`Stage1.2` ...) and each
-restart are noted in `score_progress.txt`. `TF_STUCK_RESTART_SECONDS` sets the wait (0 turns the restart off) and
-`TF_MAX_STUCK_RESTARTS` the 5.
+A search runs until `stage1_minutes` is over; it is not restarted when the score stands still.
+
+## Search moves
+
+The local search is Late Acceptance with size 400 (`TF_LATE_ACCEPTANCE_SIZE`). Besides the plain change and swap moves it
+uses moves that change several things in one step (`solver/moves`), for cases where each single change breaks a hard rule:
+
+| Moves | What they change |
+|---|---|
+| block shape | start, length and hours per day of a block together; a later or longer block pushes the later phases of its module |
+| short block | gives a block with missing hours more days, more hours or more workers |
+| clash | moves a double-booked worker or block away from the clash day |
+| worker swap | swaps or hands over workers of the same operation |
+
+`TF_CUSTOM_MOVES=off` leaves change and swap only.
+
+The dummy block that holds the Fixed rows is pinned. The length of a block is capped at one and a half times what one worker
+at the fewest hours per day needs, plus two weeks, within its window (`TF_NARROW_DAYS=off` allows the whole window).
+
+## Hard rule report
+
+Every run writes `hard_report.txt` next to the score files (after stage 1, and again after stage 2): the broken rules, the
+ones the Fixed rows break on their own, workers with a double booking, travel or limit problem, blocks short of hours with
+their candidates, and what to try. It names workers and tasks by their ids. `api-controller` and `api-controller-v2` upload
+it to `output/<runId>/hard_report.txt`, and `load_log.txt` and `trip_warnings.txt` to the same folder.
 
 The trip_list (input, marks, output) is described in the sections "trip_list input", "Trip marks (calendar)", "Stay limits
 count FI to FO", "TripDeriver" and "trip_list output" below.
@@ -212,12 +232,11 @@ Change it like any parameter: `--misc_neutral_regions=r_other,r_x`, `TF_MISC_NEU
 `misc_neutral_regions: [r_other]` in `SolverParams.yaml`. `[]` makes `r_other` count too, which changes the results
 (`MiscRegionTest.empty_neutral_list_makes_r_other_count` shows it on the small fixture).
 
-Note: pinned seats hang on the dummy fixed block 0. Before solving that block is uninitialised, so only the pinned misc seats
-with a region of their own (added separately) take part in the region rules. The construction heuristic initialises block 0
-(it has planning variables and is not pinned; small fixture: start 0, 7 days), so after construction every pinned seat (module
-rows too) joins the region rules on its own work days (`TripMarksSolverTest.dummy_fixed_block_is_initialised_after_construction`).
-A pinned misc seat is then counted twice, which changes none of the three region rules (duplicate days do not change a span).
-History before the horizon is covered by the last-fixed-region.
+Note: pinned seats hang on the dummy fixed block 0. It is pinned and has its values from the build on, so every pinned seat
+(module rows too) takes part in the region rules on its own work days from the start
+(`TripMarksSolverTest.dummy_fixed_block_is_pinned_and_never_moved`). A pinned misc seat with a region of its own is then
+counted twice, which changes none of the three region rules (duplicate days do not change a span). History before the horizon
+is covered by the last-fixed-region.
 
 ## trip_list input
 
@@ -349,7 +368,7 @@ region may not be right next to a day of that worker's other work in another reg
 first worked day and its FO on the day after the last one, and a day of other work cannot hold that mark. Work of the same
 region next to it is part of the same stay and counts as no conflict. 30 is more than a worked day of production (about 10 hours
 at 1 per hour of underfill), so the search prefers another day or another worker, and less than a late block (100 per day). The
-rule reads the pinned rows directly (not through the dummy block 0), so it works before and after construction. A plan that still
+rule reads the pinned rows directly (not through the dummy block 0). A plan that still
 has such a pair loses that trip at export time (`trip_skipped`, see "TripDeriver").
 
 ## TripDeriver (output FI/FO derivation)
@@ -506,6 +525,10 @@ solver log) and the characterisation harness use it. `ConstraintBreakdownTest` a
 breaks. Public fallback: a one-constraint provider (via `withConstraintProviderCustomProperties`) with
 `SolutionManager.update` gives a constraint's score, and a `ConstraintVerifier` assertion gives its match count. That
 route is slow, so it only suits tests.
+
+The `small` and `datagen` goldens were regenerated on 2026-12-14: the dummy block 0 now has values before solving (its Fixed
+rows count in the `initial` sections of the region and seat rules), and the search uses the moves above, so the `seeded_run`
+sections follow a new trajectory. The statements below describe the earlier regenerations.
 
 #### Goldens: proof that the 23 constraints evaluate identically (21 on data with unlimited stay limits; `emp-trip-day-conflict` and the underfill weight 1 came later)
 

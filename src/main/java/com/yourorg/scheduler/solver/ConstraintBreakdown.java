@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import ai.timefold.solver.core.api.score.HardMediumSoftScore;
+import ai.timefold.solver.core.api.score.stream.DefaultConstraintJustification;
 import ai.timefold.solver.core.api.solver.SolverFactory;
 import ai.timefold.solver.core.impl.score.constraint.ConstraintMatch;
 import ai.timefold.solver.core.impl.score.constraint.ConstraintMatchPolicy;
@@ -50,8 +51,11 @@ public final class ConstraintBreakdown {
     /** Score and match count of one constraint. */
     public record Total(HardMediumSoftScore score, int matches) {}
 
-    /** One constraint match: its score and the justification text (usually the matched facts). */
-    public record Match(HardMediumSoftScore score, String justification) {}
+    /**
+     * One constraint match: its score, the justification text (usually the matched facts) and those facts themselves
+     * (empty when the justification is not Timefold's default one).
+     */
+    public record Match(HardMediumSoftScore score, String justification, List<Object> facts) {}
 
     /**
      * Total score plus, per constraint id (sorted by id), its total and (only from {@link #analyzeWithMatches}) its
@@ -109,7 +113,10 @@ public final class ConstraintBreakdown {
                     List<Match> ms = new ArrayList<>(n);
                     for (int i = 0; i < n; i++) {
                         ConstraintMatch<HardMediumSoftScore> cm = all.get(i);
-                        ms.add(new Match(cm.getScore(), String.valueOf((Object) cm.getJustification())));
+                        Object why = cm.getJustification();
+                        List<Object> facts = why instanceof DefaultConstraintJustification d
+                                ? new ArrayList<>(d.getFacts()) : List.of();
+                        ms.add(new Match(cm.getScore(), String.valueOf(why), facts));
                     }
                     matches.put(id, Collections.unmodifiableList(ms));
                 }
