@@ -1,19 +1,17 @@
-OOさん
-お疲れ様です。
-今週の作業をまとめました。
+I added load_log.txt and trip_warnings.txt to the Azure upload in both api-controllers, and wrote the log guide: Timefold_LogFiles20261214.md.
 
-製番行がピンクの場合、misc task（その製番の作業）を削除（ツール2-4）
-色バーの文字が空のとき、色バーのコードで作業を設定するよう対応（2-2-3）
-Azureテスト環境用のバッチツールを作成し、現行ツールでテスト
-2-4が削除した内容（製番リスト）を 02_DeletedItems.yaml として出力し、3-3がそれを入力として読む仕組みに変更し、ビルド版でテスト
-2-4は全モジュールを削除する
-trip は、削除作業を含む Flexible のみ削除し、Fixed は残す（レポートに「kept」と表示）
-3-3は、リストにあるセル（今日以降）と trip の FI/FO を空にする
-01/02のGUIはコード変更なし。FlexibleWork.yaml と同じフォルダから自動で読む
-全リージョンの日曜を休みに設定（unavailable_date: weekly / sun）
-対象は region_list の生成（2-2-3、2-4）と decoder7。工数計算では日曜を数えない
-細かい不具合の修正
-3-3：ソルバーの出力が現在のSU_Othersの日付範囲を超えると書き込めない問題を修正（日付列を自動で追加）
-3-3：古くなっていたテスト2件を修正
-2-4：旧方式（trip の短縮）を削除し、READMEとテストを更新
-Timefoldソルバー：「タスクごとに最低1人のマネージャー」から「フェーズごと・毎日マネージャーを置く」制約へ変更（作業中）
+What each log is for
+
+File	Tells you	In Azure
+hard_report.txt	why hard rules are still broken. Open this first	yes
+score_progress.txt	how the score improved over time	yes
+load_log.txt	what input was read, skipped or changed	yes
+trip_warnings.txt	trip problems, such as a missing FI/FO	yes, when there are any
+initial_score.txt	score before solving	no
+stage1_score.txt	score after the first stage, rule by rule	no
+final_score.txt	score of the result, rule by rule	no
+solver_log.txt	run times and one total per rule	no
+One upload rule for both new files: trip_warnings.txt only exists when there's a problem, and Azure's documentation doesn't say what happens when a listed file is missing. The shared rule also matches load_log.txt, so it always finds something. I haven't run it on Azure; after your first run, check that both files appear in output/<runId>/.
+Correction: I called final_score.txt large earlier. On your data it's about 65 KB; load_log.txt is the bigger one, at about 700 KB.
+Worth a look in your data: trip_warnings.txt from your stuck input has about 3,000 lines of Fixed tasks that clash with Fixed trips. They don't stop the solve, but the input may not be what you intend.
+Small labelling bug: final_score.txt and stage1_score.txt say "pre-solve" at the top although they are results. I noted it in the guide and left the code as it is.
