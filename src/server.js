@@ -147,6 +147,12 @@ function timefoldTaskSpec(runId) {
       outputFile('output/result_Schedule.yaml', `output/${runId}/result_Schedule.yaml`, 'taskSuccess'),
       // the solver's score log (write_score_files, on by default); uploaded whatever the outcome, no file = nothing
       outputFile('output/score_progress.txt', `output/${runId}/score_progress.txt`, 'taskCompletion'),
+      // why hard rules are still broken, in workers, dates and tasks (same switch: write_score_files)
+      outputFile('output/hard_report.txt', `output/${runId}/hard_report.txt`, 'taskCompletion'),
+      // load_log.txt (input rows skipped or changed) and trip_warnings.txt (trip_list problems). One pattern for both on
+      // purpose: trip_warnings.txt exists only when there is something to report and load_log.txt is always there, so
+      // the pattern never matches nothing. With a wildcard, path is the folder.
+      outputFile('output/[lt][or][ai][dp]_*.txt', `output/${runId}`, 'taskCompletion'),
       outputFile(`status/${runId}.json`, `status/${runId}.json`, 'taskCompletion'),
     ],
   };
