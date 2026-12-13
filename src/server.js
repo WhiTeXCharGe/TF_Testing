@@ -97,9 +97,9 @@ async function batchFetch(path, options = {}) {
  * Create one Batch task for this run. The pool/job already exist (created in
  * Azure-Company-05) — this only submits the task.
  *
- * Both outputFiles entries use an EXACT filePattern (no wildcard) so the
- * destination.path is used as the literal blob name — no ambiguity about
- * where the file lands, unlike a wildcard pattern with a prefix path.
+ * outputFiles with an EXACT filePattern use destination.path as the literal
+ * blob name. The one wildcard entry (load_log / trip_warnings) uses it as the
+ * folder, and each file keeps its own name.
  */
 async function createBatchTask(runId) {
   const containerUrl = `https://${STORAGE_ACCOUNT}.blob.core.windows.net/${BLOB_CONTAINER}`;
@@ -164,6 +164,31 @@ async function createBatchTask(runId) {
           container: {
             containerUrl,
             path: `output/${runId}/score_progress.txt`,
+            identityReference: { resourceId: POOL_MI_RESOURCE_ID },
+          },
+        },
+        uploadOptions: { uploadCondition: 'taskCompletion' },
+      },
+      {
+        filePattern: 'output/hard_report.txt',
+        destination: {
+          container: {
+            containerUrl,
+            path: `output/${runId}/hard_report.txt`,
+            identityReference: { resourceId: POOL_MI_RESOURCE_ID },
+          },
+        },
+        uploadOptions: { uploadCondition: 'taskCompletion' },
+      },
+      {
+        // load_log.txt (input rows skipped or changed) and trip_warnings.txt (trip_list problems). One pattern for both
+        // on purpose: trip_warnings.txt exists only when there is something to report, and load_log.txt is always
+        // there, so the pattern never matches nothing. With a wildcard, path is the folder.
+        filePattern: 'output/[lt][or][ai][dp]_*.txt',
+        destination: {
+          container: {
+            containerUrl,
+            path: `output/${runId}`,
             identityReference: { resourceId: POOL_MI_RESOURCE_ID },
           },
         },
