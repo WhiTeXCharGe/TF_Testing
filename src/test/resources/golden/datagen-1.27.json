@@ -116,7 +116,7 @@
   "seeded_run": {
     "step_limit": 2000,
     "seed": 42,
-    "score": "-19671hard/-460096medium/-206607soft",
+    "score": "-16301hard/-640128medium/-231696soft",
     "constraints": {
       "block-end-within-window": {
         "score": "0hard/0medium/0soft",
@@ -127,20 +127,20 @@
         "matches": 0
       },
       "block-min-workers": {
-        "score": "0hard/-460000medium/0soft",
-        "matches": 33
+        "score": "0hard/-640000medium/0soft",
+        "matches": 53
       },
       "block-min-workers-overfill": {
-        "score": "0hard/-96medium/0soft",
-        "matches": 3
+        "score": "0hard/-128medium/0soft",
+        "matches": 2
       },
       "block-no-underfill": {
-        "score": "-18572hard/0medium/0soft",
-        "matches": 156
+        "score": "-15124hard/0medium/0soft",
+        "matches": 122
       },
       "block-overfill-at-most-one-day": {
-        "score": "-32hard/0medium/0soft",
-        "matches": 2
+        "score": "0hard/0medium/0soft",
+        "matches": 0
       },
       "block-recommend-headcount-range": {
         "score": "0hard/0medium/0soft",
@@ -151,12 +151,12 @@
         "matches": 0
       },
       "emp-monthly-overtime-limit": {
-        "score": "-290hard/0medium/0soft",
-        "matches": 36
+        "score": "-322hard/0medium/0soft",
+        "matches": 30
       },
       "emp-one-task-per-day": {
-        "score": "-99hard/0medium/0soft",
-        "matches": 99
+        "score": "-118hard/0medium/0soft",
+        "matches": 114
       },
       "emp-region-annual-stay-max": {
         "score": "0hard/0medium/0soft",
@@ -167,12 +167,12 @@
         "matches": 0
       },
       "emp-region-transit-gap": {
-        "score": "-1hard/0medium/0soft",
-        "matches": 1
+        "score": "0hard/0medium/0soft",
+        "matches": 0
       },
       "emp-trip-day-conflict": {
-        "score": "-30hard/0medium/0soft",
-        "matches": 1
+        "score": "0hard/0medium/0soft",
+        "matches": 0
       },
       "phase-manager-every-day": {
         "score": "-27hard/0medium/0soft",
@@ -183,47 +183,47 @@
         "matches": 0
       },
       "prefer-regular-over-spot": {
-        "score": "0hard/0medium/-3640soft",
-        "matches": 91
+        "score": "0hard/0medium/-3280soft",
+        "matches": 82
       },
       "seat-daily-cap-12h": {
-        "score": "-620hard/0medium/0soft",
-        "matches": 99
+        "score": "-710hard/0medium/0soft",
+        "matches": 114
       },
       "soft-affinity-penalty": {
-        "score": "0hard/0medium/-15soft",
-        "matches": 477
+        "score": "0hard/0medium/-20soft",
+        "matches": 361
       },
       "soft-affinity-reward": {
-        "score": "0hard/0medium/730soft",
-        "matches": 477
+        "score": "0hard/0medium/600soft",
+        "matches": 361
       },
       "soft-balance-block-avg-skill": {
-        "score": "0hard/0medium/-82544soft",
-        "matches": 233
+        "score": "0hard/0medium/-105253soft",
+        "matches": 238
       },
       "soft-balance-total-hours": {
-        "score": "0hard/0medium/-20612soft",
+        "score": "0hard/0medium/-24014soft",
         "matches": 80
       },
       "soft-earlier-start": {
-        "score": "0hard/0medium/-2249soft",
+        "score": "0hard/0medium/-2985soft",
         "matches": 240
       },
       "soft-encourage-skill-variety": {
-        "score": "0hard/0medium/-477soft",
-        "matches": 121
+        "score": "0hard/0medium/-429soft",
+        "matches": 111
       },
       "soft-fab-preference": {
-        "score": "0hard/0medium/5500soft",
-        "matches": 578
+        "score": "0hard/0medium/4630soft",
+        "matches": 518
       },
       "soft-minimize-region-transitions": {
-        "score": "0hard/0medium/-5380soft",
-        "matches": 1076
+        "score": "0hard/0medium/-4305soft",
+        "matches": 861
       },
       "soft-smaller-hours": {
-        "score": "0hard/0medium/-97920soft",
+        "score": "0hard/0medium/-96640soft",
         "matches": 240
       }
     }

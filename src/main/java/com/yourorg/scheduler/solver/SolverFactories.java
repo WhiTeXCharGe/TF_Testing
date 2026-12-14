@@ -23,6 +23,7 @@ import com.yourorg.scheduler.model.CrewSeat;
 import com.yourorg.scheduler.model.SinglePassPlan;
 import com.yourorg.scheduler.solver.moves.BlockShapeMoves;
 import com.yourorg.scheduler.solver.moves.ClashMoves;
+import com.yourorg.scheduler.solver.moves.HandOverMoves;
 import com.yourorg.scheduler.solver.moves.ShortBlockMoves;
 import com.yourorg.scheduler.solver.moves.WorkerSwapMoves;
 
@@ -74,7 +75,8 @@ public final class SolverFactories {
                 custom(BlockShapeMoves.class, 1.0),
                 custom(ShortBlockMoves.class, 1.0),
                 custom(ClashMoves.class, 1.0),
-                custom(WorkerSwapMoves.class, 1.0)));
+                custom(WorkerSwapMoves.class, 1.0),
+                custom(HandOverMoves.class, 1.0)));
     }
 
     private static MoveIteratorFactoryConfig custom(Class<? extends MoveIteratorFactory> moves, double weight) {

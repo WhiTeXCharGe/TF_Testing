@@ -42,6 +42,7 @@ import com.yourorg.scheduler.solver.TimerConfig;
  * @param tripHistoryDays         trip history window in days (-1 = unlimited)
  * @param writeScoreFiles         false skips initial/stage1/final_score.txt and score_progress.txt
  * @param allowCutFixedTrip       whether a fixed trip may be cut
+ * @param parallelSearches        searches that run at the same time in stage 1 (1 = one search), or null for the default
  * @param warnings                everything that was ignored or replaced by a default while loading
  */
 public record SolverParams(int stage1Minutes,
@@ -56,6 +57,7 @@ public record SolverParams(int stage1Minutes,
                            int tripHistoryDays,
                            boolean writeScoreFiles,
                            boolean allowCutFixedTrip,
+                           Integer parallelSearches,
                            List<String> warnings) {
 
     public SolverParams {
@@ -78,6 +80,7 @@ public record SolverParams(int stage1Minutes,
     static final String WRITE_SCORE_FILES = "write_score_files";
     static final String ALLOW_CUT_FIXED_TRIP = "allow_cut_fixed_trip";
     static final String MOVE_THREAD_COUNT = "move_thread_count";
+    static final String PARALLEL_SEARCHES = "parallel_searches";
 
     /** Canonical key by its normalised spelling (lower case, no '_' / '-'). */
     private static final Map<String, String> KEYS_BY_NORMALISED = new LinkedHashMap<>();
@@ -88,7 +91,7 @@ public record SolverParams(int stage1Minutes,
     static {
         for (String k : List.of(STAGE1_MINUTES, STAGE1_UNIMPROVED_SECONDS, STAGE1_STOP_WHEN_FEASIBLE, STAGE2_ENABLED,
                 STAGE2_MINUTES, STAGE2_UNIMPROVED_SECONDS, RANDOM_SEED, TRIP_VALIDATION, MISC_NEUTRAL_REGIONS,
-                TRIP_HISTORY_DAYS, WRITE_SCORE_FILES, ALLOW_CUT_FIXED_TRIP, MOVE_THREAD_COUNT)) {
+                TRIP_HISTORY_DAYS, WRITE_SCORE_FILES, ALLOW_CUT_FIXED_TRIP, MOVE_THREAD_COUNT, PARALLEL_SEARCHES)) {
             KEYS_BY_NORMALISED.put(normalise(k), k);
         }
         KEYS_BY_NORMALISED.put("allowcutfixedfifo", ALLOW_CUT_FIXED_TRIP);
@@ -108,7 +111,7 @@ public record SolverParams(int stage1Minutes,
     /** The time budgets and stop rules of the two-stage solve. */
     public TimerConfig timers() {
         return new TimerConfig(stage1Minutes, stage1UnimprovedSeconds, stage1StopWhenFeasible,
-                stage2Enabled, stage2Minutes, stage2UnimprovedSeconds, randomSeed);
+                stage2Enabled, stage2Minutes, stage2UnimprovedSeconds, randomSeed, parallelSearches);
     }
 
     /** One-line summary of the effective values, for the run log. */
@@ -122,7 +125,8 @@ public record SolverParams(int stage1Minutes,
                 + " miscNeutralRegions=" + miscNeutralRegions
                 + " tripHistoryDays=" + tripHistoryDays
                 + " writeScoreFiles=" + writeScoreFiles
-                + " allowCutFixedTrip=" + allowCutFixedTrip;
+                + " allowCutFixedTrip=" + allowCutFixedTrip
+                + " parallelSearches=" + (parallelSearches == null ? "default" : parallelSearches.toString());
     }
 
     // ------------------------------------------------------------------ loading
@@ -268,9 +272,10 @@ public record SolverParams(int stage1Minutes,
             if (find(MOVE_THREAD_COUNT) != null) {
                 warnings.add(MOVE_THREAD_COUNT + ": Enterprise edition only, ignored");
             }
+            Integer parallel = get(PARALLEL_SEARCHES, v -> parseInt(v, 1), null);
             return new SolverParams(stage1Minutes, stage1Unimproved, stopWhenFeasible, stage2Enabled,
                     stage2Minutes, stage2Unimproved, seed, validation, regions, historyDays,
-                    writeScoreFiles, allowCut, warnings);
+                    writeScoreFiles, allowCut, parallel, warnings);
         }
 
         // ---- value parsers (null = bad value)

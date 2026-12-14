@@ -291,6 +291,24 @@ class SolverParamsTest {
         }
     }
 
+    @Test
+    void parallel_searches_is_read_from_every_source() throws Exception {
+        for (SolverParams p : List.of(
+                load(new String[] {"--parallel_searches=1"}, Map.of(), missing()),
+                load(new String[0], Map.of("TF_PARALLEL_SEARCHES", "1"), missing()),
+                load(new String[0], Map.of(), file("parallel_searches: 1\n")))) {
+            assertEquals(List.of(), p.warnings());
+            assertEquals(1, p.timers().parallelSearches());
+        }
+    }
+
+    @Test
+    void parallel_searches_below_1_warns_and_stays_on_the_default() throws Exception {
+        SolverParams p = load(new String[0], Map.of(), file("parallel_searches: 0\n"));
+        assertEquals(1, p.warnings().size(), p.warnings().toString());
+        assertEquals(TimerConfig.defaults(), p.timers());
+    }
+
     // ------------------------------------------------------------------ Main argument splitting
 
     @Test

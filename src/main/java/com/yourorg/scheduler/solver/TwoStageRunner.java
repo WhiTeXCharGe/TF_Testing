@@ -188,31 +188,21 @@ public final class TwoStageRunner {
 
     // ---------------- Stage 1: parallel searches ----------------
 
-    /** Without TF_PARALLEL_SEARCHES: half of the processors, at most this many searches at once. */
-    static final int MAX_AUTO_PARALLEL_SEARCHES = 4;
-
-    private static int intEnv(String name, int fallback) {
-        try {
-            String v = System.getenv(name);
-            return (v == null || v.isBlank()) ? fallback : Integer.parseInt(v.trim());
-        } catch (NumberFormatException ex) {
-            return fallback;
-        }
-    }
+    /** Searches of stage 1 when {@code parallel_searches} is not set. */
+    static final int DEFAULT_PARALLEL_SEARCHES = 4;
 
     /**
      * Number of searches that run at the same time in stage 1. Timefold's own multi-threaded move evaluation
      * ({@code moveThreadCount}) is Enterprise only, so the searches are independent runs of the same problem: the first
      * from the warm start, the others from an empty plan with another seed; the best result wins and the first one that
-     * reaches 0 hard stops the others (when stage 1 stops on feasibility). TF_PARALLEL_SEARCHES sets it (1 = one
-     * search); without it: half of the processors, at most {@link #MAX_AUTO_PARALLEL_SEARCHES}, and 1 when a random seed
-     * is set (which is meant to give the same result every time; which search wins first is a race).
+     * reaches 0 hard stops the others (when stage 1 stops on feasibility). The parameter {@code parallel_searches} sets
+     * it (1 = one search). Without it: {@link #DEFAULT_PARALLEL_SEARCHES} (no more than the processors), and 1 when a
+     * random seed is set (which is meant to give the same result every time; which search wins first is a race).
      */
     static int parallelSearches(TimerConfig timer) {
-        int forced = intEnv("TF_PARALLEL_SEARCHES", 0);
-        if (forced >= 1) return Math.min(forced, 16);
+        if (timer.parallelSearches() != null) return Math.max(1, Math.min(timer.parallelSearches(), 16));
         if (timer.seed() != null) return 1;
-        return Math.max(1, Math.min(MAX_AUTO_PARALLEL_SEARCHES, Runtime.getRuntime().availableProcessors() / 2));
+        return Math.max(1, Math.min(DEFAULT_PARALLEL_SEARCHES, Runtime.getRuntime().availableProcessors()));
     }
 
     private static SolverFactory<SinglePassPlan> stage1Factory(TimerConfig timer, int seedOffset) {

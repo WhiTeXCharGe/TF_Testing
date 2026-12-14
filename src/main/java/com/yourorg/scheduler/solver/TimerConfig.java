@@ -17,7 +17,15 @@ public record TimerConfig(int stage1Minutes,
                           boolean stage2Enabled,
                           int stage2Minutes,
                           int stage2UnimprovedSeconds,
-                          Long seed) {
+                          Long seed,
+                          Integer parallelSearches) {
+
+    /** The number of searches of stage 1 left to the default. */
+    public TimerConfig(int stage1Minutes, int stage1UnimprovedSeconds, boolean stage1StopWhenFeasible,
+                       boolean stage2Enabled, int stage2Minutes, int stage2UnimprovedSeconds, Long seed) {
+        this(stage1Minutes, stage1UnimprovedSeconds, stage1StopWhenFeasible,
+                stage2Enabled, stage2Minutes, stage2UnimprovedSeconds, seed, null);
+    }
 
     /** The production defaults: stage 1 up to 300 min / 600 s unimproved, stage 2 up to 60 min / 60 s unimproved. */
     public static TimerConfig defaults() {

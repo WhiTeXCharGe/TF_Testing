@@ -104,6 +104,7 @@ falls back to that key's DEFAULT (not to a lower source) and warns, the other ke
 | `trip_history_days` | -1 | derived trips ending more than N days before the plan start are dropped from the output; -1 keeps all |
 | `write_score_files` | true | false skips `initial_score.txt`, `stage1_score.txt`, `final_score.txt`, `score_progress.txt`, `hard_report.txt` (`solver_log.txt` is always written). In the container the solver runs from `/work/output`, so these files are written next to the result |
 | `allow_cut_fixed_trip` | true | an enforced Fixed trip with no same-region work inside is removed from the output and logged (`cut_fixed_trip`); also read from `TF_ALLOWCUTFIXEDFIFO`, `ALLOW_CUT_FIXED_TRIP`, `ALLOWCUTFIXEDFIFO` |
+| `parallel_searches` | 4 | searches that run at once in stage 1 (>= 1, at most 16); 1 = a single search. See below |
 | `move_thread_count` | - | recognised but ignored (Timefold Enterprise Edition only) |
 
 Example `SolverParams.yaml` for a quick check run:
@@ -119,9 +120,12 @@ The seconds-level keys are the ones to use for very short runs (`stage1_unimprov
 Stage 1 runs several searches at once. Timefold's own multi-threaded move evaluation (`moveThreadCount`) is Enterprise only,
 so the searches are independent runs of the same problem: the first starts from the warm start, the others from an empty plan
 with another random seed. The first one that reaches 0 hard stops the others (with `stage1_stop_when_feasible`); otherwise the
-best result of all searches is kept. Without a setting the number is half of the processors, at most 4, and 1 when a random
-seed is set (the winner of a race is not reproducible). `TF_PARALLEL_SEARCHES` sets it (1 = a single search). Memory grows with
-the number of searches (each has its own copy of the plan).
+best result of all searches is kept. `parallel_searches` sets the number (also `TF_PARALLEL_SEARCHES`); 1 = a single search.
+Without it: 4 (no more than the processors), and 1 when a random seed is set (the winner of a race is not reproducible).
+Memory grows with the number of searches (each has its own copy of the plan).
+
+A single search without a seed repeats itself: the same input takes the same steps every time. If it ends with a hard rule
+broken, running it again gives the same result; several searches, or another `random_seed`, take other paths.
 
 A search runs until `stage1_minutes` is over; it is not restarted when the score stands still.
 
@@ -136,6 +140,7 @@ uses moves that change several things in one step (`solver/moves`), for cases wh
 | short block | gives a block with missing hours more days, more hours or more workers |
 | clash | moves a double-booked worker or block away from the clash day |
 | worker swap | swaps or hands over workers of the same operation |
+| hand over | gives a place to another worker and sets the block's length to fit: a worker with a long leave stretches a block over it, and neither a new worker nor a new length helps on its own |
 
 `TF_CUSTOM_MOVES=off` leaves change and swap only.
 

@@ -139,6 +139,39 @@ public final class PlanIndex {
         return true;
     }
 
+    /** A working day of the block's factory on which this worker would work on the seat. */
+    private static boolean worksOn(EmployeeFact e, CrewSeat s, BlockDecision b, int day) {
+        return WorkingDays.isWorkingDay(day, b.factory)
+                && !SolveContext.current().calendars.workerOffByWid.getOrDefault(e.wid, Set.of()).contains(day)
+                && (!WorkerCalendar.hasMarks(e.id) || WorkerCalendar.isOpen(e.id, day, s.regionIdx));
+    }
+
+    /**
+     * Calendar days from the block's start that reach its hours when {@code to} takes seat {@code s} and the rest of the
+     * crew stays; 0 when the window ends first.
+     */
+    int daysNeeded(BlockDecision b, CrewSeat s, EmployeeFact to) {
+        List<EmployeeFact> crew = new ArrayList<>();
+        crew.add(to);
+        for (CrewSeat other : seatsOf(b)) {
+            if (other != s && !WorkerRules.isUnassigned(other.employee)) crew.add(other.employee);
+        }
+        int hours = b.fixedAssignedHoursActual;
+        for (int d = b.startDay; d <= b.windowEnd; d++) {
+            for (EmployeeFact e : crew) if (worksOn(e, s, b, d)) hours += b.chosenHours();
+            if (hours >= b.requiredHours) return d - b.startDay + 1;
+        }
+        return 0;
+    }
+
+    /** No Fixed row and no planned task on any day this worker would work in the block's first {@code days} days. */
+    boolean freeFor(EmployeeFact e, CrewSeat s, BlockDecision b, int days) {
+        for (int d = b.startDay; d < b.startDay + days; d++) {
+            if (worksOn(e, s, b, d) && (fixedTasks(e.id, d) > 0 || planned.containsKey(key(e.id, d)))) return false;
+        }
+        return true;
+    }
+
     /** A free worker of the seat's range, found by trying a few at random; null when none of them is free. */
     EmployeeFact freeWorker(CrewSeat s, BlockDecision b, RandomGenerator random) {
         List<EmployeeFact> range = range(s);
