@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import ctypes
+import hashlib
 import json
 import os
 import re
 import shutil
+import sys
 import tempfile
 import uuid
 from dataclasses import dataclass
@@ -45,10 +48,104 @@ class HistoryArchiveError(RunStateError):
     """Raised when intermediate files cannot be archived safely."""
 
 
+class RunExecutionLockedError(RunStateError):
+    """Raised when another 02_UpdateSchedule process already owns the selected run."""
+
+
 class UpdateStatus(str, Enum):
     READY = "ready"
     IN_PROGRESS = "in_progress"
     APPLIED = "applied"
+
+
+class RunDirectoryMutex:
+    """同一PC・同一対象回だけを排他する非待機Windows名前付きMutex。"""
+
+    _WAIT_OBJECT_0 = 0
+    _WAIT_ABANDONED = 0x80
+    _WAIT_TIMEOUT = 0x102
+
+    def __init__(self, directory: Path) -> None:
+        normalized = os.path.normcase(os.path.abspath(Path(directory).resolve()))
+        digest = hashlib.sha256(normalized.encode("utf-16le")).hexdigest()
+        self.name = f"Global\\PlanAssist.UpdateSchedule.{digest}"
+        self._handle = None
+        self._acquired = False
+
+    def __enter__(self):
+        if sys.platform != "win32":
+            raise RunExecutionLockedError(
+                "02_UpdateSchedule's run mutex requires Windows"
+            )
+
+        kernel32 = self._kernel32()
+        ctypes.set_last_error(0)
+        self._handle = kernel32.CreateMutexW(None, False, self.name)
+        if not self._handle:
+            error = ctypes.WinError(ctypes.get_last_error())
+            raise RunExecutionLockedError(
+                f"Cannot create update-run mutex {self.name}: {error}"
+            )
+
+        result = kernel32.WaitForSingleObject(self._handle, 0)
+        if result in (self._WAIT_OBJECT_0, self._WAIT_ABANDONED):
+            self._acquired = True
+            return self
+        if result == self._WAIT_TIMEOUT:
+            error = RunExecutionLockedError(
+                "Another 02_UpdateSchedule process is already running for the "
+                "same Work run. Wait for it to finish, then retry."
+            )
+        else:
+            wait_error = ctypes.WinError(ctypes.get_last_error())
+            error = RunExecutionLockedError(
+                f"Cannot acquire update-run mutex {self.name}: {wait_error}"
+            )
+        self.__exit__(type(error), error, None)
+        raise error
+
+    def __exit__(self, exc_type, exc_value, traceback) -> bool:
+        if self._handle:
+            kernel32 = self._kernel32()
+            failures = []
+            try:
+                if self._acquired and not kernel32.ReleaseMutex(self._handle):
+                    failures.append(f"ReleaseMutex: {ctypes.WinError(ctypes.get_last_error())}")
+            finally:
+                if not kernel32.CloseHandle(self._handle):
+                    failures.append(f"CloseHandle: {ctypes.WinError(ctypes.get_last_error())}")
+                self._handle = None
+                self._acquired = False
+            if failures:
+                details = "; ".join(failures)
+                message = (
+                    f"Cannot release update-run mutex {self.name}: {details}. "
+                    "The update may have completed; check its state before retrying."
+                )
+                if exc_value is not None:
+                    message = f"{exc_value}; {message}"
+                raise RunStateError(message) from exc_value
+        return False
+
+    @staticmethod
+    def _kernel32():
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateMutexW.argtypes = (
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_wchar_p,
+        )
+        kernel32.CreateMutexW.restype = ctypes.c_void_p
+        kernel32.WaitForSingleObject.argtypes = (
+            ctypes.c_void_p,
+            ctypes.c_ulong,
+        )
+        kernel32.WaitForSingleObject.restype = ctypes.c_ulong
+        kernel32.ReleaseMutex.argtypes = (ctypes.c_void_p,)
+        kernel32.ReleaseMutex.restype = ctypes.c_int
+        kernel32.CloseHandle.argtypes = (ctypes.c_void_p,)
+        kernel32.CloseHandle.restype = ctypes.c_int
+        return kernel32
 
 
 @dataclass(frozen=True)
@@ -267,10 +364,23 @@ class UpdateStateStore:
             raise InvalidStateTransitionError(
                 "Cannot mark the run ready because the original workbook was not restored"
             )
+        self._mark_ready("after restore")
+
+    def mark_ready_after_no_change(self, *, change_confirmed_absent: bool) -> None:
+        """本処理による共有ブック変更がないことを確認してreadyへ戻す。"""
+        if not change_confirmed_absent:
+            raise InvalidStateTransitionError(
+                "Cannot mark the run ready because absence of a workbook change "
+                "was not confirmed"
+            )
+        self._mark_ready("after no change")
+
+    def _mark_ready(self, reason: str) -> None:
+        """処理中状態の共通検証を行い、readyへ戻して保存する。"""
         current = self.read()
         if current is not UpdateStatus.IN_PROGRESS:
             raise InvalidStateTransitionError(
-                f"Cannot mark {current.value} run as ready after restore"
+                f"Cannot mark {current.value} run as ready {reason}"
             )
         self._write(UpdateStatus.READY)
 

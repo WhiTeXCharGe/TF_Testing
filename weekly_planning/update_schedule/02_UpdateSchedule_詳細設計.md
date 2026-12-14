@@ -1,5 +1,11 @@
 # 02_UpdateSchedule 詳細設計
 
+SharePointの既存Graph方式に加える `Python → Excelデスクトップ → VBA` 方式は、
+ローカル／SMB/UNCと同じ既存処理を維持しつつ、SharePoint部分だけを追加する。
+追加方式の詳細は
+[03 Excel/VBAによるSharePoint接続 詳細設計](./03_ExcelVBA_SharePoint_詳細設計.md)
+を参照する。
+
 ## 1. 目的と対象範囲
 
 `02_UpdateSchedule.exe` は、自動計画の結果を取得し、指定されたSU_Othersブック（`.xlsx` または `.xlsm`）に反映する。利用者はファイルを選択して開始ボタンを押す。

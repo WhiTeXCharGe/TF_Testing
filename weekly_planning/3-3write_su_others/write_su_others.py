@@ -14,11 +14,12 @@ schedule.  Nothing else changes:
     the name is made here from the fab and customer (--new-module-text).  The style (colour, border, font) is the one of
     the nearest real cell of the module, or the most common module style of the sheet for a new module;
   * only worker/date cells from the previous flexible schedule may be cleared or reused; other cells sharing a module code stay;
-  * cells of other tasks, red / grey cells and text of other modules are never overwritten;
+  * cells of other tasks and text of other modules are never overwritten; module bars never go on red / grey cells;
   * a NEW module (added in step 2-4, so it has no cell in the sheet yet) is written with a name made from its fab and
     customer (--new-module-text) and the style of the most common module bar of the sheet (same colour theme as the other bars);
-  * the FI / FO of the flexible trips are written too: FI on the first day of the trip, FO on the last day; where one trip ends
-    and the next one starts on the same date, FO/FI is written and read back as both boundaries.
+  * the FI / FO of the flexible trips are written too: FI on the first day of the trip, FO on the last day. Where an FO and
+    an FI fall on the same date (one trip ends and the next starts, or a one-day trip) the cell says 移動. A mark that is
+    already in the cell is left as it is. FI / FO are written on red / grey cells too (the cell keeps its colour).
 
 Inputs
   --schedule      schedule of the flexible modules (a module = a workflow task whose name holds the module code)
@@ -52,7 +53,7 @@ from common.dates import ymd   # noqa: E402
 from common.excel_colors import is_grey_cell, is_red_cell   # noqa: E402
 from common.flexible_schedule import read_prev_flexible   # noqa: E402
 from common.text import extract_tool_code, name_key, normalize_tool_code_in_text   # noqa: E402
-from common.trips import pair_fifo_repaired, read_mark, task_key   # noqa: E402
+from common.trips import MOVE_TEXT, is_move, pair_fifo_repaired, read_mark, task_key   # noqa: E402
 from common.yaml_io import load_yaml   # noqa: E402
 
 
@@ -388,15 +389,17 @@ def plan_changes(old_cells, want, rows_by_worker, col_by_date, empty, blocked, f
     return clears, sets, report
 
 
-def plan_trips(want_trips, remove_trips, rows_by_worker, col_by_date, marks, texts_by_row, blocked, from_date):
+def plan_trips(want_trips, remove_trips, rows_by_worker, col_by_date, marks, texts_by_row, blocked, from_date,
+               moves=frozenset()):
     """
     FI / FO of the flexible trips.
     want_trips  : {worker_key: [(start, end)]}   flexible trips of the schedule (FI on start, FO on end)
     remove_trips: {worker_key: [(start, end)]}   flexible trips of last week (FlexibleWork): their FI / FO are removed first
     marks       : {(row, col): 'FI'|'FO'|'FO/FI'}  FI / FO cells of the sheet now
     texts_by_row: {row: {date: text}}            every written day of a row (to repair the pairs of the sheet)
-    blocked(row, col) -> True for red / grey cells (never touched)
-    A date where one trip ends and the next one starts holds FO/FI.
+    blocked(row, col) -> True for red / grey cells: a mark is written on them too (reported)
+    moves       : {(row, col)} of the cells that say 移動: on a date of a new or previous flexible trip they count as FO/FI
+    A date that holds an FO and an FI (two trips, or a one-day trip) is returned as 'FO/FI'; the caller writes 移動.
     Returns (clears [(row, col)], sets [(row, col, 'FI'|'FO'|'FO/FI')], report [str]).
     """
     report, clears, sets = [], [], []
@@ -409,14 +412,10 @@ def plan_trips(want_trips, remove_trips, rows_by_worker, col_by_date, marks, tex
             report.append(f"CONFLICT: {n} trips of {wk} cannot be placed, the worker has no row in the sheet")
             continue
         row = max(rows, key=lambda r: sum(1 for (rr, _c) in marks if rr == r))
-        row_marks = {date_of_col[c]: m for (r, c), m in marks.items() if r == row and c in date_of_col}
 
         desired_parts = defaultdict(set)
         trips = sorted(set(want_trips.get(wk, ())))
         for s, e in trips:
-            if s == e:
-                report.append(f"CONFLICT: one-day trip {wk} {s} cannot be written with one mark")
-                continue
             desired_parts[s].add("FI")
             desired_parts[e].add("FO")
         desired = {day: "FO/FI" if len(parts) == 2 else next(iter(parts))
@@ -429,9 +428,12 @@ def plan_trips(want_trips, remove_trips, rows_by_worker, col_by_date, marks, tex
             owned_parts[start].add("FI")
             owned_parts[end].add("FO")
         owned_dates = {d for trip in remove_trips.get(wk, ()) for d in trip}
+        moved = {d for d in set(desired) | owned_dates if (row, col_by_date.get(d)) in moves}
+        cell_marks = {**marks, **{(row, col_by_date[d]): "FO/FI" for d in moved}}
+        row_marks = {date_of_col[c]: m for (r, c), m in cell_marks.items() if r == row and c in date_of_col}
         if remove_trips.get(wk):
             written = texts_by_row.get(row, {})
-            tasks = {d: task_key(text) for d, text in written.items() if not read_mark(text)}
+            tasks = {d: task_key(text) for d, text in written.items() if not read_mark(text) and d not in moved}
             pairs, _n = pair_fifo_repaired(row_marks, list(written), window, tasks=tasks)
             old = set(remove_trips[wk])
             for s, e in pairs:
@@ -445,7 +447,7 @@ def plan_trips(want_trips, remove_trips, rows_by_worker, col_by_date, marks, tex
                 col = col_by_date.get(d)
                 if col is None or d < from_date or d in desired:
                     continue
-                if marks.get((row, col)) == "FO/FI" and not blocked(row, col):
+                if cell_marks.get((row, col)) == "FO/FI":
                     remaining = {"FO", "FI"} - (owned_parts[d] - protected_parts[d])
                     if len(remaining) == 1:
                         replacement = (row, col, next(iter(remaining)))
@@ -456,7 +458,7 @@ def plan_trips(want_trips, remove_trips, rows_by_worker, col_by_date, marks, tex
                         continue
                 elif d in protected:
                     continue
-                if (row, col) in marks and not blocked(row, col) and (row, col) not in freed:
+                if (row, col) in cell_marks and (row, col) not in freed:
                     clears.append((row, col))
                     freed.add((row, col))
         for d, mark in sorted(desired.items()):
@@ -466,31 +468,24 @@ def plan_trips(want_trips, remove_trips, rows_by_worker, col_by_date, marks, tex
                 continue
             if d < from_date:
                 continue
-            if marks.get((row, col)) == mark and d in owned_dates and d not in protected:
-                continue
-            if blocked(row, col):
-                report.append(f"CONFLICT: {mark} of {wk} on {d}: the cell is red / grey, left as it is")
-                continue
-            if (row, col) in marks and (row, col) not in freed:
-                existing = marks[(row, col)]
-                existing_parts = set(existing.split("/"))
-                if d in owned_dates and existing == "FO/FI":
-                    existing_parts -= owned_parts[d] - protected_parts[d]
+            if (row, col) in cell_marks and (row, col) not in freed:
+                current = set(cell_marks[(row, col)].split("/"))
+                kept = set(current)                  # what the cell holds that does not belong to a trip being removed
+                if d in owned_dates and current == {"FO", "FI"}:
+                    kept -= owned_parts[d] - protected_parts[d]
                 elif d in owned_dates and d not in protected:
-                    existing_parts = set()
-                merged = existing_parts | set(mark.split("/"))
-                if len(merged) == 2:
-                    if existing == "FO/FI":
-                        continue
-                    mark = "FO/FI"
-                elif existing == "FO/FI" or (d in owned_dates and d not in protected):
-                    mark = next(iter(merged))
-                else:
-                    report.append(f"CONFLICT: {mark} of {wk} on {d}: the cell already holds {existing}, left as it is")
+                    kept = set()
+                final = kept | set(mark.split("/"))
+                if final == current:
+                    continue                         # the cell already says it
+                mark = "FO/FI" if len(final) == 2 else next(iter(final))
+            elif (row, col) not in cell_marks and d in texts_by_row.get(row, {}):
+                if not blocked(row, col):
+                    report.append(f"CONFLICT: {mark} of {wk} on {d}: the cell holds another task ({texts_by_row[row][d]!r}), left as it is")
                     continue
-            if d in texts_by_row.get(row, {}) and (row, col) not in marks:
-                report.append(f"CONFLICT: {mark} of {wk} on {d}: the cell holds another task ({texts_by_row[row][d]!r}), left as it is")
-                continue
+                report.append(f"WARN: {mark} of {wk} on {d}: written over {texts_by_row[row][d]!r} on a red / grey cell")
+            if blocked(row, col):
+                report.append(f"INFO: {mark} of {wk} on {d}: written on a red / grey (unavailable) cell")
             sets.append((row, col, mark))
     sets_set = {(r, c) for r, c, _m in sets}
     clears = [(r, c) for r, c in clears if (r, c) not in sets_set]       # a cleared cell that is written again is just replaced
@@ -527,7 +522,7 @@ def read_layout(su_path, sheet_name, extend_to=None):
         dt_by_col[c] = datetime.strptime(day, "%Y/%m/%d")
     date_cols = sorted(list(date_cols) + list(extended.values()))
     rows_by_worker, old_cells, texts, red_grey = defaultdict(list), defaultdict(set), {}, set()
-    marks, texts_by_row = {}, defaultdict(dict)
+    marks, texts_by_row, moves = {}, defaultdict(dict), set()
     for r in range(date_row_idx + 2, ws.max_row + 1):
         name = ws.cell(r, cols["name"] + 1).value
         company = ws.cell(r, cols["company"] + 1).value
@@ -543,6 +538,8 @@ def read_layout(su_path, sheet_name, extend_to=None):
                 texts_by_row[r][ymd(dt_by_col[c])] = str(v)
                 if isinstance(v, str) and read_mark(v):
                     marks[(r, c)] = read_mark(v)
+                elif is_move(v):
+                    moves.add((r, c))
             # SU_Others parser: a red cell is an unavailable day whatever it says; a grey cell is personal business unless it
             # carries a module code, then it is a module cell like any other
             if is_red_cell(cell):
@@ -552,7 +549,7 @@ def read_layout(su_path, sheet_name, extend_to=None):
             elif is_grey_cell(cell) and not has_value:
                 red_grey.add((r, c))
     return {"col_by_date": col_by_date, "rows_by_worker": dict(rows_by_worker), "old_cells": dict(old_cells),
-            "texts": texts, "red_grey": red_grey, "date_cols": sorted(date_cols), "marks": marks,
+            "texts": texts, "red_grey": red_grey, "date_cols": sorted(date_cols), "marks": marks, "moves": moves,
             "texts_by_row": dict(texts_by_row), "date_row": date_row_idx, "extended": extended}
 
 
@@ -571,8 +568,10 @@ def rewrite(su_path, out_path, sheet_name, layout, clears, sets, sheet_xml, rows
     or ("new", text, style).
     extension: {"cells": {(row, col): (attrs, inner)}, "old_last": col, "last": col} when day columns are added (plan_extension)."""
     new_cells = dict(extension["cells"]) if extension else {}
+    red_grey = layout["red_grey"] if layout else ()
     for _code, r, c in clears:
-        new_cells[(r, c)] = (f' s="{blank_style}"', "")
+        keep = (r, c) in red_grey and (r, c) in cells and cells[(r, c)][0]   # an emptied red cell stays red
+        new_cells[(r, c)] = (f' s="{cells[(r, c)][0] if keep else blank_style}"', "")
     for _code, r, c, donor in sets:
         if donor[0] == "new":
             attrs, inner = inline_string_cell(donor[1], donor[2])
@@ -635,19 +634,53 @@ def verify(su_path, out_path, sheet_name, new_cells, extension=None):
 
 # ----------------------------------------------------------------------------- main
 
-def wanted_cells(schedule_doc, env_doc, only_modules=None):
+def wanted_cells(schedule_doc, env_doc, only_modules=None, fill_assignment_gaps=True, gap_allowed=None,
+                 implicit_assignments=None):
     """({code: {(worker_key, date)}}, warnings, {code: {"fab", "customer", "description"}}, {worker_key: [(start, end)]},
     {code: {(worker_key, date): cell_name}}).
-    Only Flexible workflow assignments are wanted (only_modules, if given, limits them); trips are the Flexible ones."""
+    Only Flexible workflow assignments are wanted (only_modules, if given, limits them); trips are the Flexible ones.
+    When filling gaps, every calendar date inside each assignment's start/end range is wanted."""
     env = env_doc.get("environment", env_doc)
     names = {w["id"]: w["name"] for w in env.get("worker_list") or []}
     schedule = schedule_doc.get("schedule", schedule_doc)
     flexible_schedule = dict(schedule)
-    flexible_schedule["assignment_list"] = [
-        row for row in schedule.get("assignment_list") or []
-        if str(row.get("plan_flexibility") or "Flexible").casefold() == "flexible"
-    ]
+    assignments = []
+    for row in schedule.get("assignment_list") or []:
+        if str(row.get("plan_flexibility") or "Flexible").casefold() != "flexible":
+            continue
+        if fill_assignment_gaps:
+            work_dates = row.get("work_date_list") or []
+            dates = {ymd(item.get("date")) for item in work_dates if isinstance(item, dict)}
+            dates.discard(None)
+            start, end = ymd(row.get("start_date")), ymd(row.get("end_date"))
+            if not (start and end and start <= end):
+                start, end = (min(dates), max(dates)) if dates else (None, None)
+            if start and end:
+                first = datetime.strptime(start, "%Y/%m/%d").date()
+                last = datetime.strptime(end, "%Y/%m/%d").date()
+                present = {ymd(item.get("date")) for item in work_dates if isinstance(item, dict)}
+                missing, inferred_days = [], []
+                for offset in range((last - first).days + 1):
+                    day = (first + timedelta(days=offset)).strftime("%Y/%m/%d")
+                    worker = name_key(names.get(row.get("worker"), row.get("worker")))
+                    if day not in present and (gap_allowed is None or gap_allowed(worker, day)):
+                        missing.append({"date": day})
+                        inferred_days.append(day)
+                row = dict(row)
+                row["work_date_list"] = list(work_dates) + missing
+                if implicit_assignments is not None:
+                    row["_range_filled_dates"] = inferred_days
+        assignments.append(row)
+    flexible_schedule["assignment_list"] = assignments
     prev = read_prev_flexible(flexible_schedule, names)
+    if implicit_assignments is not None:
+        for code, module in prev["modules"].items():
+            for assignment in module["rows"]:
+                worker_id = assignment.get("worker")
+                worker = name_key(names.get(worker_id, worker_id))
+                implicit_assignments.setdefault(code, set()).update(
+                    (worker, day) for day in assignment.get("_range_filled_dates", ())
+                )
     want, info, cell_names = {}, {}, {}
     for code, m in prev["modules"].items():
         if not m["assign"]:
@@ -664,7 +697,7 @@ def wanted_cells(schedule_doc, env_doc, only_modules=None):
     return want, prev["warnings"], info, dict(trips), cell_names
 
 
-def previous_cells(previous_want, previous_names, layout, from_date):
+def previous_cells(previous_want, previous_names, layout, from_date, implicit_assignments=None):
     """Resolve only the old flexible worker/date cells, never all cells sharing a module code."""
     removable, report = {}, []
     for code, assignments in previous_want.items():
@@ -682,6 +715,8 @@ def previous_cells(previous_want, previous_names, layout, from_date):
                 and (not expected_name or cell_name_key(layout["texts"].get((row, col), "")) == cell_name_key(expected_name))
             ]
             if len(matches) != 1:
+                if not matches and (worker, day) in (implicit_assignments or {}).get(code, ()):
+                    continue
                 report.append(
                     f"CONFLICT: old flexible module {code}, worker {worker}, {day}: "
                     f"expected one unchanged cell, found {len(matches)}"
@@ -802,7 +837,8 @@ def _run_write(
         fw = load_yaml(flexible_work_path).get("flexible_work") or {}
         listed_modules = set(fw.get("modules") or [])
     old_want, old_warns, _old_info, old_trips, old_names = wanted_cells(
-        previous_doc, previous_env, only_modules=listed_modules if fw is not None else None
+        previous_doc, previous_env, only_modules=listed_modules if fw is not None else None,
+        fill_assignment_gaps=False,
     )
     remove_trips = old_trips
     if fw is not None:
@@ -835,7 +871,23 @@ def _run_write(
     plan_days = [d for assignments in (want, old_want) for cells_ in assignments.values() for _wk, d in cells_]
     plan_days += [d for trips in (want_trips, remove_trips) for pairs in trips.values() for pair in pairs for d in pair]
     layout = read_layout(str(src), sheet, extend_to=max(plan_days) if plan_days else None)
-    removable, previous_report = previous_cells(old_want, old_names, layout, from_date_text)
+
+    def gap_allowed(worker, day):
+        col = layout["col_by_date"].get(day)
+        rows = layout["rows_by_worker"].get(worker, ())
+        return col is None or not rows or any((row, col) not in layout["red_grey"] for row in rows)
+
+    want, warns, info, want_trips, cell_names = wanted_cells(
+        schedule_doc, env_doc, gap_allowed=gap_allowed
+    )
+    implicit_old_assignments = {}
+    old_want, old_warns, _old_info, old_trips, old_names = wanted_cells(
+        previous_doc, previous_env, only_modules=listed_modules if fw is not None else None,
+        gap_allowed=gap_allowed, implicit_assignments=implicit_old_assignments,
+    )
+    removable, previous_report = previous_cells(
+        old_want, old_names, layout, from_date_text, implicit_assignments=implicit_old_assignments
+    )
     if deleted_file:
         gone_cells, gone_report = deleted_cells(deleted_doc["assignments"], layout, worker_keys, from_date_text)
         for code, cells_ in gone_cells.items():
@@ -849,7 +901,7 @@ def _run_write(
     if write_trips and remove_trips:
         old_trip_clears, _old_sets, old_trip_report = plan_trips(
             {}, remove_trips, layout["rows_by_worker"], layout["col_by_date"], layout["marks"],
-            layout["texts_by_row"], blocked, from_date_text,
+            layout["texts_by_row"], blocked, from_date_text, moves=layout["moves"],
         )
         previous_report += old_trip_report
         desired_trip_cells = {
@@ -914,14 +966,16 @@ def _run_write(
             }
             trip_clears, trip_sets, trip_report = plan_trips(
                 want_trips, remove_trips, layout["rows_by_worker"], layout["col_by_date"], layout["marks"],
-                trip_texts, blocked, from_date_text)
+                trip_texts, blocked, from_date_text, moves=layout["moves"])
     report += trip_report
     clears = clears + [("FI/FO", r, c) for r, c in trip_clears]
     for r, c, mark in trip_sets:
-        if (r, c) in layout["marks"]:
-            donor = ("named", mark, (r, c))
+        text = MOVE_TEXT if mark == "FO/FI" else mark
+        own_style = (r, c) in layout["marks"] or (r, c) in layout["moves"] or (r, c) in layout["red_grey"]
+        if own_style and (r, c) in cells and cells[(r, c)][0]:
+            donor = ("named", text, (r, c))             # the cell keeps its look; a red / grey cell stays red / grey
         elif mark == "FO/FI":
-            donor = ("named", mark, donors["FO"])
+            donor = ("named", text, donors["FO"])
         else:
             donor = donors[mark]
         sets.append(("FI/FO", r, c, donor))

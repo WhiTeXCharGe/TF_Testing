@@ -87,7 +87,7 @@ def _format_result(result: UpdateResult) -> str:
         )
     if result.status == "not_finished":
         return (
-            "計画結果はまだ完了していません。ブックは復元済みです。"
+            "計画結果はまだ完了していません。今回の結果はブックに反映されていません。"
             "後から再実行できます。\n"
             f"対象: {result.workbook_path}"
         )
@@ -238,7 +238,7 @@ class UpdateScheduleApp:
             self.result_variable.set(_format_error(error, selected_path))
             return
 
-    def _run_worker(self, workbook_path: Path) -> None:
+    def _run_worker(self, workbook_path: Path | str) -> None:
         try:
             arguments = {
                 "on_stage": lambda stage: self._messages.put(
@@ -246,7 +246,13 @@ class UpdateScheduleApp:
                 )
             }
             if isinstance(workbook_path, str):
-                arguments["store"] = self._create_sharepoint_store()
+                settings = plan_settings.load(path=self.paths.config_file)
+                if settings.sharepoint_backend == "graph":
+                    arguments["store"] = self._create_sharepoint_store()
+                else:
+                    from common.excel_vba_sharepoint import ExcelComRunner
+
+                    arguments["vba_runner"] = ExcelComRunner(settings)
             result = self.update_runner(
                 self.paths,
                 workbook_path,

@@ -119,10 +119,20 @@ def run_start(settings, su_others, seiban_list, day, log=None, runner=None, subm
     su_others / seiban_list: a path on this PC or a SharePoint link. sign_in(url, code): how the SharePoint sign-in code is shown
     (default: a window); source: a replacement for the FileSource (tests)."""
     emit = Emitter(log)
-    runner = runner or ToolRunner(settings.tools_dir)
-    source = source or FileSource(settings.text("tenant_id"), settings.text("client_id"), sign_in=sign_in)
     week = None
     try:
+        runner = runner or ToolRunner(settings.tools_dir)
+        if source is None:
+            uses_link = is_link(su_others) or is_link(seiban_list)
+            backend = settings.sharepoint_backend if uses_link else "graph"
+            excel_runner = None
+            if uses_link and backend == "excel_vba":
+                from common.excel_vba_sharepoint import ExcelComRunner
+                excel_runner = ExcelComRunner(settings)
+            source = FileSource(
+                settings.text("tenant_id"), settings.text("client_id"), sign_in=sign_in,
+                backend=backend, excel_runner=excel_runner,
+            )
         submit = settings.flag("submit", True) if submit is None else submit
         check_inputs(settings, su_others, seiban_list, submit, runner, source)
         name = weeks.week_name(day)

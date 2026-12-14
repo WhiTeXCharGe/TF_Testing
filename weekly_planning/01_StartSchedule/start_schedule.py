@@ -79,6 +79,14 @@ def parse_day(text):
 
 
 def main(argv=None):
+    if argv is None:
+        worker_args = sys.argv[1:]
+    else:
+        worker_args = list(argv)
+    if worker_args[:1] == ["--excel-vba-worker"]:
+        from common.excel_vba_worker import main as run_worker
+        return run_worker(worker_args[1:])
+
     ap = argparse.ArgumentParser(description="01_StartSchedule: run 2-2-3, 2-4, 2-5 and 2-6 for this week.")
     ap.add_argument("--su-others", default=None, help="the SU_Others workbook of the week (.xlsm / .xlsx): a path or a SharePoint link")
     ap.add_argument("--seiban-list", default=None, help="the seiban list workbook of the week (.xlsm / .xlsx): a path or a SharePoint link")
@@ -87,7 +95,7 @@ def main(argv=None):
     ap.add_argument("--no-submit", action="store_true", help="stop after the 03 files are made; nothing is sent to the solver")
     ap.add_argument("--yes", action="store_true", help="run a week again even if it was already sent to the solver")
     ap.add_argument("--no-ui", action="store_true", help="never open the window (an error when a file is missing)")
-    args = ap.parse_args(argv)
+    args = ap.parse_args(worker_args)
 
     try:
         settings = st.load(args.config or DEFAULT_CONFIG, HERE)

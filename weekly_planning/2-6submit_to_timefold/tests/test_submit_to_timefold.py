@@ -52,8 +52,12 @@ class Params(unittest.TestCase):
             p = api.build_params(str(f), stage2_minutes=9)
         self.assertEqual((5, 9, 20, True), (p["stage1_minutes"], p["stage2_minutes"], p["stage1_unimproved_seconds"], p["stage2_enabled"]))
 
+    def test_the_number_of_searches_is_sent_only_when_set(self):
+        self.assertNotIn("parallel_searches", api.build_params(parallel_searches=None))
+        self.assertEqual(1, api.build_params(parallel_searches=1)["parallel_searches"])
+
     def test_bad_values_are_refused(self):
-        for bad in ({"stage1_minutes": 0}, {"stage2_minutes": -3}):
+        for bad in ({"stage1_minutes": 0}, {"stage2_minutes": -3}, {"parallel_searches": 0}):
             with self.assertRaises(api.ApiError):
                 api.build_params(**bad)
 
@@ -188,6 +192,14 @@ class Submit(unittest.TestCase):
         self.assertEqual("cli_run", up["runId"])
         self.assertIn(b"stage1_minutes: 7", up["files"]["params"][1])
         self.assertIn(b"random_seed: 9", up["files"]["params"][1])
+
+    def test_the_number_of_searches_comes_from_config_txt_or_the_command_line(self):
+        with FakeApi() as srv:
+            cfg = self.full_config(srv.url, extra="parallel_searches = 1\n")
+            run(["--config", cfg, "--run-id", "one"])
+            run(["--config", cfg, "--run-id", "four", "--parallel-searches", "4"])
+        self.assertIn(b"parallel_searches: 1", srv.uploads[0]["files"]["params"][1])
+        self.assertIn(b"parallel_searches: 4", srv.uploads[1]["files"]["params"][1])
 
     def test_relative_paths_in_config_txt_are_relative_to_the_config_folder(self):
         with FakeApi() as srv:

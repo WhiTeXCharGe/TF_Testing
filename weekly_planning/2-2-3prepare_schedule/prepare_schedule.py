@@ -44,7 +44,7 @@ from common.cell_names import cell_name_key   # noqa: E402
 from common.dates import ymd   # noqa: E402
 from common.flexible_schedule import read_prev_flexible   # noqa: E402
 from common.text import match_key, name_key, tool_code   # noqa: E402
-from common.trips import pair_fifo, pair_fifo_repaired, read_mark, task_key   # noqa: E402
+from common.trips import is_move, pair_fifo, pair_fifo_repaired, read_mark, task_key   # noqa: E402
 from common.worker_skills import DEFAULT_ROLE_LEVEL, STATUS_TO_TYPE, parse_worker_skills, role_skills   # noqa: E402
 from common.yaml_io import dump_yaml, load_yaml   # noqa: E402
 
@@ -200,6 +200,43 @@ def infer_trip_region(worker_key, start, end, worker_code_days, code_region, wor
     if len(by_label) > 1:
         return None, f"fab names of several regions in the labels {dict(by_label)}"
     return None, "no module of a known region and no fab name in the labels between FI and FO"
+
+
+def move_boundaries(fifo, moves, prev_trips, regions):
+    """The 移動 cells that stand for FO + FI (3-3 writes 移動 where one trip ends and the next starts on the same day).
+    Most 移動 cells are a travel day inside one trip, so a cell only counts when
+      * it is a start or end date of a flexible trip of last week and an FI before it or an FO after it is still there, or
+      * it lies between an FI and an FO, and the work on its two sides is in different regions.
+    Returns ({worker_key: {date}} read as FO/FI, {worker_key: {date}} that are a one-day trip of last week)."""
+    trip_dates, one_day = defaultdict(set), defaultdict(set)
+    for t in prev_trips:
+        trip_dates[t["worker_key"]].update((t["start"], t["end"]))
+        if t["start"] == t["end"]:
+            one_day[t["worker_key"]].add(t["start"])
+    shared, single = defaultdict(set), defaultdict(set)
+    for wk, days in moves.items():
+        marks = dict(fifo.get(wk, {}))
+        work = regions.get(wk, {})
+        for d in sorted(days):
+            before = max((x for x in marks if x < d), default=None)
+            after = min((x for x in marks if x > d), default=None)
+            opened = before is not None and marks[before] in ("FI", "FO/FI")
+            closes = after is not None and marks[after] in ("FO", "FO/FI")
+            if d in one_day[wk] and not (opened and closes):
+                single[wk].add(d)
+                continue
+            if d in trip_dates[wk] and (opened or closes):
+                pass
+            elif opened and closes:
+                left = {region for x, region in work.items() if before <= x < d}
+                right = {region for x, region in work.items() if d < x <= after}
+                if not (left and right and left.isdisjoint(right)):
+                    continue
+            else:
+                continue
+            marks[d] = "FO/FI"
+            shared[wk].add(d)
+    return shared, single
 
 
 # ----------------------------------------------------------------------------- master data (EnvConfig)
@@ -509,8 +546,19 @@ def prepare(prev_flex_doc, prev_env_doc, sheet, seiban_rows, today, default_trip
     env = master["env"]
     fab_region = fab_name_regions(env)
     regions = work_regions(worker_text_days, master["code_region"], fab_region)
+    shared, single = move_boundaries(sheet["fifo"], sheet.get("moves") or {}, prev["trips"], regions)
+    used = {(wk, d) for found in (shared, single) for wk, days_ in found.items() for d in days_}
+    if used:        # such a cell is a trip mark, not a task of that day
+        report.append(f"INFO: {len(used)} cells with 移動 were read as FO + FI: one trip ends and the next one starts there")
+        sheet = dict(sheet, date_map={k: v for k, v in sheet["date_map"].items() if k not in used})
+        for wk, d in used:
+            activity[wk].discard(d)
+            worker_task_days[wk].pop(d, None)
+            worker_text_days[wk].pop(d, None)
+    fifo = {wk: {**sheet["fifo"].get(wk, {}), **{d: "FO/FI" for d in shared.get(wk, ())}}
+            for wk in list(sheet["fifo"]) + [w for w in single if w not in sheet["fifo"]]}
     sheet_pairs, repaired = {}, 0
-    for wk, marks in sheet["fifo"].items():
+    for wk, marks in fifo.items():
         if repair_fifo:
             pairs, notes = pair_fifo_repaired(marks, activity[wk], window, max_gap_days, chain_days=chain_days,
                                               regions=regions.get(wk), tasks=worker_task_days.get(wk))
@@ -519,7 +567,7 @@ def prepare(prev_flex_doc, prev_env_doc, sheet, seiban_rows, today, default_trip
         else:
             pairs, warns = pair_fifo(marks)
             report += [f"WARN: FI/FO of {display.get(wk, wk)}: {w}" for w in warns]
-        sheet_pairs[wk] = pairs
+        sheet_pairs[wk] = sorted(set(pairs) | {(d, d) for d in single.get(wk, ())})
 
     # --- 2-2: decisions
     flexible, fixed_modules = decide_modules(prev["modules"], module_cells, today, prev.get("misc_cover"),
@@ -596,7 +644,7 @@ def prepare(prev_flex_doc, prev_env_doc, sheet, seiban_rows, today, default_trip
     for wk, s, e, prev_reg in trip_dec["fixed"]:
         region, note = ((prev_reg, None) if prev_reg else
                         infer_trip_region(wk, s, e, worker_code_days, master["code_region"], worker_text_days, fab_region,
-                                    mark_days=sheet["fifo"].get(wk, {})))
+                                    mark_days=fifo.get(wk, {})))
         if note:
             report.append(f"  NOTE trip {display.get(wk, wk)} {s}..{e}: {note}")
         if region is None:
@@ -670,11 +718,13 @@ def read_sheet(su_path, sheets, skill_sheet, skill_path=None):
         return {(wid_to_key[wid], ymd(dt)): v for (wid, dt), v in m.items()}
 
     fifo = defaultdict(dict)
+    moves = defaultdict(set)
     variants = {}
     for sheet_name in [s for s in sheets if s in wb.sheetnames]:
         ws = wb[sheet_name]
         date_row_idx, date_cols, dt_by_col = su_others.find_date_header_ws(ws)
         cols = su_others.detect_su_columns(ws, date_row_idx + 1, stamp_row_idx=date_row_idx)
+        date_cols, dt_by_col = su_others.day_columns(ws, date_row_idx, date_cols, dt_by_col)
         start = date_row_idx + 2
         for row in ws.iter_rows(min_row=start, min_col=1, max_col=max(date_cols)):
             name = row[cols["name"]].value if cols["name"] < len(row) else None
@@ -685,6 +735,8 @@ def read_sheet(su_path, sheets, skill_sheet, skill_path=None):
             for c in date_cols:
                 v = row[c - 1].value
                 mark = read_mark(v)
+                if is_move(v):
+                    moves[key].add(ymd(dt_by_col[c]))
                 if mark:
                     fifo[key][ymd(dt_by_col[c])] = mark
                     raw = unicodedata.normalize("NFKC", v).strip()
@@ -692,7 +744,7 @@ def read_sheet(su_path, sheets, skill_sheet, skill_path=None):
                         variants[raw] = (mark, variants.get(raw, (mark, 0))[1] + 1)
     return {
         "workers": workers, "date_map": keyed(su["worker_date_map"]), "personal_map": keyed(su["worker_personal_map"]),
-        "color_map": keyed(su["worker_color_map"]), "fifo": dict(fifo), "fifo_variants": variants,
+        "color_map": keyed(su["worker_color_map"]), "fifo": dict(fifo), "moves": dict(moves), "fifo_variants": variants,
         "plan_range": su["plan_range"], "continued_cells": len(su["continued_cells"]), "fi_bar_cells": len(su["fi_bar_cells"]),
         "fo_bar_cells": len(su["fo_bar_cells"]),
         "blank_bar_cells": {(wid_to_key[wid], ymd(dt)) for wid, dt in su["fi_bar_cells"] + su["fo_bar_cells"]},

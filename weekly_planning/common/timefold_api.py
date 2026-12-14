@@ -168,7 +168,8 @@ def build_params(params_file=None, **overrides):
             raise ApiError(f"{params_file} must be a YAML map (key: value)")
         params.update(loaded or {})
     params.update({k: v for k, v in overrides.items() if v is not None})
-    for key in ("stage1_minutes", "stage2_minutes", "stage1_unimproved_seconds", "stage2_unimproved_seconds"):
+    for key in ("stage1_minutes", "stage2_minutes", "stage1_unimproved_seconds", "stage2_unimproved_seconds",
+                "parallel_searches"):
         if key in params and (not isinstance(params[key], int) or isinstance(params[key], bool) or params[key] < 1):
             raise ApiError(f"{key} must be a whole number of at least 1 (got {params[key]!r})")
     return params

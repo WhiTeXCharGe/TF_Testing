@@ -284,11 +284,31 @@ class Trips(unittest.TestCase):
     COLS = {f"2026/12/{n:02d}": 9 + n for n in range(1, 31)}
     ROWS = {"yamada": [5]}
 
-    def plan(self, want, remove=None, marks=None, texts=None, blocked=()):
+    def plan(self, want, remove=None, marks=None, texts=None, blocked=(), moves=()):
         marks = marks or {}
         by_row = {5: texts or {}}
         return w.plan_trips({"yamada": want}, {"yamada": remove} if remove else {}, self.ROWS, self.COLS, marks, by_row,
-                            lambda r, c: (r, c) in set(blocked), "2026/12/01")
+                            lambda r, c: (r, c) in set(blocked), "2026/12/01", moves=set(moves))
+
+    def test_a_mark_that_is_already_there_is_left_alone_without_a_conflict(self):
+        clears, sets, report = self.plan([("2026/12/05", "2026/12/10")], marks={(5, 14): "FI", (5, 19): "FO"},
+                                         texts={"2026/12/05": "FI", "2026/12/10": "FO"})
+        self.assertEqual(([], [], []), (clears, sets, report))
+
+    def test_the_fi_of_a_new_trip_on_the_fo_of_a_fixed_trip_shares_the_cell(self):
+        _c, sets, report = self.plan([("2026/12/05", "2026/12/10")], marks={(5, 14): "FO"}, texts={"2026/12/05": "FO"})
+        self.assertEqual({(5, 14, "FO/FI"), (5, 19, "FO")}, set(sets))
+        self.assertEqual([], report)
+
+    def test_a_move_cell_on_a_trip_date_already_counts_as_fo_and_fi(self):
+        _c, sets, report = self.plan([("2026/12/05", "2026/12/10")], texts={"2026/12/05": "移動"}, moves={(5, 14)})
+        self.assertEqual([(5, 19, "FO")], sets)
+        self.assertEqual([], report)
+
+    def test_removing_our_trip_from_a_move_cell_leaves_the_fo_of_the_fixed_trip(self):
+        _c, sets, _ = self.plan([], remove=[("2026/12/05", "2026/12/10")], marks={(5, 19): "FO"},
+                                texts={"2026/12/05": "移動", "2026/12/10": "FO"}, moves={(5, 14)})
+        self.assertEqual([(5, 14, "FO")], sets)
 
     def test_fi_on_the_first_day_and_fo_on_the_last_day(self):
         clears, sets, report = self.plan([("2026/12/05", "2026/12/10")])
@@ -322,15 +342,23 @@ class Trips(unittest.TestCase):
         clears, sets, _ = self.plan([], remove=[("2026/12/05", "2026/12/10")], marks=marks, texts=texts)
         self.assertEqual([(5, 14)], clears)                      # the FO on 12/10 still ends one trip and starts the next
 
-    def test_cells_with_tasks_or_red_cells_are_conflicts(self):
-        clears, sets, report = self.plan([("2026/12/05", "2026/12/10")], texts={"2026/12/05": "task A"}, blocked={(5, 19)})
-        self.assertEqual([], sets)
-        self.assertEqual(2, sum(1 for r in report if r.startswith("CONFLICT")))
+    def test_cells_with_tasks_are_conflicts(self):
+        _c, sets, report = self.plan([("2026/12/05", "2026/12/10")], texts={"2026/12/05": "task A"})
+        self.assertEqual([(5, 19, "FO")], sets)
+        self.assertEqual(1, sum(1 for r in report if r.startswith("CONFLICT")))
 
-    def test_one_day_trips_and_unknown_workers_are_reported_not_written(self):
+    def test_red_and_grey_cells_are_written_over_and_reported(self):
+        _c, sets, report = self.plan([("2026/12/05", "2026/12/10")], texts={"2026/12/05": "休"}, blocked={(5, 14), (5, 19)})
+        self.assertEqual({(5, 14, "FI"), (5, 19, "FO")}, set(sets))
+        self.assertEqual(0, sum(1 for r in report if r.startswith("CONFLICT")))
+        self.assertTrue(any(r.startswith("WARN") and "休" in r for r in report))
+
+    def test_a_one_day_trip_is_one_shared_mark(self):
         _c, sets, report = self.plan([("2026/12/05", "2026/12/05")])
-        self.assertEqual([], sets)
-        self.assertTrue(any("one-day trip" in r for r in report))
+        self.assertEqual([(5, 14, "FO/FI")], sets)
+        self.assertEqual([], report)
+
+    def test_unknown_workers_are_reported_not_written(self):
         _c, sets, report = w.plan_trips({"nobody": [("2026/12/05", "2026/12/10")]}, {}, self.ROWS, self.COLS, {}, {}, lambda r, c: False, "2026/12/01")
         self.assertTrue(any("no row in the sheet" in r for r in report))
 

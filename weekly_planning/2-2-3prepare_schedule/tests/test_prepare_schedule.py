@@ -319,6 +319,70 @@ def days(first, last):
     return [(a + timedelta(n)).strftime("%Y/%m/%d") for n in range((b - a).days + 1)]
 
 
+class CellsPastTheLastDate(unittest.TestCase):
+    def test_read_sheet_reads_the_columns_after_the_last_date_as_the_following_days(self):
+        import tempfile
+        import warnings
+        from datetime import datetime, timedelta
+        from openpyxl import Workbook
+
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "予定表_2026"
+        ws.cell(2, 1, "企業名")
+        ws.cell(2, 2, "姓名")
+        ws.cell(3, 1, "CompanyA")
+        ws.cell(3, 2, "山田 太郎")
+        for n in range(2):
+            ws.cell(1, 3 + n, datetime(2026, 12, 14) + timedelta(n))     # dates for 12/14 and 12/15 only
+        for column in (3, 4, 5, 6):
+            ws.cell(3, column, "work")                                   # the bar goes on to 12/17
+        ws.cell(3, 8, "FO")                                              # 12/19
+        ws.cell(2, 10, "備考")                                           # a headed column is not a day
+        ws.cell(3, 10, "note")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "su.xlsx")
+            wb.save(path)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                read = ps.read_sheet(path, ["予定表_2026"], None)
+        k1 = name_key("山田 太郎")
+        self.assertEqual([(k1, f"2026/12/{n}") for n in (14, 15, 16, 17)], sorted(read["date_map"]))
+        self.assertEqual({k1: {"2026/12/19": "FO"}}, read["fifo"])
+        self.assertEqual("2026/12/15", read["plan_range"]["end_date"])   # the calendar itself still ends on its last date
+
+
+class MoveCells(unittest.TestCase):
+    """移動 is a day of travel. It is read as FO + FI only where one trip really ends and the next one starts."""
+
+    def prepare(self, cells, fifo, moves):
+        k1 = name_key("山田 太郎")
+        s = sheet(date_map={(k1, d): text for d, text in cells.items()}, personal_map={}, fifo={k1: fifo},
+                  moves={k1: set(moves)})
+        out = ps.prepare(prev_flexible(), prev_env(), s, SEIBAN, "2026/10/10", default_trip_region=ps.NEUTRAL_REGION_ID)
+        schedule = out["schedule"]["schedule"]
+        found = next(t for t in schedule["trip_list"] if t["worker"] == "w007")["trips"]
+        move_tasks = [t for t in schedule["misc_task_list"] if t["name"] == "移動"]
+        return [(t["start_date"], t["end_date"]) for t in found], move_tasks
+
+    def test_the_start_of_a_flexible_trip_of_last_week_splits_the_trip(self):
+        trips, move_tasks = self.prepare({"2026/10/19": "移動"}, {"2026/10/12": "FI", "2026/10/23": "FO"}, ["2026/10/19"])
+        self.assertEqual([("2026/10/12", "2026/10/19"), ("2026/10/19", "2026/10/23")], trips)
+        self.assertEqual([], move_tasks)
+
+    def test_work_in_another_region_on_each_side_splits_the_trip(self):
+        cells = {"2026/11/03": CODE_A, "2026/11/05": "移動", "2026/11/07": CODE_D}
+        trips, move_tasks = self.prepare(cells, {"2026/11/02": "FI", "2026/11/09": "FO"}, ["2026/11/05"])
+        self.assertEqual([("2026/11/02", "2026/11/05"), ("2026/11/05", "2026/11/09")], trips)
+        self.assertEqual([], move_tasks)
+
+    def test_an_ordinary_move_day_stays_inside_its_trip(self):
+        cells = {"2026/11/03": CODE_A, "2026/11/05": "移動", "2026/11/07": CODE_A}
+        trips, move_tasks = self.prepare(cells, {"2026/11/02": "FI", "2026/11/09": "FO"}, ["2026/11/05"])
+        self.assertEqual([("2026/11/02", "2026/11/09")], trips)
+        self.assertEqual(1, len(move_tasks))
+
+
 class FiFoRepairInPrepare(unittest.TestCase):
     def test_prepare_keeps_every_trip_even_without_a_region_and_repairs_orphans(self):
         s = sheet()

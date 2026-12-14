@@ -32,13 +32,19 @@ def is_link(text):
 
 
 class FileSource:
-    def __init__(self, tenant_id=None, client_id=None, sign_in=None, client_factory=None):
+    def __init__(
+        self, tenant_id=None, client_id=None, sign_in=None, client_factory=None,
+        backend="graph", excel_runner=None,
+    ):
         """sign_in(url, code) -> bool: shows the sign-in code to the user (a window that is safe to use from the thread that fetches);
-        None = the window of file_operation_sharepoint. client_factory(): a replacement for the SharePoint client (tests)."""
+        None = the window of file_operation_sharepoint. client_factory(): a replacement for the SharePoint client (tests).
+        excel_runner: the existing ExcelComRunner used for an Excel/VBA fetch (tests may inject a fake)."""
         self.tenant_id = (tenant_id or "").strip()
         self.client_id = (client_id or "").strip()
         self.sign_in = sign_in
         self.client_factory = client_factory
+        self.backend = (backend or "graph").strip().lower()
+        self.excel_runner = excel_runner
         self._client = None
 
     # ------------------------------------------------------------------------------------------ before the run
@@ -50,6 +56,15 @@ class FileSource:
         if not is_link(text):
             if not Path(text).is_file():
                 raise SourceError(f"{label}のファイルが見つかりません: {text}")
+            return
+        if self.backend not in ("excel_vba", "graph"):
+            raise SourceError(f"{label}のSharePoint取得方式が不正です: {self.backend}")
+        if self.backend == "excel_vba":
+            if self.excel_runner is None:
+                raise SourceError(f"{label}のSharePoint取得に必要なExcelランナーが設定されていません")
+            macro_path = getattr(self.excel_runner, "macro_path", None)
+            if isinstance(macro_path, (str, Path)) and not Path(macro_path).is_file():
+                raise SourceError(f"{label}のSharePoint取得に必要な管理用マクロが見つかりません: {macro_path}")
             return
         if not (self.tenant_id and self.client_id):
             raise SourceError(f"{label}にSharePointのリンクが指定されましたが、設定ファイルに tenant_id と client_id が設定されていません")
@@ -73,6 +88,28 @@ class FileSource:
             self._accept(source.name, suffixes)
             shutil.copy2(source, dest)
             return Fetched(dest, source.name)
+        if self.backend == "excel_vba":
+            try:
+                inspected = self.excel_runner.inspect(text)
+                self._accept(inspected.name, suffixes)
+                if inspected.name.startswith(LOCK_PREFIX):
+                    raise SourceError(
+                        f"SharePoint上のファイル名が {inspected.name} になっています。"
+                        "02_UpdateSchedule が結果を書き込み中の可能性があります。しばらくしてからやり直してください。"
+                    )
+                dest = folder / (stem + inspected.extension.lower())
+                if dest.exists():
+                    dest.unlink()
+                copied = self.excel_runner.save_copy_as_local(text, dest)
+                if copied != inspected:
+                    raise SourceError(f"SharePointから取得中にファイル情報が変わりました: {inspected.name}")
+                if not dest.is_file():
+                    raise SourceError(f"Excelで作成されたコピーが見つかりません: {dest}")
+            except SourceError:
+                raise
+            except Exception as e:
+                raise SourceError(f"SharePointからExcelでファイルを取得できませんでした（{e}）") from e
+            return Fetched(dest, inspected.name)
         try:
             client = self._get_client()
             url = client.get_file_url_from_sharing_link(text)

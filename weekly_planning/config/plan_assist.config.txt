@@ -15,8 +15,12 @@ skill_file =
 start_env = EnvConfig_start.yaml
 
 # ---------------------------------------------------------------------------------------------------- SharePoint
-tenant_id = a54b00a2-87e8-4e92-a76d-de53269b7ddd
-client_id = 18cd7185-631e-4b45-9668-aa8c0ad18469
+# Excel/VBA backend is not yet connected. SharePoint currently uses Graph.
+# The following settings are reserved for the future Excel/VBA implementation.
+sharepoint_backend = excel_vba
+excel_macro_path = ..\excel\SharePointOperations.xlsm
+excel_visible = false
+excel_timeout_seconds = 120
 
 # ---------------------------------------------------------------------------------------------------- sheets (they carry the year)
 su_sheet = 予定表_2026
@@ -40,7 +44,7 @@ client_id = 18cd7185-631e-4b45-9668-aa8c0ad18469
 submit = true
 # mode: online = the API controller on Azure (azure_url), local = the solver on this PC (local_url)
 mode = online
-azure_url = https://as-eq-installation-dev-api-app.livelyground-11135bce.japaneast.azurecontainerapps.io
+azure_url = https://as-eq-installation-dev-api-app-test.livelyground-11135bce.japaneast.azurecontainerapps.io
 local_url = http://localhost:3001
 # Empty run_id = date and time (on Azure a name can be used only once).
 run_id =
@@ -51,5 +55,8 @@ stage2_minutes = 20
 stage1_unimproved_seconds = 3600
 stage1_stop_when_feasible = true
 stage2_unimproved_seconds = 1200
+# Searches the solver runs at once in stage 1: 4 = on (the solver default, also when empty), 1 = one search.
+# OFF FOR NOW (temporary). One search can get stuck where four find a plan with 0 hard: set 4 again for that.
+parallel_searches = 1
 random_seed =
 allow_cut_fixed_trip = false

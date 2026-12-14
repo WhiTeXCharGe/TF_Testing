@@ -51,6 +51,9 @@ def fail_visibly(text):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--excel-vba-worker":
+        from common.excel_vba_worker import main as run_worker
+        return run_worker(sys.argv[2:])
     try:
         from update_schedule.gui import main as run_window
         run_window()

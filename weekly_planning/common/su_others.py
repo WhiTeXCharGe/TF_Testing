@@ -46,6 +46,23 @@ def find_date_header_ws(ws, max_scan_rows=12):
     raise RuntimeError("Could not find date header row in SU_Others.")
 
 
+MAX_DAYS_PAST_THE_END = 366
+
+
+def day_columns(ws, date_row_idx, date_cols, dt_by_col):
+    """(date_cols, dt_by_col) with the columns right of the last date added as the following days. Planners go on writing a
+    bar where the calendar has ended; 3-3 adds the date headers of those columns later. They end at the first column that
+    has something in the header rows (that is not a day)."""
+    date_cols, dt_by_col = sorted(date_cols), dict(dt_by_col)
+    last = date_cols[-1]
+    for col in range(last + 1, min(ws.max_column, last + MAX_DAYS_PAST_THE_END) + 1):
+        if any(ws.cell(r, col).value not in (None, "") for r in range(1, date_row_idx + 2)):
+            break
+        date_cols.append(col)
+        dt_by_col[col] = dt_by_col[last] + pd.Timedelta(days=col - last)
+    return date_cols, dt_by_col
+
+
 def detect_su_columns(ws, label_row_idx, stamp_row_idx=None):
     """
     Detect SU_Others columns from the label row by their Japanese header,
@@ -215,6 +232,8 @@ def parse_su_others(path: str, sheet_names=("予定表_2026",), date_filter=None
         label_row_idx = date_row_idx + 1
         cols = detect_su_columns(ws, label_row_idx, stamp_row_idx=date_row_idx)
         company_c, name_c, role_c = cols["company"], cols["name"], cols["role"]
+        calendar_cols = date_cols                       # the plan range is the calendar of the sheet
+        date_cols, dt_by_col = day_columns(ws, date_row_idx, date_cols, dt_by_col)
 
         if f_start is not None and f_end is not None:
             date_cols = [c for c in date_cols if f_start <= dt_by_col[c] <= f_end]
@@ -222,8 +241,9 @@ def parse_su_others(path: str, sheet_names=("予定表_2026",), date_filter=None
             continue
 
         worker_start_row = date_row_idx + 2
-        s = min(dt_by_col[c] for c in date_cols)
-        e = max(dt_by_col[c] for c in date_cols)
+        in_calendar = [c for c in date_cols if c in set(calendar_cols)] or date_cols
+        s = min(dt_by_col[c] for c in in_calendar)
+        e = max(dt_by_col[c] for c in in_calendar)
         plan_start = s if plan_start is None else min(plan_start, s)
         plan_end = e if plan_end is None else max(plan_end, e)
 

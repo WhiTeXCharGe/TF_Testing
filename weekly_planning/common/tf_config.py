@@ -25,7 +25,7 @@ SUBMIT_KEYS = CONNECTION_KEYS + (
     "schedule", "env", "out_dir", "run_id", "params_file",
     "stage1_minutes", "stage2_minutes", "stage2_enabled", "stage1_unimproved_seconds", "stage1_stop_when_feasible",
     "stage2_unimproved_seconds",
-    "random_seed", "allow_cut_fixed_trip")
+    "random_seed", "allow_cut_fixed_trip", "parallel_searches")
 RECEIVE_KEYS = CONNECTION_KEYS + ("run_info", "run_id", "result_dir", "watch", "download")
 APPLY_SEIBAN_KEYS = ("schedule", "env", "seiban_list", "out_dir", "sheet", "report")          # tool 2-4 (no server)
 ALIASES = {"url": "azure_url", "azure": "azure_url", "jobid": "run_id", "job_id": "run_id", "output_dir": "out_dir"}

@@ -69,6 +69,7 @@ def main(argv=None):
     ap.add_argument("--stage1-unimproved-seconds", type=int, default=None, help="stage 1 stops after this long without improvement (solver default 600)")
     ap.add_argument("--stage2-unimproved-seconds", type=int, default=None, help="stage 2 stops after this long without improvement (solver default 60)")
     ap.add_argument("--seed", type=int, default=None, help="random seed (config: random_seed)")
+    ap.add_argument("--parallel-searches", type=int, default=None, help="searches run at once in stage 1, 1 = one (solver default 4)")
     ap.add_argument("--allow-cut-fixed-trip", action="store_true", help="let the solver cut Fixed trips without work inside (off by default)")
     ap.add_argument("--dry-run", action="store_true", help="show what would be sent, send nothing")
     args = ap.parse_args(argv)
@@ -93,6 +94,7 @@ def main(argv=None):
             stage1_stop_when_feasible=cfg.bool("stage1_stop_when_feasible"),
             stage2_unimproved_seconds=first(args.stage2_unimproved_seconds, cfg.int("stage2_unimproved_seconds")),
             random_seed=first(args.seed, cfg.int("random_seed")),
+            parallel_searches=first(args.parallel_searches, cfg.int("parallel_searches")),
             allow_cut_fixed_trip=True if args.allow_cut_fixed_trip else cfg.bool("allow_cut_fixed_trip"))
         conn = tfc.connection(cfg, args.mode, args.api_url)
         run_id = api.check_run_id(first(args.run_id, cfg.text("run_id")) or api.new_run_id())

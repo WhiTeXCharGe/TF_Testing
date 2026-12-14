@@ -16,9 +16,10 @@ CONFIG_NAME = "plan_assist.config.txt"
 # settings that are handed on to tool 2-6 (submit_to_timefold) when they are set
 SOLVER_KEYS = ("mode", "azure_url", "local_url", "run_id", "params_file", "stage1_minutes", "stage2_enabled", "stage2_minutes",
                "stage1_unimproved_seconds", "stage1_stop_when_feasible", "stage2_unimproved_seconds", "random_seed",
-               "allow_cut_fixed_trip")
+               "allow_cut_fixed_trip", "parallel_searches")
 KNOWN = ("tools_dir", "master_dir", "work_dir", "skill_file", "start_env", "su_sheet", "skill_sheet", "seiban_sheet",
-         "default_skill_level", "submit", "tenant_id", "client_id") + SOLVER_KEYS
+         "default_skill_level", "submit", "tenant_id", "client_id", "sharepoint_backend", "excel_macro_path",
+         "excel_visible", "excel_timeout_seconds") + SOLVER_KEYS
 TRUE, FALSE = ("true", "yes", "on", "1"), ("false", "no", "off", "0")
 
 
@@ -115,6 +116,42 @@ class Settings:
             self.base_dir.parent.parent,
         ]
         return next((c for c in candidates if (c / "common").is_dir()), candidates[0])
+
+    @property
+    def sharepoint_backend(self):
+        value = (self.text("sharepoint_backend", "excel_vba") or "excel_vba").lower()
+        if value not in {"excel_vba", "graph"}:
+            raise SettingsError(
+                f"{self._where()}: sharepoint_backend は excel_vba か graph にしてください"
+                f"（現在: {value!r}）"
+            )
+        return value
+
+    @property
+    def excel_macro_path(self):
+        path = self.folder("excel_macro_path", "../excel/SharePointOperations.xlsm")
+        if path is None or path.suffix.casefold() != ".xlsm":
+            raise SettingsError(
+                f"{self._where()}: excel_macro_path は .xlsm ファイルを指定してください"
+                f"（現在: {path!s}）"
+            )
+        return path
+
+    @property
+    def excel_visible(self):
+        return self.flag("excel_visible", False)
+
+    @property
+    def excel_timeout_seconds(self):
+        value = self.whole("excel_timeout_seconds")
+        if value is None:
+            return 120
+        if value < 1:
+            raise SettingsError(
+                f"{self._where()}: excel_timeout_seconds は1以上にしてください"
+                f"（現在: {value!r}）"
+            )
+        return value
 
     def master_skill_file(self):
         """The skill workbook of the first week: skill_file, else the newest '*skill*' workbook in master_dir (None if none)."""

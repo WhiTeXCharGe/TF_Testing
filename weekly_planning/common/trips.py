@@ -55,6 +55,14 @@ def pair_fifo(marks):
     return pairs, warnings
 
 
+MOVE_TEXT = "移動"     # a day of travel; 3-3 writes it where an FO and an FI fall on the same day
+
+
+def is_move(text):
+    """True for a cell that says only 移動. It is not a mark by itself: most such cells are travel inside one trip."""
+    return isinstance(text, str) and unicodedata.normalize("NFKC", text).strip() == MOVE_TEXT
+
+
 def read_mark(text):
     """'FI' / 'FO' / 'FO/FI' / None for one cell text. Tolerates case, full-width letters, spaces, the typos F1 / Fl / F0
     and a trailing note such as FI(仮).  Anything else (including 移動) is not a mark."""
