@@ -15,6 +15,7 @@ from common.excel_vba_sharepoint import (
 )
 from update_schedule.paths import ApplicationPaths
 from update_schedule.macro import publish_macro
+from update_schedule import problem_messages
 from update_schedule.run_state import (
     InvalidStateTransitionError,
     RunDirectory,
@@ -45,6 +46,7 @@ class WriteResultLike(Protocol):
     output_path: Path
     warning_count: int
     conflict_count: int
+    problems: tuple
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,8 @@ class UpdateResult:
     warning_count: int
     conflict_count: int
     warnings: tuple[str, ...]
+    problems: tuple[str, ...] = ()          # 3-3が上書きした内容・反映できなかった内容（日本語）
+    problem_log: Path | None = None
 
 
 class ToolLoadError(RunStateError):
@@ -471,10 +475,14 @@ def _run_update_locked(
         _require_output(expected_result, "3-3 rewritten workbook")
         if write_result.warning_count < 0 or write_result.conflict_count < 0:
             raise RunStateError("3-3 returned negative warning/conflict counts")
-        if write_result.conflict_count:
-            raise RunStateError(
-                f"3-3 reported {write_result.conflict_count} conflict(s)"
-            )
+        # 競合があっても反映は止めない。内容は画面とstepsのログに残す。
+        problems = tuple(problem_messages.message(p) for p in getattr(write_result, "problems", ()))
+        problem_log = None
+        if problems:
+            try:
+                problem_log = problem_messages.write_log(run.steps, problems, str(workbook_reference))
+            except OSError as error:
+                warnings.append(f"反映エラーのログを保存できませんでした: {error}")
 
         if vba_runner is not None:
             assert isinstance(selected_workbook, str) and sheet_name is not None
@@ -575,4 +583,6 @@ def _run_update_locked(
         warning_count=write_result.warning_count,
         conflict_count=write_result.conflict_count,
         warnings=tuple(warnings),
+        problems=problems,
+        problem_log=problem_log,
     )

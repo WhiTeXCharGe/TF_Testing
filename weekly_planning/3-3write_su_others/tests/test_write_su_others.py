@@ -87,13 +87,20 @@ class Plan(unittest.TestCase):
         self.assertEqual({("M1", 5, 12)}, set(clears))        # 12/01 (col 10) is in the past: kept
         self.assertEqual([("M1", 5, 14, (5, 12))], [(c, r, k, d) for c, r, k, d in sets])
 
-    def test_cells_with_other_tasks_and_red_cells_are_conflicts_not_overwritten(self):
+    def test_cells_with_other_tasks_and_red_cells_are_written_over_and_reported(self):
         old = {"M1": {(5, 10)}}
         texts = {(5, 10), (5, 11), (5, 12)}
         clears, sets, report = self.plan(old, {"M1": {("yamada", "2026/12/02"), ("yamada", "2026/12/03"), ("yamada", "2026/12/04")}},
                                          texts=texts, red={(5, 13)})
-        self.assertEqual([], sets)
-        self.assertEqual(3, sum(1 for r in report if r.startswith("CONFLICT")))
+        self.assertEqual({(5, 11), (5, 12), (5, 13)}, {(r, c) for _m, r, c, _d in sets})
+        self.assertEqual(["overwritten", "overwritten", "unavailable"], sorted(r.problem.kind for r in report if hasattr(r, "problem")))
+
+    def test_a_worker_with_two_rows_keeps_two_tasks_of_one_day(self):
+        want = {"M1": {("twin", "2026/12/03")}, "M2": {("twin", "2026/12/03")}}
+        _c, sets, report = w.plan_changes({}, want, self.ROWS, self.COLS, empty=lambda r, c: True, blocked=lambda r, c: False,
+                                          from_date="2026/12/01", new_modules={"M1": ("M1", "1"), "M2": ("M2", "1")})
+        self.assertEqual({(7, 12), (8, 12)}, {(r, c) for _m, r, c, _d in sets})
+        self.assertEqual([], [r for r in report if hasattr(r, "problem")])
 
     def test_a_cell_freed_by_one_module_can_be_taken_by_another(self):
         old = {"M1": {(5, 10)}, "M2": {(6, 10)}}
@@ -107,7 +114,8 @@ class Plan(unittest.TestCase):
         want = {"M1": {("yamada", "2026/12/03")}, "M2": {("yamada", "2026/12/03")}}
         _c, sets, report = self.plan(old, want, texts={(5, 20), (6, 20)})
         self.assertEqual(1, len(sets))
-        self.assertTrue(any("already given to module M1" in r for r in report))
+        dropped = [r.problem for r in report if hasattr(r, "problem")]
+        self.assertEqual([("dropped", "M1", "M2", "2026/12/03")], [(p.kind, p.kept, p.lost, p.date) for p in dropped])
 
     def test_unknown_worker_date_outside_sheet_and_module_without_cells_are_reported(self):
         old = {"M1": {(5, 10)}}
@@ -187,9 +195,9 @@ class NewModules(unittest.TestCase):
         self.assertEqual([], sets)
         self.assertTrue(any("has no cell in the sheet" in r for r in report))
 
-    def test_a_new_module_does_not_overwrite_a_cell_with_another_task(self):
+    def test_a_new_module_is_written_over_another_task_and_reported(self):
         _c, sets, report = self.plan({}, {"N1": {("yamada", "2026/12/03")}}, {"N1": ("N1", "115")}, texts={(5, 12)})
-        self.assertEqual([], sets)
+        self.assertEqual(1, len(sets))
         self.assertTrue(any(r.startswith("CONFLICT") for r in report))
 
     def test_text_template_and_styles(self):
@@ -342,10 +350,11 @@ class Trips(unittest.TestCase):
         clears, sets, _ = self.plan([], remove=[("2026/12/05", "2026/12/10")], marks=marks, texts=texts)
         self.assertEqual([(5, 14)], clears)                      # the FO on 12/10 still ends one trip and starts the next
 
-    def test_cells_with_tasks_are_conflicts(self):
+    def test_a_mark_is_written_over_another_task_and_reported(self):
         _c, sets, report = self.plan([("2026/12/05", "2026/12/10")], texts={"2026/12/05": "task A"})
-        self.assertEqual([(5, 19, "FO")], sets)
-        self.assertEqual(1, sum(1 for r in report if r.startswith("CONFLICT")))
+        self.assertEqual({(5, 14, "FI"), (5, 19, "FO")}, set(sets))
+        self.assertEqual([("overwritten", "FI", "task A", "N5")],
+                         [(r.problem.kind, r.problem.kept, r.problem.lost, r.problem.cell) for r in report if hasattr(r, "problem")])
 
     def test_red_and_grey_cells_are_written_over_and_reported(self):
         _c, sets, report = self.plan([("2026/12/05", "2026/12/10")], texts={"2026/12/05": "休"}, blocked={(5, 14), (5, 19)})

@@ -25,6 +25,7 @@ _INTERMEDIATE_NAMES = (
     "04_Schedule.yaml",
     "04_EnvConfig.yaml",
     "FlexibleSchedule.yaml",
+    "3-3_write_errors.txt",
     "02_SU_Others_rewritten.xlsx",   # written here by older versions
     "02_SU_Others_rewritten.xlsm",
 )

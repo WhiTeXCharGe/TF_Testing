@@ -41,7 +41,7 @@ import re
 import sys
 import zipfile
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -58,18 +58,36 @@ from common.yaml_io import load_yaml   # noqa: E402
 
 
 @dataclass(frozen=True)
+class Problem:
+    """Something of the plan that was written over, or could not be written. The workbook is written anyway.
+    kind: overwritten, unavailable, dropped, old_not_found, no_row, outside, no_style, previous_warning."""
+    kind: str
+    worker: str = ""
+    date: str = ""
+    cell: str = ""
+    kept: str | None = None             # what is in the sheet now
+    lost: str | None = None             # what was written over or left out
+    count: int = 1
+
+
+class Note(str):
+    """A report line that also carries its Problem."""
+    def __new__(cls, text, problem):
+        note = super().__new__(cls, text)
+        note.problem = problem
+        return note
+
+
+@dataclass(frozen=True)
 class WriteResult:
     output_path: Path
     report_path: Path | None
     warning_count: int
     conflict_count: int
+    problems: tuple[Problem, ...] = ()
 
 
 class WriteVerificationError(RuntimeError):
-    pass
-
-
-class WriteConflictError(ValueError):
     pass
 
 
@@ -317,6 +335,7 @@ def plan_changes(old_cells, want, rows_by_worker, col_by_date, empty, blocked, f
     report, clears, wants, names_at = [], [], {}, {}
     date_of_col = {c: d for d, c in col_by_date.items()}
     removable_cells = old_cells if removable_cells is None else removable_cells
+    taken = set()                       # cells already chosen for a module: a second task goes to the worker's other row
     for code in sorted(set(want) | set(removable_cells)):
         old = removable_cells.get(code, set())
         old_by_row = defaultdict(set)
@@ -324,49 +343,57 @@ def plan_changes(old_cells, want, rows_by_worker, col_by_date, empty, blocked, f
             old_by_row[r].add(c)
         target = set()
         name_at = names_at.setdefault(code, {})
-        missing_worker = skipped_date = 0
+        missing_worker, skipped_date = Counter(), defaultdict(list)
         for wk, d in sorted(want.get(code, ())):
             if d < from_date:
                 continue
             if wk not in rows_by_worker:
-                missing_worker += 1
+                missing_worker[wk] += 1
                 continue
             col = col_by_date.get(d)
             if col is None:
-                skipped_date += 1
+                skipped_date[wk].append(d)
                 continue
             rows = rows_by_worker[wk]
             row = max(rows, key=lambda r: (
                 (r, col) in old,
+                (r, col) in old_cells.get(code, ()),
+                (r, col) not in taken,
                 empty(r, col) and not blocked(r, col),
+                not blocked(r, col),
                 len(old_by_row.get(r, ())),
             ))
             target.add((row, col))
+            taken.add((row, col))
             nm = (names or {}).get(code, {}).get((wk, d))
             if nm:
                 name_at[(row, col)] = nm
         wants[code] = target
-        if missing_worker:
-            report.append(f"CONFLICT: module {code}: {missing_worker} worker-days cannot be placed, the worker has no row in the sheet")
-        if skipped_date:
-            report.append(f"CONFLICT: module {code}: {skipped_date} worker-days cannot be placed, the date is outside the sheet")
+        for wk, n in sorted(missing_worker.items()):
+            report.append(Note(f"CONFLICT: module {code}: {n} worker-days cannot be placed, the worker has no row in the sheet ({wk})",
+                               Problem("no_row", worker=wk, lost=code, count=n)))
+        for wk, days in sorted(skipped_date.items()):
+            report.append(Note(f"CONFLICT: module {code}: {len(days)} worker-days cannot be placed, the date is outside the sheet ({wk})",
+                               Problem("outside", worker=wk, date=days[0], lost=code, count=len(days))))
         for r, c in sorted(old - target):
-            if date_of_col.get(c, "0000/00/00") >= from_date and not blocked(r, c):
+            if date_of_col.get(c, "0000/00/00") >= from_date:
                 clears.append((code, r, c))
 
     freed = {(r, c) for _code, r, c in clears}
+    name_of_row = {r: wk for wk, rows in rows_by_worker.items() for r in rows}
     claimed, sets, no_donor = {}, [], Counter()
+    for code in sorted(wants):                  # a cell that shows its module already stays with it
+        for cell in sorted(wants[code] & (removable_cells.get(code, set()) | old_cells.get(code, set()))):
+            if cell not in freed:
+                claimed.setdefault(cell, code)
     for code in sorted(wants):
         old = old_cells.get(code, set())
         for r, c in sorted(wants[code] - removable_cells.get(code, set())):
-            if blocked(r, c):
-                report.append(f"CONFLICT: {code} row {r} {col_letters(c)}: the cell is red / grey, left as it is")
-                continue
-            if not (empty(r, c) or (r, c) in freed):
-                report.append(f"CONFLICT: {code} row {r} {col_letters(c)}: the cell holds another task, left as it is")
-                continue
-            if (r, c) in claimed:
-                report.append(f"CONFLICT: {code} row {r} {col_letters(c)}: already given to module {claimed[(r, c)]}")
+            where = {"worker": name_of_row.get(r, ""), "date": date_of_col.get(c, ""), "cell": f"{col_letters(c)}{r}"}
+            holder = claimed.get((r, c), code)
+            if holder != code:
+                report.append(Note(f"CONFLICT: {code} row {r} {col_letters(c)}: already given to module {holder}, not written",
+                                   Problem("dropped", kept=holder, lost=code, **where)))
                 continue
             name = names_at.get(code, {}).get((r, c))
             if not old:
@@ -379,9 +406,23 @@ def plan_changes(old_cells, want, rows_by_worker, col_by_date, empty, blocked, f
                 if name and cell_name_key(name) != cell_name_key((text_of(*donor) if text_of else None) or ""):
                     donor = ("named", name, donor)       # the style of the real cell, the text of the cell_name
             claimed[(r, c)] = code
+            text = donor[1] if donor[0] in ("new", "named") else (text_of(*donor) if text_of else None) or ""
+            current = text_of(r, c) if text_of else None
+            if current and (r, c) not in freed and (((r, c) in old and not name)
+                                                    or cell_name_key(current) == cell_name_key(text)):
+                continue                                 # the cell says it already
+            if (r, c) not in freed and not empty(r, c):
+                report.append(Note(f"CONFLICT: {code} row {r} {col_letters(c)}: written over {current!r}",
+                                   Problem("overwritten", kept=text or code, lost=current, **where)))
+            elif blocked(r, c):
+                report.append(Note(f"CONFLICT: {code} row {r} {col_letters(c)}: written on a red / grey (unavailable) cell",
+                                   Problem("unavailable", kept=text or code, **where)))
+            if blocked(r, c):
+                donor = ("named", text, (r, c))          # the cell stays red / grey
             sets.append((code, r, c, donor))
     for code, n in sorted(no_donor.items()):
-        report.append(f"WARN: module {code} has no cell in the sheet, so its name and colour are unknown: {n} worker-days not written")
+        report.append(Note(f"WARN: module {code} has no cell in the sheet, so its name and colour are unknown: {n} worker-days not written",
+                           Problem("no_style", lost=code, count=n)))
     for code in sorted({c for c, _r, _k, dn in sets if dn[0] == "new"}):
         texts = Counter(dn[1] for c, _r, _k, dn in sets if c == code and dn[0] == "new")
         report.append(f"NEW module {code}: {sum(texts.values())} worker-days written as "
@@ -390,7 +431,7 @@ def plan_changes(old_cells, want, rows_by_worker, col_by_date, empty, blocked, f
 
 
 def plan_trips(want_trips, remove_trips, rows_by_worker, col_by_date, marks, texts_by_row, blocked, from_date,
-               moves=frozenset()):
+               moves=frozenset(), planned=None):
     """
     FI / FO of the flexible trips.
     want_trips  : {worker_key: [(start, end)]}   flexible trips of the schedule (FI on start, FO on end)
@@ -398,6 +439,7 @@ def plan_trips(want_trips, remove_trips, rows_by_worker, col_by_date, marks, tex
     marks       : {(row, col): 'FI'|'FO'|'FO/FI'}  FI / FO cells of the sheet now
     texts_by_row: {row: {date: text}}            every written day of a row (to repair the pairs of the sheet)
     blocked(row, col) -> True for red / grey cells: a mark is written on them too (reported)
+    planned     : {(row, col): code} cells the plan uses for work: a mark for the same cell is left out (reported)
     moves       : {(row, col)} of the cells that say 移動: on a date of a new or previous flexible trip they count as FO/FI
     A date that holds an FO and an FI (two trips, or a one-day trip) is returned as 'FO/FI'; the caller writes 移動.
     Returns (clears [(row, col)], sets [(row, col, 'FI'|'FO'|'FO/FI')], report [str]).
@@ -409,7 +451,8 @@ def plan_trips(want_trips, remove_trips, rows_by_worker, col_by_date, marks, tex
         rows = rows_by_worker.get(wk)
         if not rows:
             n = len(want_trips.get(wk, ())) + len(remove_trips.get(wk, ()))
-            report.append(f"CONFLICT: {n} trips of {wk} cannot be placed, the worker has no row in the sheet")
+            report.append(Note(f"CONFLICT: {n} trips of {wk} cannot be placed, the worker has no row in the sheet",
+                               Problem("no_row", worker=wk, lost="FI/FO", count=n)))
             continue
         row = max(rows, key=lambda r: sum(1 for (rr, _c) in marks if rr == r))
 
@@ -464,9 +507,15 @@ def plan_trips(want_trips, remove_trips, rows_by_worker, col_by_date, marks, tex
         for d, mark in sorted(desired.items()):
             col = col_by_date.get(d)
             if col is None:
-                report.append(f"CONFLICT: {mark} of {wk} on {d} cannot be placed, the date is outside the sheet")
+                report.append(Note(f"CONFLICT: {mark} of {wk} on {d} cannot be placed, the date is outside the sheet",
+                                   Problem("outside", worker=wk, date=d, lost=mark)))
                 continue
             if d < from_date:
+                continue
+            where = {"worker": wk, "date": d, "cell": f"{col_letters(col)}{row}"}
+            if (row, col) in (planned or {}):
+                report.append(Note(f"CONFLICT: {mark} of {wk} on {d}: the cell is used by {planned[(row, col)]}, not written",
+                                   Problem("dropped", kept=planned[(row, col)], lost=mark, **where)))
                 continue
             if (row, col) in cell_marks and (row, col) not in freed:
                 current = set(cell_marks[(row, col)].split("/"))
@@ -480,10 +529,11 @@ def plan_trips(want_trips, remove_trips, rows_by_worker, col_by_date, marks, tex
                     continue                         # the cell already says it
                 mark = "FO/FI" if len(final) == 2 else next(iter(final))
             elif (row, col) not in cell_marks and d in texts_by_row.get(row, {}):
-                if not blocked(row, col):
-                    report.append(f"CONFLICT: {mark} of {wk} on {d}: the cell holds another task ({texts_by_row[row][d]!r}), left as it is")
-                    continue
-                report.append(f"WARN: {mark} of {wk} on {d}: written over {texts_by_row[row][d]!r} on a red / grey cell")
+                over = Problem("overwritten", kept=mark, lost=texts_by_row[row][d], **where)
+                if blocked(row, col):
+                    report.append(Note(f"WARN: {mark} of {wk} on {d}: written over {texts_by_row[row][d]!r} on a red / grey cell", over))
+                else:
+                    report.append(Note(f"CONFLICT: {mark} of {wk} on {d}: written over {texts_by_row[row][d]!r}", over))
             if blocked(row, col):
                 report.append(f"INFO: {mark} of {wk} on {d}: written on a red / grey (unavailable) cell")
             sets.append((row, col, mark))
@@ -697,6 +747,48 @@ def wanted_cells(schedule_doc, env_doc, only_modules=None, fill_assignment_gaps=
     return want, prev["warnings"], info, dict(trips), cell_names
 
 
+def same_day_names(schedule_doc, env_doc, from_date):
+    """A day cell holds one text: report lines for the other texts of the same module, worker and day."""
+    env = env_doc.get("environment", env_doc)
+    names = {w["id"]: w["name"] for w in env.get("worker_list") or []}
+    schedule = dict(schedule_doc.get("schedule", schedule_doc))
+    schedule["assignment_list"] = [row for row in schedule.get("assignment_list") or []
+                                   if str(row.get("plan_flexibility") or "Flexible").casefold() == "flexible"]
+    report = []
+    for _code, module in sorted(read_prev_flexible(schedule, names)["modules"].items()):
+        found = defaultdict(dict)                        # (worker, date) -> {cell name key: cell name}, the last one wins
+        for row in module["rows"]:
+            text = str(row.get("cell_name") or "").strip()
+            worker = name_key(names.get(row.get("worker"), row.get("worker")))
+            for item in row.get("work_date_list") or []:
+                day = ymd(item.get("date"))
+                if text and day and day >= from_date:
+                    found[(worker, day)].pop(cell_name_key(text), None)
+                    found[(worker, day)][cell_name_key(text)] = text
+        for (worker, day), texts in sorted(found.items()):
+            *others, kept = texts.values()
+            report += [Note(f"CONFLICT: {worker} {day}: two tasks on one day, {kept!r} is written and {lost!r} is not",
+                            Problem("dropped", worker=worker, date=day, kept=kept, lost=lost)) for lost in others]
+    return report
+
+
+def drop_filled_days(want, explicit, want_trips, layout, free):
+    """A day that is only filled in between the start and end of an assignment is left out of want when the plan has no real
+    work there to show: every row of the worker holds something else (free: cells that are about to be emptied), it is the
+    first or last day of a flexible trip (FI / FO goes there), or another module has the day in its work dates."""
+    listed = {day for days in explicit.values() for day in days}
+    travel = {(worker, day) for worker, trips in want_trips.items() for trip in trips for day in trip}
+    for code, days in want.items():
+        own = layout["old_cells"].get(code, set())
+        for worker, day in sorted(days - explicit.get(code, set())):
+            col, rows = layout["col_by_date"].get(day), layout["rows_by_worker"].get(worker, ())
+            used = bool(col and rows) and all(
+                (row, col) in layout["red_grey"]
+                or ((row, col) in layout["texts"] and (row, col) not in own and (row, col) not in free) for row in rows)
+            if used or (worker, day) in travel or (worker, day) in listed:
+                days.discard((worker, day))
+
+
 def previous_cells(previous_want, previous_names, layout, from_date, implicit_assignments=None):
     """Resolve only the old flexible worker/date cells, never all cells sharing a module code."""
     removable, report = {}, []
@@ -708,19 +800,21 @@ def previous_cells(previous_want, previous_names, layout, from_date, implicit_as
             col = layout["col_by_date"].get(day)
             rows = layout["rows_by_worker"].get(worker, ())
             expected_name = previous_names.get(code, {}).get((worker, day))
-            matches = [
-                (row, col) for row in rows
-                if (row, col) in layout["old_cells"].get(code, ())
-                and (row, col) not in layout["red_grey"]
-                and (not expected_name or cell_name_key(layout["texts"].get((row, col), "")) == cell_name_key(expected_name))
-            ]
+            def is_old(cell):
+                named = bool(expected_name) and cell_name_key(layout["texts"].get(cell, "")) == cell_name_key(expected_name)
+                if cell in layout["red_grey"]:
+                    return named                 # written on a red cell by an earlier run
+                return cell in layout["old_cells"].get(code, ()) and (named or not expected_name)
+
+            matches = [(row, col) for row in rows if is_old((row, col))]
             if len(matches) != 1:
                 if not matches and (worker, day) in (implicit_assignments or {}).get(code, ()):
                     continue
-                report.append(
+                report.append(Note(
                     f"CONFLICT: old flexible module {code}, worker {worker}, {day}: "
-                    f"expected one unchanged cell, found {len(matches)}"
-                )
+                    f"expected one unchanged cell, found {len(matches)}",
+                    Problem("old_not_found", worker=worker, date=day, lost=code,
+                            cell=f"{col_letters(col)}{rows[0]}" if col and rows else "")))
                 continue
             owned.add(matches[0])
     return removable, report
@@ -899,11 +993,10 @@ def _run_write(
 
     old_trip_cells = set()
     if write_trips and remove_trips:
-        old_trip_clears, _old_sets, old_trip_report = plan_trips(
+        old_trip_clears, _old_sets, _old_trip_report = plan_trips(   # its problems are reported by the pass below
             {}, remove_trips, layout["rows_by_worker"], layout["col_by_date"], layout["marks"],
             layout["texts_by_row"], blocked, from_date_text, moves=layout["moves"],
         )
-        previous_report += old_trip_report
         desired_trip_cells = {
             (row, layout["col_by_date"][day])
             for worker, trips in want_trips.items()
@@ -912,6 +1005,9 @@ def _run_write(
             for row in layout["rows_by_worker"].get(worker, ())
         }
         old_trip_cells = set(old_trip_clears) - desired_trip_cells
+    drop_filled_days(want, wanted_cells(schedule_doc, env_doc, fill_assignment_gaps=False)[0],
+                     want_trips if write_trips else {}, layout,
+                     free={cell for cells_ in removable.values() for cell in cells_} | old_trip_cells)
 
     with zipfile.ZipFile(src) as z:
         part = sheet_part_name(z, sheet)
@@ -944,8 +1040,10 @@ def _run_write(
         report.append(f"INFO: no cell_name in the schedule rows of {', '.join(no_name)}: the text of a real cell of the module is "
                       f"copied (or the name is made from fab and customer for a new module)")
     report = ([f"WARN: {warning}" for warning in warns]
-              + [f"CONFLICT: previous flexible schedule: {warning}; check --prev-env" for warning in old_warns]
-              + deleted_report + previous_report + extension_report + report)
+              + [Note(f"CONFLICT: previous flexible schedule: {warning}; check --prev-env",
+                      Problem("previous_warning", lost=warning)) for warning in old_warns]
+              + deleted_report + previous_report + extension_report + same_day_names(schedule_doc, env_doc, from_date_text)
+              + report)
     if listed_modules:
         for code in sorted(listed_modules - set(want)):
             report.append(f"INFO: module {code} is in FlexibleWork but has no new assignment: only its previous flexible cells are removed")
@@ -956,7 +1054,8 @@ def _run_write(
     if write_trips and (want_trips or remove_trips):
         donors = mark_donors(layout, cells)
         if len(donors) < 2:
-            trip_report.append("CONFLICT: the sheet has no plain FI / FO cell to copy the style from")
+            trip_report.append(Note("CONFLICT: the sheet has no plain FI / FO cell to copy the style from",
+                                    Problem("no_style", lost="FI/FO", count=sum(len(v) for v in want_trips.values()))))
         else:
             cleared_modules = {(r, c) for _code, r, c in clears}
             date_columns = layout["col_by_date"]
@@ -964,9 +1063,16 @@ def _run_write(
                 row: {day: text for day, text in texts.items() if (row, date_columns[day]) not in cleared_modules}
                 for row, texts in layout["texts_by_row"].items()
             }
+            planned = {(r, c): code for code, r, c, _donor in sets}
+            for code, assignments in want.items():
+                kept = (layout["old_cells"].get(code, set()) | removable.get(code, set())) - cleared_modules
+                for worker, day in assignments:
+                    for row in layout["rows_by_worker"].get(worker, ()):
+                        if day >= from_date_text and (row, date_columns.get(day)) in kept:
+                            planned.setdefault((row, date_columns[day]), code)
             trip_clears, trip_sets, trip_report = plan_trips(
                 want_trips, remove_trips, layout["rows_by_worker"], layout["col_by_date"], layout["marks"],
-                trip_texts, blocked, from_date_text, moves=layout["moves"])
+                trip_texts, blocked, from_date_text, moves=layout["moves"], planned=planned)
     report += trip_report
     clears = clears + [("FI/FO", r, c) for r, c in trip_clears]
     for r, c, mark in trip_sets:
@@ -979,14 +1085,14 @@ def _run_write(
         else:
             donor = donors[mark]
         sets.append(("FI/FO", r, c, donor))
-    set_locations = Counter((r, c) for _code, r, c, _donor in sets)
-    report += [
-        f"CONFLICT: {col_letters(c)}{r}: multiple module/trip assignments target the same cell"
-        for (r, c), count in sorted(set_locations.items()) if count > 1
-    ]
-    conflicts = [line for line in report if line.startswith("CONFLICT")]
-    if conflicts:
-        raise WriteConflictError("No workbook was written because of conflicts:\n" + "\n".join(conflicts))
+    first_sets = {}                              # one text per cell: the module rows come first
+    for change in sets:
+        holder = first_sets.setdefault(change[1:3], change)
+        if holder is not change:
+            code, r, c, _donor = change
+            report.append(Note(f"CONFLICT: {col_letters(c)}{r}: {holder[0]} and {code} target the same cell, {holder[0]} is written",
+                               Problem("dropped", cell=f"{col_letters(c)}{r}", kept=holder[0], lost=code)))
+    sets = list(first_sets.values())
     per = defaultdict(lambda: [0, 0])
     for code, _r, _c in clears:
         per[code][0] += 1
@@ -1018,6 +1124,9 @@ def _run_write(
         report_path=report_path,
         warning_count=sum(line.startswith("WARN:") for line in report),
         conflict_count=sum(line.startswith("CONFLICT") for line in report),
+        problems=tuple(dict.fromkeys(
+            replace(line.problem, worker=display.get(line.problem.worker, line.problem.worker))
+            for line in report if isinstance(line, Note))),
     )
     if dry_run:
         return result
@@ -1134,6 +1243,8 @@ def main(argv=None):
         print("dry run: nothing written")
         return 0
     print(f"written {outcome.output_path}")
+    if outcome.conflict_count:
+        print(f"{outcome.conflict_count} conflicts: cells were written over or left out (--report lists them)")
     print("check: only the sheet cells listed in the plan differ; all other parts of the file are byte-identical")
     if outcome.report_path:
         print(f"report {outcome.report_path}")

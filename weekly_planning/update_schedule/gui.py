@@ -94,6 +94,17 @@ def _format_result(result: UpdateResult) -> str:
     if result.status != "completed":
         raise ValueError(f"Unsupported update result status: {result.status!r}")
 
+    if result.problems:
+        lines = [
+            f"反映は完了しましたが、エラーが{len(result.problems)}件あります。内容を確認してください。",
+            f"反映先: {result.workbook_path}",
+        ]
+        if result.problem_log is not None:
+            lines.append(f"ログ: {result.problem_log}")
+        lines.extend(result.warnings)
+        lines.append("")
+        lines.extend(f"・{problem}" for problem in result.problems)
+        return "\n".join(lines)
     if result.warnings or result.warning_count or result.conflict_count:
         lines = [
             "警告ありで反映が完了しました。",
@@ -150,8 +161,8 @@ class UpdateScheduleApp:
         self.result_variable = tk.StringVar(master=root, value="")
 
         self.root.title("02_UpdateSchedule")
-        self.root.geometry("800x300")
-        self.root.minsize(620, 250)
+        self.root.geometry("800x420")
+        self.root.minsize(620, 300)
 
         frame = ttk.Frame(root, padding=16)
         frame.grid(row=0, column=0, sticky="nsew")
@@ -176,17 +187,27 @@ class UpdateScheduleApp:
         ttk.Label(frame, textvariable=self.status_variable).grid(
             row=2, column=0, columnspan=3, pady=(12, 4), sticky="w"
         )
-        ttk.Label(
-            frame,
-            textvariable=self.result_variable,
-            justify="left",
-            anchor="nw",
-            wraplength=740,
-        ).grid(row=3, column=0, columnspan=3, pady=(4, 0), sticky="nsew")
+        output = ttk.Frame(frame)                      # エラーの一覧は長くなるのでスクロールできる欄にする
+        output.grid(row=3, column=0, columnspan=3, pady=(4, 0), sticky="nsew")
+        output.columnconfigure(0, weight=1)
+        output.rowconfigure(0, weight=1)
+        self.result_text = tk.Text(output, height=8, wrap="char", relief="flat", state="disabled",
+                                   font="TkDefaultFont", background=root.cget("background"))
+        self.result_text.grid(row=0, column=0, sticky="nsew")
+        scroll = ttk.Scrollbar(output, orient="vertical", command=self.result_text.yview)
+        scroll.grid(row=0, column=1, sticky="ns")
+        self.result_text.configure(yscrollcommand=scroll.set)
+        self.result_variable.trace_add("write", self._show_result_text)
         frame.rowconfigure(3, weight=1)
 
         self.root.protocol("WM_DELETE_WINDOW", self._close)
         self.root.after(_POLL_INTERVAL_MS, self._poll_messages)
+
+    def _show_result_text(self, *_args: object) -> None:
+        self.result_text.configure(state="normal")
+        self.result_text.delete("1.0", "end")
+        self.result_text.insert("1.0", self.result_variable.get())
+        self.result_text.configure(state="disabled")
 
     def _browse(self) -> None:
         options = {
