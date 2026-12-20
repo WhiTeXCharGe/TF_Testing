@@ -355,43 +355,62 @@ function checkRequiredWorkload(envConfig: EnvConfig, schedule: ScheduleData): Vi
   return violations;
 }
 
-// ── 作業責任者: each operationTask must have at least one manager-role worker ──
-function checkResponsibleWorker(envConfig: EnvConfig, schedule: ScheduleData): Violation[] {
-  const violations: Violation[] = [];
+// ── 作業責任者: every day a phase of a module has planned work, a manager must work in that phase ──
+// Same rule as Timefold's "phase-manager-every-day": the unit is (module, phase, day),
+// not the operation task. A manager on any operation task of the phase counts, and a
+// Fixed row counts as a manager too. A day with Fixed work only is the planner's own
+// and is not checked. Misc tasks have no phase and are skipped.
+export function checkResponsibleWorker(envConfig: EnvConfig, schedule: ScheduleData): Violation[] {
   const managerIds = new Set(envConfig.workerList.filter(w => w.isManager).map(w => w.id));
   if (managerIds.size === 0) return [];
 
-  // Group assignments by operationTask
-  const byOpTask = new Map<string, { indices: number[]; workers: Set<string> }>();
-  schedule.assignmentList.forEach((a, idx) => {
-    const entry = byOpTask.get(a.operationTask) ?? { indices: [], workers: new Set() };
-    entry.indices.push(idx);
-    entry.workers.add(a.worker);
-    byOpTask.set(a.operationTask, entry);
-  });
-
-  // Build operationTask name map
-  const opTaskName = new Map<string, string>();
+  // operationTask → its phase of its module (workflow task)
+  const phaseOfOpTask = new Map<string, { key: string; label: string }>();
   for (const wt of schedule.workflowTaskList) {
     for (const pt of wt.phaseTaskList) {
-      for (const ot of pt.operationTaskList) {
-        opTaskName.set(ot.id, ot.name ?? ot.id);
-      }
+      const key = `${wt.id}\u0000${pt.id}`;
+      const label = `${wt.name ?? wt.id} / ${pt.name ?? pt.id}`;
+      for (const ot of pt.operationTaskList) phaseOfOpTask.set(ot.id, { key, label });
     }
   }
 
-  for (const [opTaskId, { indices, workers }] of byOpTask.entries()) {
-    const hasManager = [...workers].some(wId => managerIds.has(wId));
-    if (!hasManager) {
+  // phase → date → who works that day
+  type Day = { managers: number; planned: number; indices: number[] };
+  const phases = new Map<string, { label: string; days: Map<string, Day> }>();
+  schedule.assignmentList.forEach((a, idx) => {
+    const phase = phaseOfOpTask.get(a.operationTask);
+    if (!phase) return;
+    const isManager = managerIds.has(a.worker);
+    const isPlanned = a.planFlexibility !== 'Fixed';
+    for (const wd of a.workDateList) {
+      if (!(wd.hour > 0)) continue;
+      let entry = phases.get(phase.key);
+      if (!entry) { entry = { label: phase.label, days: new Map() }; phases.set(phase.key, entry); }
+      const day = entry.days.get(wd.date) ?? { managers: 0, planned: 0, indices: [] };
+      if (isManager) day.managers++;
+      if (isPlanned) day.planned++;
+      if (!day.indices.includes(idx)) day.indices.push(idx);
+      entry.days.set(wd.date, day);
+    }
+  });
+
+  const violations: Violation[] = [];
+  for (const { label, days } of phases.values()) {
+    const missing = [...days.entries()]
+      .filter(([, d]) => d.managers === 0 && d.planned > 0)
+      .sort(([a], [b]) => a.localeCompare(b));
+    // The same indices on every day of a phase, so the result dialog shows one row per phase.
+    const indices = [...new Set(missing.flatMap(([, d]) => d.indices))].sort((a, b) => a - b);
+    for (const [date] of missing) {
       violations.push({
         type: 'RESPONSIBLE_WORKER',
         assignmentIndices: indices,
         severity: 'error',
-        message: `作業責任者なし: ${opTaskName.get(opTaskId) ?? opTaskId} — 責任者（isManager）が割り当てられていません`,
+        date,
+        message: `作業責任者なし: ${label} ${date} — この日、フェーズに責任者（isManager）が割り当てられていません`,
       });
     }
   }
-
   return violations;
 }
 
