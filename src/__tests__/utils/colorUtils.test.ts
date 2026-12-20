@@ -1,4 +1,4 @@
-import { getColorForDevice, getColorForPhaseIndex, lightenColor } from '../../utils/colorUtils';
+import { getColorForDevice, getColorForPhaseIndex, lightenColor, darkenColor } from '../../utils/colorUtils';
 
 describe('getColorForDevice', () => {
   it('returns a hex color string', () => {
@@ -57,5 +57,32 @@ describe('lightenColor', () => {
     const a = lightenColor('#336699');
     const b = lightenColor('#336699', 20);
     expect(a).toBe(b);
+  });
+});
+
+describe('darkenColor', () => {
+  it('darkens a 6-digit colour', () => {
+    expect(darkenColor('#4FC3F7')).toBe('#279bcf');
+    expect(darkenColor('#808080', 16)).toBe('#707070');
+  });
+  it('clamps each channel at 0', () => {
+    expect(darkenColor('#102028')).toBe('#000000');
+    expect(darkenColor('#ff1020')).toBe('#d70000');
+  });
+  it('expands 3-digit hex before darkening', () => {
+    expect(darkenColor('#abc')).toBe(darkenColor('#aabbcc'));
+    expect(darkenColor('#fff', 15)).toBe('#f0f0f0');
+  });
+  it('darkens only RGB of an 8-digit colour and keeps the alpha', () => {
+    expect(darkenColor('#4FC3F780')).toBe('#279bcf80');
+  });
+  it('returns non-hex input unchanged', () => {
+    expect(darkenColor('red')).toBe('red');
+    expect(darkenColor('rgb(1,2,3)')).toBe('rgb(1,2,3)');
+    expect(darkenColor('#12345')).toBe('#12345');
+    expect(darkenColor('#gggggg')).toBe('#gggggg');
+  });
+  it('returns an empty string unchanged', () => {
+    expect(darkenColor('')).toBe('');
   });
 });

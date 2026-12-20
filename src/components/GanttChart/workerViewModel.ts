@@ -1,6 +1,7 @@
 import { EnvConfig, Worker } from '../../types/envConfig';
-import { Assignment, PlanFlexibility, ScheduleData } from '../../types/schedule';
+import { Assignment, PlanFlexibility, ScheduleData, Trip } from '../../types/schedule';
 import { generateDateRange } from '../../utils/dateUtils';
+import { effectiveTrips } from '../../utils/trips';
 import { UI } from '../../config/uiText';
 
 export interface WorkerMetaInfo {
@@ -36,20 +37,15 @@ export interface WorkerSegment {
   planFlexibility?: PlanFlexibility;
 }
 
-export interface FlightStint {
-  regionId: string;
-  firstWorkDate: string;
-  lastWorkDate: string;
-  flightInDate: string;   // firstWorkDate - 1 day
-  flightOutDate: string;  // lastWorkDate + 1 day
-}
+// A trip as drawn: stored (derived=false) or automatic (derived=true, _id 'auto:...').
+export type TripView = Trip & { derived: boolean };
 
 export interface WorkerTimelineRow {
   workerId: string;
   meta: WorkerMetaInfo;
   dayCells: WorkerDayCell[];
   segments: WorkerSegment[];
-  flightStints: FlightStint[];
+  trips: TripView[];
 }
 
 export interface HeaderMonthGroup {
@@ -96,60 +92,6 @@ const BLACK = '#000000';
 function normalizeModuleCode(name: string): string {
   if (!name) return '';
   return name.trim().split('_', 1)[0] ?? '';
-}
-
-function addDays(dateStr: string, n: number): string {
-  const d = new Date(`${dateStr}T00:00:00`);
-  d.setDate(d.getDate() + n);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${dd}`;
-}
-
-function daysBetween(a: string, b: string): number {
-  return Math.round((new Date(`${b}T00:00:00`).getTime() - new Date(`${a}T00:00:00`).getTime()) / 86400000);
-}
-
-function computeFlightStintsMultiRegion(
-  assignments: Array<{ startDate: string; endDate: string; regionId: string }>,
-  regionStayOff: Map<string, number>,
-): FlightStint[] {
-  if (assignments.length === 0) return [];
-  const sorted = [...assignments].sort((a, b) => a.startDate.localeCompare(b.startDate));
-
-  const stints: FlightStint[] = [];
-  let { regionId: curRegion, startDate: curFirst, endDate: curLast } = sorted[0];
-
-  for (let i = 1; i < sorted.length; i++) {
-    const { startDate, endDate, regionId } = sorted[i];
-    if (regionId === curRegion) {
-      const gap = daysBetween(curLast, startDate) - 1;
-      const interval = regionStayOff.get(curRegion) ?? 0;
-      if (gap <= interval) {
-        if (endDate > curLast) curLast = endDate;
-        continue;
-      }
-    }
-    stints.push({
-      regionId: curRegion,
-      firstWorkDate: curFirst,
-      lastWorkDate: curLast,
-      flightInDate: addDays(curFirst, -1),
-      flightOutDate: addDays(curLast, 1),
-    });
-    curRegion = regionId;
-    curFirst = startDate;
-    curLast = endDate;
-  }
-  stints.push({
-    regionId: curRegion,
-    firstWorkDate: curFirst,
-    lastWorkDate: curLast,
-    flightInDate: addDays(curFirst, -1),
-    flightOutDate: addDays(curLast, 1),
-  });
-  return stints;
 }
 
 function weekdayToInt(dayText: string): number | null {
@@ -326,7 +268,6 @@ export function buildWorkerTimelineModel(
     envConfig.regionList.map((r, i) => [r.id, REGION_PALETTE[i % REGION_PALETTE.length]]),
   );
   const regionNameMap = new Map(envConfig.regionList.map(r => [r.id, r.name ?? r.id]));
-  const regionStayOff = new Map(envConfig.regionList.map(r => [r.id, r.stayOffInterval ?? 0]));
 
   // opTask id → regionId (null if no region)
   const opTaskRegionMap = new Map<string, string | null>();
@@ -347,30 +288,25 @@ export function buildWorkerTimelineModel(
     schedule.workflowTaskList.filter(wt => wt.phaseTaskList.length === 0).map(wt => wt.id),
   );
 
+  // Stored + automatic trips (utils/trips.ts), grouped by worker, in start order.
+  const tripsByWorker = new Map<string, TripView[]>();
+  for (const t of effectiveTrips(envConfig, schedule)) {
+    const list = tripsByWorker.get(t.worker);
+    const view: TripView = { ...t, derived: t._id.startsWith('auto:') };
+    if (list) list.push(view); else tripsByWorker.set(t.worker, [view]);
+  }
+
   const dateIndex = new Map(dates.map((d, i) => [d, i]));
 
   const workerById = new Map(envConfig.workerList.map(worker => [worker.id, worker]));
   const workerDayAssignments = new Map<string, Map<string, { moduleName: string; taskName: string; color: string; textColor: string; assignmentIndex: number; isMisc: boolean; planFlexibility: PlanFlexibility }>>();
   const assignedWorkerIds = new Set<string>();
 
-  // Per-worker region assignments for flight stint computation
-  const workerRegionAssignments = new Map<string, Array<{ startDate: string; endDate: string; regionId: string }>>();
-
   for (const [assignmentIndex, assignment] of schedule.assignmentList.entries()) {
     const workerId = assignment.worker;
     const moduleId = opTaskToModule.get(assignment.operationTask) ?? `UNKNOWN::${assignment.operationTask}`;
     const moduleInfo = moduleById.get(moduleId);
     const isMisc = miscTaskIds.has(moduleId);
-
-    const regionId = opTaskRegionMap.get(assignment.operationTask) ?? null;
-    if (regionId) {
-      if (!workerRegionAssignments.has(workerId)) workerRegionAssignments.set(workerId, []);
-      workerRegionAssignments.get(workerId)!.push({
-        startDate: assignment.startDate,
-        endDate: assignment.endDate,
-        regionId,
-      });
-    }
 
     const color = opTaskColorMap.get(assignment.operationTask) ?? UNKNOWN_COLOR;
     const textColor = BLACK;
@@ -562,16 +498,14 @@ export function buildWorkerTimelineModel(
       prev = current;
     }
 
-    // Compute flight stints for this worker
-    const regionAssignments = workerRegionAssignments.get(workerId) ?? [];
-    const flightStints = computeFlightStintsMultiRegion(regionAssignments, regionStayOff);
+    const trips = tripsByWorker.get(workerId) ?? [];
 
     return {
       workerId,
       meta: { id: workerId, company, name: workerName, manager, remarks, workType, visa, overseasDriving, assignedDuties },
       dayCells,
       segments,
-      flightStints,
+      trips,
     };
   });
 

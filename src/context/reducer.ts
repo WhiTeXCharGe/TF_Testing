@@ -3,6 +3,7 @@ import { ScheduleData, PlanFlexibility, OperationTask } from '../types/schedule'
 import { EnvConfig } from '../types/envConfig';
 import { MAX_UNDO_STACK } from '../config/appConfig';
 import { generateDateRange } from '../utils/dateUtils';
+import { isValidTrip, withTripIds } from '../utils/tripIds';
 
 function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
   const existingIds = new Set(existing.map(x => x.id));
@@ -36,6 +37,15 @@ function withAssignmentIds(assignmentList: ScheduleData['assignmentList']): Sche
     seen.set(key, occurrence + 1);
     return { ...a, _id: occurrence === 0 ? key : `${key}::${occurrence}` };
   });
+}
+
+// Baseline for LOAD_FILES / SET_SESSION_BASELINE: assignment ids plus (when
+// present) deterministic trip ids. Computed ONCE by the caller so `schedule`
+// and `savedScheduleRef` stay the same object reference.
+function withScheduleIds(schedule: ScheduleData): ScheduleData {
+  const result: ScheduleData = { ...schedule, assignmentList: withAssignmentIds(schedule.assignmentList) };
+  if (schedule.tripList) result.tripList = withTripIds(schedule.tripList);
+  return result;
 }
 
 const DOW_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -79,7 +89,7 @@ export function reducer(state: AppState, action: ActionType): AppState {
   switch (action.type) {
 
     case 'LOAD_FILES': {
-      const schedule = { ...action.payload.schedule, assignmentList: withAssignmentIds(action.payload.schedule.assignmentList) };
+      const schedule = withScheduleIds(action.payload.schedule);
       return {
         ...state,
         envConfig: action.payload.envConfig,
@@ -419,6 +429,23 @@ export function reducer(state: AppState, action: ActionType): AppState {
       return { ...state, schedule: { ...state.schedule, assignmentList } };
     }
 
+    case 'UPSERT_TRIP': {
+      if (!state.schedule) return state;
+      const trip = action.payload;
+      if (!isValidTrip(trip)) return state;
+      const list = state.schedule.tripList ?? [];
+      const index = list.findIndex(t => t._id === trip._id);
+      const tripList = index >= 0 ? list.map((t, i) => (i === index ? trip : t)) : [...list, trip];
+      return { ...state, schedule: { ...state.schedule, tripList } };
+    }
+
+    case 'DELETE_TRIP': {
+      if (!state.schedule) return state;
+      const list = state.schedule.tripList ?? [];
+      if (!list.some(t => t._id === action.payload)) return state;
+      return { ...state, schedule: { ...state.schedule, tripList: list.filter(t => t._id !== action.payload) } };
+    }
+
     case 'SET_ERROR':
       return { ...state, errorMessage: action.payload };
 
@@ -661,7 +688,7 @@ export function reducer(state: AppState, action: ActionType): AppState {
       // replaces the working data with the session's current state. Undo/redo
       // and selection reset because they'd otherwise reference data from
       // before this client had any relationship to the session.
-      const schedule = { ...action.payload.schedule, assignmentList: withAssignmentIds(action.payload.schedule.assignmentList) };
+      const schedule = withScheduleIds(action.payload.schedule);
       return {
         ...state,
         schedule,

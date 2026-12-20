@@ -13,6 +13,7 @@ import {
 import type { SessionBaseline } from '../types/appState';
 import { UI } from '../config/uiText';
 import { generateId } from '../utils/id';
+import { isValidTrip } from '../utils/tripIds';
 
 const initialState: AppState = {
   envConfig: null,
@@ -66,6 +67,9 @@ const SYNCABLE_ACTION_TYPES = new Set<ActionType['type']>([
   // everyone else's copy too.
   'REMOVE_WORKFLOW_TASKS_BY_ID', 'RESTORE_WORKER_UNAVAILABLE_DATES',
   'RESTORE_ASSIGNMENT_FIELDS', 'REVERT_MERGE',
+  // Stored FI/FO trips (also their own revert vehicles: undo of a trip edit is
+  // an UPSERT_TRIP/DELETE_TRIP keyed on the deterministic trip _id).
+  'UPSERT_TRIP', 'DELETE_TRIP',
 ]);
 
 interface ContextType {
@@ -129,6 +133,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rawDispatch({ type: 'SET_ERROR', payload: UI.collabActiveLoadBlockedError });
       return;
     }
+    // The reducer ignores an invalid trip; do not record it for undo or send
+    // it to the server either.
+    if (action.type === 'UPSERT_TRIP' && !isValidTrip(action.payload)) return;
     const session = stateRef.current.session;
     const isSyncingEdit = session?.role === 'edit';
     const needsLiveConnection =

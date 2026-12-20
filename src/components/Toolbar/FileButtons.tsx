@@ -40,7 +40,7 @@ export function FileButtons() {
   };
 
   const handleSave = () => {
-    if (state.schedule) downloadScheduleYaml(state.schedule, state.currentSchedulePath ?? 'Schedule.yaml', state.envConfig ?? undefined);
+    if (state.schedule) downloadScheduleYaml(state.schedule, state.currentSchedulePath ?? 'Schedule.yaml', state.envConfig);
   };
 
   const hasSchedule = !!state.schedule;

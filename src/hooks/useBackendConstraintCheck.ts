@@ -1,5 +1,6 @@
 import { useAppContext } from '../context/AppContext';
 import { UI } from '../config/uiText';
+import { effectiveTrips } from '../utils/trips';
 
 export function useBackendConstraintCheck() {
   const { state, dispatch } = useAppContext();
@@ -16,7 +17,8 @@ export function useBackendConstraintCheck() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           envConfig: state.envConfig,
-          schedule: state.schedule,
+          // stay limits count every trip FI -> FO (stored + automatic)
+          schedule: { ...state.schedule, tripList: effectiveTrips(state.envConfig, state.schedule) },
         }),
       });
 

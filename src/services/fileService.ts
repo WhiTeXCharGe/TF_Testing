@@ -82,7 +82,7 @@ export async function openSingleYamlElectron(): Promise<{ path: string; content:
 }
 
 // Trigger browser download of the current schedule as YAML
-export function downloadScheduleYaml(data: ScheduleData, filename = 'Schedule.yaml', envConfig?: EnvConfig): void {
+export function downloadScheduleYaml(data: ScheduleData, filename = 'Schedule.yaml', envConfig?: EnvConfig | null): void {
   const text = stringifyScheduleYaml(resolveScheduleColors(data), envConfig);
   const blob = new Blob([text], { type: 'text/yaml' });
   const url = URL.createObjectURL(blob);

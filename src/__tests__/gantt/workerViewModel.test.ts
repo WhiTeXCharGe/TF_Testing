@@ -162,3 +162,50 @@ describe('buildWorkerTimelineModel — company/region unavailable dates (current
     expect(aliceRow.dayCells[idx].kind).toBe('work');
   });
 });
+
+describe('buildWorkerTimelineModel trips', () => {
+  const storedTrip = {
+    _id: 'trip:w001:r1:2025-08-30', worker: 'w001', startDate: '2025-08-30', endDate: '2025-09-07',
+    region: 'r1', planFlexibility: 'Fixed' as const,
+  };
+
+  it('has no flightStints field any more', () => {
+    const model = buildWorkerTimelineModel(ENV, SCHEDULE, DATES, '2025-09-01');
+    for (const row of model.rows) expect('flightStints' in row).toBe(false);
+  });
+
+  it('gives automatic (derived) trips when nothing is stored, grouped by worker', () => {
+    const model = buildWorkerTimelineModel(ENV, SCHEDULE, DATES, '2025-09-01');
+    const alice = model.rows.find(r => r.workerId === 'w001')!;
+    const bob = model.rows.find(r => r.workerId === 'w002')!;
+    const carol = model.rows.find(r => r.workerId === 'w003')!;
+    expect(alice.trips.map(t => [t.worker, t.startDate, t.endDate, t.region, t.derived]))
+      .toEqual([['w001', '2025-08-31', '2025-09-06', 'r1', true]]);
+    expect(bob.trips.map(t => [t.worker, t.startDate, t.endDate, t.derived]))
+      .toEqual([['w002', '2025-08-31', '2025-09-06', true]]);
+    expect(alice.trips[0]._id.startsWith('auto:')).toBe(true);
+    // a worker with no trips gets an empty array
+    expect(carol.trips).toEqual([]);
+  });
+
+  it('returns stored trips (derived=false) and derived ones for uncovered workers', () => {
+    const schedule: ScheduleData = { ...SCHEDULE, tripList: [storedTrip] };
+    const model = buildWorkerTimelineModel(ENV, schedule, DATES, '2025-09-01');
+    const alice = model.rows.find(r => r.workerId === 'w001')!;
+    const bob = model.rows.find(r => r.workerId === 'w002')!;
+    expect(alice.trips).toHaveLength(1);
+    expect(alice.trips[0]).toMatchObject({ ...storedTrip, derived: false });
+    expect(bob.trips).toHaveLength(1);
+    expect(bob.trips[0].derived).toBe(true);
+  });
+
+  it('keeps a stored Flexible trip as derived=false', () => {
+    const schedule: ScheduleData = {
+      ...SCHEDULE,
+      tripList: [{ ...storedTrip, _id: 'trip:w001:r1:flex', planFlexibility: 'Flexible' }],
+    };
+    const model = buildWorkerTimelineModel(ENV, schedule, DATES, '2025-09-01');
+    const alice = model.rows.find(r => r.workerId === 'w001')!;
+    expect(alice.trips.map(t => [t.planFlexibility, t.derived])).toEqual([['Flexible', false]]);
+  });
+});

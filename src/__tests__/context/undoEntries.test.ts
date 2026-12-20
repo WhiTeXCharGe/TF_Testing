@@ -1,6 +1,6 @@
 import { captureUndoEntry, hasConflict, buildRevertAction } from '../../context/undoEntries';
 import { AppState, DEFAULT_WORKER_VIEW_FILTER, DEFAULT_MODULE_VIEW_FILTER, DEFAULT_WORKER_COLUMN_FILTER } from '../../types/appState';
-import { ScheduleData } from '../../types/schedule';
+import { ScheduleData, Trip } from '../../types/schedule';
 import { EnvConfig } from '../../types/envConfig';
 
 const SCHEDULE: ScheduleData = {
@@ -320,5 +320,76 @@ describe('MERGE_DATA', () => {
     const payload = { schedule: { ...SCHEDULE, workflowTaskList: [{ id: 'wt2', workflow: 'wf2', phaseTaskList: [] }] } };
     expect(() => captureUndoEntry('MERGE_DATA', payload, stateWithNoSchedule)).not.toThrow();
     expect(captureUndoEntry('MERGE_DATA', payload, stateWithNoSchedule)).toBeNull();
+  });
+});
+
+describe('UPSERT_TRIP / DELETE_TRIP (kind trip)', () => {
+  const T1: Trip = { _id: 'trip:w1:r1:2025-09-01', worker: 'w1', startDate: '2025-09-01', endDate: '2025-09-10', region: 'r1', planFlexibility: 'Flexible' };
+  const T1_EDITED: Trip = { ...T1, endDate: '2025-09-15' };
+  const stateWith = (tripList?: Trip[]): AppState => ({ ...STATE, schedule: { ...SCHEDULE, ...(tripList ? { tripList } : {}) } });
+
+  it('captures an edit of an existing trip as before = current, after = payload', () => {
+    expect(captureUndoEntry('UPSERT_TRIP', T1_EDITED, stateWith([T1]))).toEqual({ kind: 'trip', id: T1._id, before: T1, after: T1_EDITED });
+  });
+
+  it('captures nothing for a payload the reducer ignores (each reason) or for a no-op upsert', () => {
+    expect(captureUndoEntry('UPSERT_TRIP', { ...T1, _id: '' }, STATE)).toBeNull();
+    expect(captureUndoEntry('UPSERT_TRIP', { ...T1, worker: '' }, STATE)).toBeNull();
+    expect(captureUndoEntry('UPSERT_TRIP', { ...T1, region: '' }, STATE)).toBeNull();
+    expect(captureUndoEntry('UPSERT_TRIP', { ...T1, startDate: '2025-09-10', endDate: '2025-09-10' }, STATE)).toBeNull();
+    expect(captureUndoEntry('UPSERT_TRIP', { ...T1, startDate: '2025-09-11', endDate: '2025-09-10' }, STATE)).toBeNull();
+    expect(captureUndoEntry('UPSERT_TRIP', { ...T1 }, stateWith([T1]))).toBeNull(); // no-op: identical to the stored trip
+  });
+
+  it('captures a new trip with before = null', () => {
+    expect(captureUndoEntry('UPSERT_TRIP', T1, STATE)).toEqual({ kind: 'trip', id: T1._id, before: null, after: T1 });
+  });
+
+  it('captures DELETE_TRIP as before = current, after = null; null when the trip does not exist', () => {
+    expect(captureUndoEntry('DELETE_TRIP', T1._id, stateWith([T1]))).toEqual({ kind: 'trip', id: T1._id, before: T1, after: null });
+    expect(captureUndoEntry('DELETE_TRIP', T1._id, STATE)).toBeNull();
+  });
+
+  it('edit: undo is safe only while the trip still equals the edit result; revert upserts the old value', () => {
+    const entry = captureUndoEntry('UPSERT_TRIP', T1_EDITED, stateWith([T1]))!;
+    const current = stateWith([T1_EDITED]);
+    expect(hasConflict(entry, current, 'undo')).toBe(false);
+    expect(buildRevertAction(entry, current, 'undo')).toEqual({ type: 'UPSERT_TRIP', payload: T1 });
+
+    expect(hasConflict(entry, stateWith([{ ...T1_EDITED, planFlexibility: 'Fixed' }]), 'undo')).toBe(true); // changed by someone else
+    expect(hasConflict(entry, stateWith([]), 'undo')).toBe(true); // deleted by someone else
+    expect(hasConflict(entry, STATE, 'undo')).toBe(true);
+  });
+
+  it('edit: redo is safe only while the trip equals the pre-edit value; revert upserts the edit', () => {
+    const entry = captureUndoEntry('UPSERT_TRIP', T1_EDITED, stateWith([T1]))!;
+    expect(hasConflict(entry, stateWith([T1]), 'redo')).toBe(false);
+    expect(buildRevertAction(entry, stateWith([T1]), 'redo')).toEqual({ type: 'UPSERT_TRIP', payload: T1_EDITED });
+    expect(hasConflict(entry, stateWith([{ ...T1, description: 'x' }]), 'redo')).toBe(true);
+  });
+
+  it('create: undo deletes the trip; redo upserts it again', () => {
+    const entry = captureUndoEntry('UPSERT_TRIP', T1, STATE)!;
+    const current = stateWith([T1]);
+    expect(hasConflict(entry, current, 'undo')).toBe(false);
+    expect(buildRevertAction(entry, current, 'undo')).toEqual({ type: 'DELETE_TRIP', payload: T1._id });
+    expect(hasConflict(entry, stateWith([T1_EDITED]), 'undo')).toBe(true);
+
+    expect(hasConflict(entry, STATE, 'redo')).toBe(false); // trip absent, as before the create
+    expect(buildRevertAction(entry, STATE, 'redo')).toEqual({ type: 'UPSERT_TRIP', payload: T1 });
+    expect(hasConflict(entry, current, 'redo')).toBe(true); // someone re-created it
+  });
+
+  it('delete: undo re-upserts the trip (blocked if the id is taken by a different trip); redo deletes it', () => {
+    const entry = captureUndoEntry('DELETE_TRIP', T1._id, stateWith([T1]))!;
+    const afterDelete = stateWith([]);
+    expect(hasConflict(entry, afterDelete, 'undo')).toBe(false);
+    expect(buildRevertAction(entry, afterDelete, 'undo')).toEqual({ type: 'UPSERT_TRIP', payload: T1 });
+    expect(hasConflict(entry, stateWith([T1_EDITED]), 'undo')).toBe(true);
+
+    const restored = stateWith([T1]);
+    expect(hasConflict(entry, restored, 'redo')).toBe(false);
+    expect(buildRevertAction(entry, restored, 'redo')).toEqual({ type: 'DELETE_TRIP', payload: T1._id });
+    expect(hasConflict(entry, stateWith([T1_EDITED]), 'redo')).toBe(true);
   });
 });

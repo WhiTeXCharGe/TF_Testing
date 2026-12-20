@@ -1,3 +1,5 @@
+import type { ScheduleData } from '../../types/schedule';
+import type { EnvConfig } from '../../types/envConfig';
 import { parseScheduleYaml, parseEnvConfigYaml, stringifyScheduleYaml, stringifyEnvConfigYaml } from '../../services/yamlService';
 
 // ── Minimal valid YAML fixtures ────────────────────────────────────────────────
@@ -232,6 +234,273 @@ describe('stringifyScheduleYaml round-trip', () => {
   });
 });
 
+// ── trip_list read/write ───────────────────────────────────────────────────────
+
+const TRIP_HEAD = `
+schedule:
+  plan_range:
+    start_date: 2025/09/01
+    end_date: 2025/10/31
+  workflow_task_list: []
+  misc_task_list: []
+  assignment_list: []
+`;
+
+// Trimmed excerpt of Timefold/work/output/result_Schedule_5module.yaml
+const TRIP_EXCERPT_YAML = `${TRIP_HEAD.trimEnd()}
+  trip_list:
+  - worker: w1
+    trips:
+    - start_date: 2025/09/07
+      end_date: 2025/09/13
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w10
+    trips:
+    - start_date: 2025/09/07
+      end_date: 2025/09/13
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2025/09/21
+      end_date: 2025/10/04
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2025/10/06
+      end_date: 2025/10/11
+      region: r2
+      plan_flexibility: Fixed
+      description: ''
+  - worker: w11
+    trips:
+    - start_date: 2025/08/31
+      end_date: 2025/09/10
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2025/09/25
+      end_date: 2025/10/04
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w12
+    trips:
+    - start_date: 2025/09/03
+      end_date: 2025/09/11
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+`;
+
+describe('trip_list parsing', () => {
+  it('leaves tripList undefined when there is no trip_list (or it is empty)', () => {
+    expect(parseScheduleYaml(TRIP_HEAD).tripList).toBeUndefined();
+    expect(parseScheduleYaml(`${TRIP_HEAD.trimEnd()}\n  trip_list: []\n`).tripList).toBeUndefined();
+    expect('tripList' in parseScheduleYaml(TRIP_HEAD)).toBe(false);
+  });
+
+  it('reads the nested form with normalized dates, flexibility and deterministic ids', () => {
+    const trips = parseScheduleYaml(TRIP_EXCERPT_YAML).tripList!;
+    expect(trips).toHaveLength(7);
+    expect(trips[0]).toEqual({
+      _id: 'trip:w1:r2:2025-09-07',
+      worker: 'w1',
+      startDate: '2025-09-07',
+      endDate: '2025-09-13',
+      region: 'r2',
+      planFlexibility: 'Flexible',
+      description: '',
+    });
+    const w10 = trips.filter(t => t.worker === 'w10');
+    expect(w10.map(t => [t.startDate, t.endDate, t.region, t.planFlexibility])).toEqual([
+      ['2025-09-07', '2025-09-13', 'r2', 'Flexible'],
+      ['2025-09-21', '2025-10-04', 'r1', 'Flexible'],
+      ['2025-10-06', '2025-10-11', 'r2', 'Fixed'],
+    ]);
+    expect(new Set(trips.map(t => t._id)).size).toBe(trips.length);
+  });
+
+  it('accepts the flat form (worker on each item) and `flexibility` as a fallback key', () => {
+    const yamlText = `${TRIP_HEAD.trimEnd()}
+  trip_list:
+  - worker: w1
+    start_date: 2025/09/07
+    end_date: 2025/09/13
+    region: r2
+    flexibility: fixed
+  - worker: w2
+    start_date: 2025/09/08
+    end_date: 2025/09/12
+    region: r1
+    plan_flexibility: Reluctant
+`;
+    const trips = parseScheduleYaml(yamlText).tripList!;
+    expect(trips.map(t => [t.worker, t.planFlexibility, t.description])).toEqual([
+      ['w1', 'Fixed', undefined],
+      ['w2', 'Flexible', undefined], // 'Reluctant' is not allowed for trips
+    ]);
+  });
+
+  it('skips trips with a missing field, an unparseable date, or start >= end', () => {
+    const yamlText = `${TRIP_HEAD.trimEnd()}
+  trip_list:
+  - worker: w1
+    trips:
+    - start_date: 2025/09/07
+      end_date: 2025/09/13
+      region: r2
+    - end_date: 2025/09/13
+      region: r2
+    - start_date: 2025/09/07
+      region: r2
+    - start_date: 2025/09/07
+      end_date: 2025/09/13
+    - start_date: not-a-date
+      end_date: 2025/09/13
+      region: r2
+    - start_date: 2025/09/13
+      end_date: 2025/09/13
+      region: r2
+    - start_date: 2025/09/20
+      end_date: 2025/09/13
+      region: r2
+  - trips:
+    - start_date: 2025/09/07
+      end_date: 2025/09/13
+      region: r2
+`;
+    const trips = parseScheduleYaml(yamlText).tripList!;
+    expect(trips).toHaveLength(1);
+    expect(trips[0].startDate).toBe('2025-09-07');
+  });
+
+  it('reads dates written unquoted with dashes (js-yaml loads them as Date objects)', () => {
+    const yamlText = `${TRIP_HEAD.trimEnd()}
+  trip_list:
+  - worker: w1
+    trips:
+    - start_date: 2025-09-07
+      end_date: 2025-09-13
+      region: r2
+      plan_flexibility: Fixed
+`;
+    const trips = parseScheduleYaml(yamlText).tripList!;
+    expect(trips).toHaveLength(1);
+    expect(trips[0]).toMatchObject({
+      worker: 'w1',
+      startDate: '2025-09-07',
+      endDate: '2025-09-13',
+      region: 'r2',
+      planFlexibility: 'Fixed',
+    });
+  });
+
+  it('leaves tripList undefined when every trip is skipped', () => {
+    const yamlText = `${TRIP_HEAD.trimEnd()}
+  trip_list:
+  - worker: w1
+    trips:
+    - start_date: 2025/09/20
+      end_date: 2025/09/13
+      region: r2
+`;
+    expect(parseScheduleYaml(yamlText).tripList).toBeUndefined();
+  });
+
+  it('groups by worker in first-seen order and sorts by start date within a worker', () => {
+    const yamlText = `${TRIP_HEAD.trimEnd()}
+  trip_list:
+  - worker: w2
+    trips:
+    - start_date: 2025/10/01
+      end_date: 2025/10/05
+      region: r1
+    - start_date: 2025/09/01
+      end_date: 2025/09/05
+      region: r1
+  - worker: w1
+    trips:
+    - start_date: 2025/09/10
+      end_date: 2025/09/15
+      region: r1
+  - worker: w2
+    trips:
+    - start_date: 2025/09/20
+      end_date: 2025/09/25
+      region: r1
+`;
+    const trips = parseScheduleYaml(yamlText).tripList!;
+    expect(trips.map(t => `${t.worker}:${t.startDate}`)).toEqual([
+      'w2:2025-09-01', 'w2:2025-09-20', 'w2:2025-10-01', 'w1:2025-09-10',
+    ]);
+  });
+
+  it('gives clashing trips (same worker/region/start) distinct ~N ids', () => {
+    const yamlText = `${TRIP_HEAD.trimEnd()}
+  trip_list:
+  - worker: w1
+    trips:
+    - start_date: 2025/09/07
+      end_date: 2025/09/13
+      region: r2
+    - start_date: 2025/09/07
+      end_date: 2025/09/20
+      region: r2
+`;
+    const trips = parseScheduleYaml(yamlText).tripList!;
+    expect(trips.map(t => t._id)).toEqual(['trip:w1:r2:2025-09-07', 'trip:w1:r2:2025-09-07~2']);
+  });
+});
+
+describe('trip_list stringify', () => {
+  it('omits trip_list when there are no trips', () => {
+    expect(stringifyScheduleYaml(parseScheduleYaml(TRIP_HEAD))).not.toMatch(/trip_list/);
+    const withEmpty = { ...parseScheduleYaml(TRIP_HEAD), tripList: [] };
+    expect(stringifyScheduleYaml(withEmpty)).not.toMatch(/trip_list/);
+  });
+
+  it('writes per-worker trips after assignment_list, never writing _id', () => {
+    const out = stringifyScheduleYaml(parseScheduleYaml(TRIP_EXCERPT_YAML));
+    expect(out.indexOf('trip_list:')).toBeGreaterThan(out.indexOf('assignment_list:'));
+    expect(out).toContain(
+      '  trip_list:\n' +
+      '  - worker: w1\n' +
+      '    trips:\n' +
+      '    - start_date: 2025/09/07\n' +
+      '      end_date: 2025/09/13\n' +
+      '      region: r2\n' +
+      '      plan_flexibility: Flexible\n' +
+      '      description: ""\n',
+    );
+    expect(out).not.toMatch(/_id/);
+    expect(out).not.toMatch(/trip:w1/);
+  });
+
+  it('round-trips the 5module excerpt (including a worker with 3 trips)', () => {
+    const original = parseScheduleYaml(TRIP_EXCERPT_YAML);
+    const reparsed = parseScheduleYaml(stringifyScheduleYaml(original));
+    expect(reparsed.tripList).toEqual(original.tripList);
+  });
+
+  it('groups trips by worker (first-seen order) and orders them by start date on write', () => {
+    const data = parseScheduleYaml(TRIP_HEAD);
+    data.tripList = [
+      { _id: 'a', worker: 'w2', startDate: '2025-10-01', endDate: '2025-10-05', region: 'r1', planFlexibility: 'Flexible', description: 'late' },
+      { _id: 'b', worker: 'w1', startDate: '2025-09-10', endDate: '2025-09-15', region: 'r1', planFlexibility: 'Fixed' },
+      { _id: 'c', worker: 'w2', startDate: '2025-09-01', endDate: '2025-09-05', region: 'r1', planFlexibility: 'Flexible' },
+    ];
+    const out = stringifyScheduleYaml(data);
+    expect(out.indexOf('worker: w2')).toBeLessThan(out.indexOf('worker: w1'));
+    const reparsed = parseScheduleYaml(out).tripList!;
+    expect(reparsed.map(t => `${t.worker}:${t.startDate}:${t.planFlexibility}`)).toEqual([
+      'w2:2025-09-01:Flexible', 'w2:2025-10-01:Flexible', 'w1:2025-09-10:Fixed',
+    ]);
+    expect(reparsed[1].description).toBe('late');
+  });
+});
+
 // ── stringifyEnvConfigYaml round-trip — regression test for fields silently
 // dropped on save: fab/region/customerCompany/workerCompany unavailableDates
 // and region's maxStayOn/maxAnnualStay/stayOffInterval were never written out
@@ -384,5 +653,61 @@ describe('ys() quoting edge cases (envConfig round-trip)', () => {
     const yaml = stringifyEnvConfigYaml(env);
     const roundTripped = parseEnvConfigYaml(yaml);
     expect(roundTripped.workerList[0].description?.['業務形態']).toBe(',');
+  });
+});
+
+describe('trip_list stringify with envConfig (stored + automatic trips)', () => {
+  const env = {
+    workflowList: [],
+    fabList: [{ id: 'fabA', region: 'r1', unavailableDates: [] }],
+    regionList: [{ id: 'r1', stayOffInterval: 3, unavailableDates: [] }],
+    customerCompanyList: [],
+    workerCompanyList: [],
+    workerList: [{ id: 'w1', unavailableDates: [] }],
+    transiteDayMap: [],
+  } as unknown as EnvConfig;
+
+  const withTask = (): ScheduleData => ({
+    planRange: { startDate: '2025-09-01', endDate: '2025-09-30' },
+    workflowTaskList: [{
+      id: 'tA', fab: 'fabA',
+      phaseTaskList: [{
+        id: 'tA-p', phase: 'ph', startDate: '2025-09-01', endDate: '2025-09-30',
+        operationTaskList: [{ id: 'tA-op', operation: 'o', workloadHours: 8 }],
+      }],
+    }],
+    assignmentList: [
+      { _id: 'a1', worker: 'w1', operationTask: 'tA-op', startDate: '2025-09-10', endDate: '2025-09-12', planFlexibility: 'Flexible', workDateList: [] },
+    ],
+  });
+
+  it('writes a derived trip_list (as Flexible) for tasks no stored trip covers', () => {
+    const out = stringifyScheduleYaml(withTask(), env);
+    expect(out).toContain(
+      '  trip_list:\n' +
+      '  - worker: w1\n' +
+      '    trips:\n' +
+      '    - start_date: 2025/09/09\n' +
+      '      end_date: 2025/09/13\n' +
+      '      region: r1\n' +
+      '      plan_flexibility: Flexible\n',
+    );
+    expect(out).not.toMatch(/auto:/);
+    // Without envConfig only stored trips are written.
+    expect(stringifyScheduleYaml(withTask())).not.toMatch(/trip_list/);
+  });
+
+  it('writes a stored trip unchanged and derives nothing for the days it covers', () => {
+    const data = withTask();
+    data.tripList = [{ _id: 'trip:w1:r1:2025-09-01', worker: 'w1', startDate: '2025-09-01', endDate: '2025-09-20', region: 'r1', planFlexibility: 'Fixed', description: 'keep' }];
+    const out = stringifyScheduleYaml(data, env);
+    const reparsed = parseScheduleYaml(out).tripList!;
+    expect(reparsed).toHaveLength(1);
+    expect(reparsed[0]).toMatchObject({ worker: 'w1', startDate: '2025-09-01', endDate: '2025-09-20', region: 'r1', planFlexibility: 'Fixed', description: 'keep' });
+  });
+
+  it('writes no trip_list when there are no trips and no tasks', () => {
+    const empty: ScheduleData = { planRange: { startDate: '2025-09-01', endDate: '2025-09-30' }, workflowTaskList: [], assignmentList: [] };
+    expect(stringifyScheduleYaml(empty, env)).not.toMatch(/trip_list/);
   });
 });

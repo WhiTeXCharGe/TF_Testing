@@ -7,8 +7,9 @@
 // interpret an UndoEntry; AppContext.tsx's dispatch wrapper (Task 5) just
 // calls these three functions.
 import { reducer } from './reducer';
+import { isValidTrip } from '../utils/tripIds';
 import { AppState, ActionType, UndoEntry } from '../types/appState';
-import { Assignment, ScheduleData, PlanFlexibility } from '../types/schedule';
+import { Assignment, ScheduleData, PlanFlexibility, Trip } from '../types/schedule';
 import { EnvConfig, UnavailableDateEntry } from '../types/envConfig';
 
 function deepEqual(a: unknown, b: unknown): boolean {
@@ -95,6 +96,10 @@ function findAssignment(state: AppState, id: string): { assignment: Assignment; 
   return { assignment: state.schedule!.assignmentList[index], index };
 }
 
+function findTrip(state: AppState, id: string): Trip | null {
+  return state.schedule?.tripList?.find(t => t._id === id) ?? null;
+}
+
 const WORKER_ID_OF: Partial<Record<ActionType['type'], (payload: any) => string>> = {
   DELETE_UNAVAILABLE_DATE: p => p.workerId,
   DELETE_UNAVAILABLE_RANGE: p => p.workerId,
@@ -141,6 +146,20 @@ export function captureUndoEntry(type: ActionType['type'], payload: unknown, bef
       const a = payload as Assignment;
       if (!a._id) return null;
       return { kind: 'assignmentAdd', id: a._id, added: a };
+    }
+    case 'UPSERT_TRIP': {
+      const trip = payload as Trip;
+      // Record exactly what the reducer would apply: nothing for a payload it
+      // ignores, nothing for an upsert that changes nothing.
+      if (!before.schedule || !isValidTrip(trip)) return null;
+      const existing = findTrip(before, trip._id);
+      if (existing && deepEqual(existing, trip)) return null;
+      return { kind: 'trip', id: trip._id, before: existing, after: trip };
+    }
+    case 'DELETE_TRIP': {
+      const id = payload as string;
+      const existing = findTrip(before, id);
+      return existing ? { kind: 'trip', id, before: existing, after: null } : null;
     }
     case 'UPDATE_PLAN_RANGE': {
       if (!before.schedule) return null;
@@ -248,6 +267,10 @@ export function hasConflict(entry: UndoEntry, current: AppState, direction: 'und
       const found = findAssignment(current, entry.id);
       return !found || !deepEqual(found.assignment, entry.deleted);
     }
+    case 'trip': {
+      const expected = direction === 'undo' ? entry.after : entry.before;
+      return !deepEqual(findTrip(current, entry.id), expected);
+    }
     case 'planRange': {
       if (!current.schedule) return true;
       const expected = direction === 'undo' ? entry.after : entry.before;
@@ -311,6 +334,10 @@ export function buildRevertAction(entry: UndoEntry, current: AppState, direction
       if (direction === 'undo') return { type: 'ADD_ASSIGNMENT', payload: entry.deleted };
       const found = findAssignment(current, entry.id);
       return found ? { type: 'DELETE_ASSIGNMENT', payload: found.index } : null;
+    }
+    case 'trip': {
+      const target = direction === 'undo' ? entry.before : entry.after;
+      return target ? { type: 'UPSERT_TRIP', payload: target } : { type: 'DELETE_TRIP', payload: entry.id };
     }
     case 'planRange': {
       if (!current.schedule) return null;

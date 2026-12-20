@@ -1,8 +1,11 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppContext } from '../../context/AppContext';
 import { isSessionReadOnly } from '../../lib/sessionReadOnly';
 import { WorkerTimelineGrid, BarDragCommit } from './WorkerTimelineGrid';
-import { buildWorkerTimelineModel } from './workerViewModel';
+import { TripPopup, TripFlexChoice } from './TripPopup';
+import { buildWorkerTimelineModel, TripView } from './workerViewModel';
+import { isValidTrip, tripIdFor } from '../../utils/tripIds';
+import type { Trip } from '../../types/schedule';
 import { addDays, formatDate, isWeekend } from '../../utils/dateUtils';
 
 type WorkerFilterKey = 'id' | 'company' | 'name' | 'manager' | 'remarks';
@@ -58,6 +61,19 @@ export function WorkerViewGantt({ dates }: Props) {
     schedule, envConfig, selectedAssignmentIndex, violations, workerViewFilter,
     workerColumnFilter, workerDateCellFilter, showFlightStints, scrollToSelectedAssignment,
   } = state;
+
+  // Trip popup: which trip is open and where the right-click happened.
+  const [tripPopup, setTripPopup] = useState<{ trip: TripView; x: number; y: number } | null>(null);
+  const closeTripPopup = useCallback(() => setTripPopup(null), []);
+
+  // A stored trip deleted by a collaborator (or by undo) while its popup is
+  // open must not be resurrected by OK: close the popup instead.
+  const popupStoredId = tripPopup && !tripPopup.trip.derived ? tripPopup.trip._id : null;
+  const popupStoredStillExists = popupStoredId === null
+    || (schedule?.tripList ?? []).some(t => t._id === popupStoredId);
+  useEffect(() => {
+    if (!popupStoredStillExists) setTripPopup(null);
+  }, [popupStoredStillExists]);
 
   // Convert array-based context state to Sets for filter logic.
   const filters = useMemo(() => ({
@@ -333,7 +349,33 @@ export function WorkerViewGantt({ dates }: Props) {
     dispatch({ type: 'SELECT_ASSIGNMENT', payload: commit.assignmentIndex });
   };
 
+  // Store an edited trip. An automatic (derived) trip is materialised: it gets
+  // the deterministic stored id built from its ORIGINAL start date. The UI
+  // validates here because the dispatch wrapper drops invalid trips silently.
+  const upsertEditedTrip = (view: TripView, startDate: string, endDate: string, flexibility?: TripFlexChoice) => {
+    if (isReadOnly || !schedule) return;
+    const { derived, ...base } = view;
+    const storedIds = (schedule.tripList ?? []).map(t => t._id);
+    const trip: Trip = {
+      ...base,
+      _id: derived ? tripIdFor(storedIds, view.worker, view.region, view.startDate) : view._id,
+      startDate,
+      endDate,
+      planFlexibility: flexibility ?? (derived ? 'Flexible' : view.planFlexibility),
+    };
+    if (!isValidTrip(trip)) return;
+    dispatch({ type: 'UPSERT_TRIP', payload: trip });
+  };
+
+  const popupWorkerName = tripPopup
+    ? (envConfig?.workerList.find(w => w.id === tripPopup.trip.worker)?.name ?? tripPopup.trip.worker)
+    : '';
+  const popupRegionName = tripPopup
+    ? (model.regionNameMap.get(tripPopup.trip.region) ?? tripPopup.trip.region)
+    : '';
+
   return (
+    <>
     <WorkerTimelineGrid
       dates={dates}
       rows={filteredRows}
@@ -407,6 +449,30 @@ export function WorkerViewGantt({ dates }: Props) {
       showFlightStints={showFlightStints}
       scrollToSelectedAssignment={scrollToSelectedAssignment}
       onClearScrollToAssignment={() => dispatch({ type: 'CLEAR_SCROLL_TO_ASSIGNMENT' })}
+      onTripContextMenu={(trip, x, y) => setTripPopup({ trip, x, y })}
+      onTripDragCommit={(trip, newStartDate, newEndDate) => upsertEditedTrip(trip, newStartDate, newEndDate)}
     />
+    {tripPopup && (
+      <TripPopup
+        // Re-mount (fresh form state) when a different trip is right-clicked.
+        key={`${tripPopup.trip._id}@${tripPopup.x},${tripPopup.y}`}
+        trip={tripPopup.trip}
+        x={tripPopup.x}
+        y={tripPopup.y}
+        workerName={popupWorkerName}
+        regionName={popupRegionName}
+        readOnly={isReadOnly}
+        onSave={(startDate, endDate, flexibility) => {
+          upsertEditedTrip(tripPopup.trip, startDate, endDate, flexibility);
+          closeTripPopup();
+        }}
+        onDelete={tripId => {
+          if (!isReadOnly) dispatch({ type: 'DELETE_TRIP', payload: tripId });
+          closeTripPopup();
+        }}
+        onClose={closeTripPopup}
+      />
+    )}
+    </>
   );
 }

@@ -65,8 +65,21 @@ export interface WorkflowTask {
   phaseTaskList: PhaseTask[];
 }
 
+// A stored FI/FO trip of one worker (Schedule.yaml `trip_list`).
+export interface Trip {
+  // Session-local, deterministic (see src/utils/tripIds.ts); never written to YAML.
+  _id: string;
+  worker: string;
+  startDate: string; // FI, YYYY-MM-DD
+  endDate: string;   // FO, YYYY-MM-DD
+  region: string;
+  planFlexibility: PlanFlexibility; // UI uses 'Fixed' | 'Flexible'
+  description?: string;
+}
+
 export interface ScheduleData {
   planRange: PlanRange;
   workflowTaskList: WorkflowTask[];
   assignmentList: Assignment[];
+  tripList?: Trip[];
 }
