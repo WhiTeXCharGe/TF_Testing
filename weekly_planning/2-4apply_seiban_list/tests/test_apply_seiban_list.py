@@ -44,7 +44,7 @@ class Adding(unittest.TestCase):
         self.assertEqual("Fab C", next(f for f in env["fab_list"] if f["id"] == task["fab"])["name"])
         self.assertEqual("wf1", env["workflow_list"][-1]["id"])
         self.assertEqual({"added": 1, "deleted": 0, "skipped": 0, "kept": 0, "nothing_to_delete": 0, "misc_deleted": 0,
-                          "trips_removed": 0, "customers": 1, "fabs": 1,
+                          "trips_removed": 0, "changed": 0, "customers": 1, "fabs": 1,
                           "regions": 0, "workflows": 1, "warnings": 0}, out["stats"])
 
     def test_a_template_that_matches_an_existing_workflow_creates_no_workflow(self):
@@ -86,10 +86,10 @@ class Adding(unittest.TestCase):
         self.assertEqual(make_env(), out["env"]["environment"])
 
     def test_an_unknown_colour_is_skipped(self):
-        row = plan_row(kind=sl.UNKNOWN, problems=["row colour FFFF00 is not white, grey or pink"])
+        row = plan_row(kind=sl.UNKNOWN, problems=["row colour FFFF00 is not white, grey, pink or yellow"])
         out = run([row])
         self.assertEqual((1, 0), (out["stats"]["skipped"], out["stats"]["added"]))
-        self.assertIn("row colour FFFF00 is not white, grey or pink", lines(out, "WARN")[0])
+        self.assertIn("row colour FFFF00 is not white, grey, pink or yellow", lines(out, "WARN")[0])
 
     def test_the_same_seiban_twice_on_white_rows_is_added_once(self):
         out = run([plan_row(2, code="530N00005A"), plan_row(3, code="530N00005A")])
@@ -208,6 +208,81 @@ class Deleting(unittest.TestCase):
         pink = plan_row(2, kind=sl.DELETE, code="530N00001A")
         white = plan_row(3, code="530N00005A")
         self.assertEqual(["530N00002A", "530N00005A"], codes(run([white, pink])))
+
+
+class Changing(unittest.TestCase):
+    """A yellow row: the seiban is already planned and its data was edited in the seiban list."""
+
+    def fixed_seiban(self):
+        """530N00007A is in the plan as a Fixed misc task only (2-2-3 does that when the sheet was edited by hand)."""
+        doc = make_schedule()
+        doc["schedule"]["misc_task_list"] = [{"id": "misc_other_9", "name": "Cust_530N00007A_new", "region": "r1"}]
+        doc["schedule"]["assignment_list"] = [{"worker": "w001", "operation_task": "misc_other_9", "start_date": "2026/12/02",
+                                               "end_date": "2026/12/02", "work_date_list": [{"date": "2026/12/02", "hour": 8}],
+                                               "plan_flexibility": "Fixed"}]
+        return doc
+
+    def planned_once(self):
+        """A schedule and EnvConfig in which 530N00005A was added by a white row."""
+        out = run([plan_row()])
+        sch = out["schedule"]
+        task = sch["schedule"]["workflow_task_list"][-1]
+        row = {"worker": "w001", "operation_task": task["phase_task_list"][0]["operation_task_list"][0]["id"],
+               "start_date": "2026/12/02", "end_date": "2026/12/02", "work_date_list": [{"date": "2026/12/02", "hour": 10}],
+               "plan_flexibility": "Flexible"}
+        sch["schedule"]["assignment_list"].append(row)
+        return sch, out["env"]
+
+    def test_a_fixed_seiban_goes_back_to_the_flexible_schedule(self):
+        out = run([plan_row(kind=sl.CHANGE, code="530N00007A")], schedule=self.fixed_seiban())
+        sch = out["schedule"]["schedule"]
+        self.assertEqual([], sch["misc_task_list"])
+        self.assertEqual([], sch["assignment_list"])
+        self.assertEqual("530N00007A", sch["workflow_task_list"][-1]["name"])
+        self.assertEqual((1, 0, 0), (out["stats"]["changed"], out["stats"]["added"], out["stats"]["deleted"]))
+        self.assertEqual(["2026/12/02"], out["deleted"]["deleted_items"]["assignments"][0]["dates"])     # 3-3 empties the cells
+
+    def test_releasing_fixed_rows_is_not_a_warning(self):
+        out = run([plan_row(kind=sl.CHANGE, code="530N00007A")], schedule=self.fixed_seiban())
+        self.assertEqual([], lines(out, "WARN"))
+
+    def test_new_dates_replace_the_flexible_module(self):
+        out = run([plan_row(kind=sl.CHANGE, code="530N00002A", fab="Fab B", region="Region Y")])
+        tasks = [t for t in out["schedule"]["schedule"]["workflow_task_list"] if t["name"] == "530N00002A"]
+        self.assertEqual(1, len(tasks))
+        self.assertEqual("2027/01/10", tasks[0]["phase_task_list"][-1]["end_date"])
+        self.assertNotIn(("w001", 576), [(a["worker"], 576) for a in out["schedule"]["schedule"]["assignment_list"]
+                                         if a["operation_task"].startswith(tasks[0]["id"] + "p")])
+        self.assertEqual(1, out["stats"]["changed"])
+
+    def test_a_change_that_the_plan_does_not_use_leaves_the_module_alone(self):
+        schedule, env = self.planned_once()
+        out = run([plan_row(kind=sl.CHANGE)], schedule=schedule, env=env)
+        self.assertEqual(schedule, out["schedule"])
+        self.assertEqual(0, out["stats"]["changed"])
+        self.assertIn("nothing that the plan uses has changed", lines(out, "INFO")[0])
+
+    def test_the_same_dates_with_a_fixed_row_are_still_planned_again(self):
+        schedule, env = self.planned_once()
+        schedule["schedule"]["assignment_list"][-1]["plan_flexibility"] = "Fixed"
+        out = run([plan_row(kind=sl.CHANGE)], schedule=schedule, env=env)
+        self.assertEqual(1, out["stats"]["changed"])
+        self.assertEqual(len(schedule["schedule"]["assignment_list"]) - 1, len(out["schedule"]["schedule"]["assignment_list"]))
+
+    def test_a_yellow_row_that_cannot_be_added_keeps_what_is_planned(self):
+        out = run([plan_row(kind=sl.CHANGE, code="530N00001A", phases={})])
+        self.assertEqual(make_schedule(), out["schedule"])
+        self.assertEqual((0, 1), (out["stats"]["changed"], out["stats"]["skipped"]))
+
+    def test_a_yellow_row_of_a_seiban_that_is_not_planned_is_added(self):
+        out = run([plan_row(kind=sl.CHANGE, code="530N09999A")])
+        self.assertEqual("530N09999A", out["schedule"]["schedule"]["workflow_task_list"][-1]["name"])
+        self.assertEqual(1, out["stats"]["changed"])
+
+    def test_the_same_seiban_on_a_yellow_and_a_pink_row_is_skipped_on_both(self):
+        out = run([plan_row(2, kind=sl.CHANGE, code="530N00001A"), plan_row(3, kind=sl.DELETE, code="530N00001A")])
+        self.assertEqual(make_schedule(), out["schedule"])
+        self.assertEqual(2, out["stats"]["skipped"])
 
 
 class Other(unittest.TestCase):

@@ -8,7 +8,8 @@ Any command line option replaces the same setting of config.txt for that run.
 Input   01_Schedule.yaml, 01_EnvConfig.yaml   (from tool 2-2-3)   and   the seiban list workbook (sheet 計画対象)
 Output  02_Schedule.yaml, 02_EnvConfig.yaml, 02_DeletedItems.yaml   (and 02_apply_report.txt with --report)
 
-Row colour of the seiban cell:  white = new seiban (add a module),  grey = already planned (ignored),  pink = delete the seiban.
+Row colour of the seiban cell:  white = new seiban (add a module),  grey = already planned (ignored),  pink = delete the seiban,
+yellow = its data was edited (everything planned for the seiban is removed, Fixed or not, and it is added again as a module).
   EnvConfig  customers, fabs, regions, workflows (process templates) and worker skills that the new seiban need
   Schedule   one workflow task per white row.  For a pink row everything of the seiban is removed, Fixed or not (workflow
              task, misc tasks, assignment rows) and so is every Flexible trip that held that work (a Fixed trip stays).
@@ -30,6 +31,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))      # weekly_planning/ (the folder of common)
 sys.path.insert(0, str(HERE))             # the modules of this tool
 from common import deleted_items, seiban_list as sl, tf_config as tfc   # noqa: E402
+from common.dates import ymd   # noqa: E402
 from common.yaml_io import dump_yaml, load_yaml   # noqa: E402
 import env_masters as masters   # noqa: E402
 import env_skills as skills   # noqa: E402
@@ -49,6 +51,32 @@ def _label(row):
     return f"row {row.excel_row} ({row.code or row.raw_code or 'no seiban'})"
 
 
+_COLOUR_NAMES = {sl.ADD: "white", sl.DELETE: "pink", sl.CHANGE: "yellow"}
+
+
+def _shape(task):
+    """What the plan uses of a module, without its ids."""
+    return (task.get("workflow"), task.get("fab"),
+            [(p.get("phase"), ymd(p.get("start_date")), ymd(p.get("end_date")),
+              [(o.get("operation"), o.get("workload_hours")) for o in p.get("operation_task_list") or []])
+             for p in task.get("phase_task_list") or []])
+
+
+def _same_as_planned(sch, env, row, template, data):
+    """True when the seiban is one flexible module (no misc task, no Fixed row) that the row would add unchanged."""
+    tasks = modules.module_tasks(sch, row.code)
+    if len(tasks) != 1 or modules.misc_tasks(sch, row.code):
+        return False
+    op_ids = {o.get("id") for p in tasks[0].get("phase_task_list") or [] for o in p.get("operation_task_list") or []}
+    if any(a.get("operation_task") in op_ids and str(a.get("plan_flexibility") or "Flexible") == "Fixed"
+           for a in sch.get("assignment_list") or []):
+        return False
+    trial_env = copy.deepcopy(env)                  # nothing is added to the real EnvConfig by looking
+    fab_id = masters.resolve_site(trial_env, row.customer, row.fab, row.region, data.site_region(row.customer, row.fab), [])
+    ref = workflows.ensure_workflow(trial_env, template, [])
+    return _shape(tasks[0]) == _shape(modules.add_module({}, row.code, ref, fab_id, template, row))
+
+
 def apply_seiban_list(schedule_doc, env_doc, data):
     """schedule_doc / env_doc: parsed 01_Schedule.yaml / 01_EnvConfig.yaml.  data: a SeibanList.
     Returns {"schedule", "env", "report" [lines], "stats"}.  The inputs are not modified."""
@@ -61,10 +89,10 @@ def apply_seiban_list(schedule_doc, env_doc, data):
     before = {k: len(env.get(k) or []) for k in ("customer_company_list", "fab_list", "region_list", "workflow_list")}
     report = [f"WARN: seiban list: {w}" for w in data.warnings]
     stats = {"added": 0, "deleted": 0, "skipped": 0, "kept": len(data.rows_of(sl.KEEP)), "nothing_to_delete": 0,
-             "misc_deleted": 0, "trips_removed": 0}
+             "misc_deleted": 0, "trips_removed": 0, "changed": 0}
 
     # ---- 1. sort the rows
-    white, pink = [], []
+    white, pink, yellow = [], [], []
     for row in data.rows:
         if row.kind == sl.UNKNOWN:
             stats["skipped"] += 1
@@ -73,18 +101,44 @@ def apply_seiban_list(schedule_doc, env_doc, data):
             white.append(row)
         elif row.kind == sl.DELETE:
             pink.append(row)
-    both = {r.code for r in white if r.code} & {r.code for r in pink if r.code}
-    for row in white + pink:
+        elif row.kind == sl.CHANGE:
+            yellow.append(row)
+    kinds = {}
+    for row in white + pink + yellow:
+        if row.code:
+            kinds.setdefault(row.code, set()).add(row.kind)
+    both = {code for code, found in kinds.items() if len(found) > 1}
+    for row in white + pink + yellow:
         if row.code in both:
             stats["skipped"] += 1
-            report.append(f"WARN: {_label(row)}: skipped: the same seiban is also on a {'pink' if row.kind == sl.ADD else 'white'} row")
+            other = next(name for kind, name in _COLOUR_NAMES.items() if kind in kinds[row.code] and kind != row.kind)
+            report.append(f"WARN: {_label(row)}: skipped: the same seiban is also on a {other} row")
     white = [r for r in white if r.code not in both]
     pink = [r for r in pink if r.code not in both]
+    yellow = [r for r in yellow if r.code not in both]
+
+    # a yellow row is a pink and a white row in one, but only when it can be added again and really changes something
+    changed, seen_changed = [], set()
+    for row in yellow:
+        template = data.templates.get(row.template)
+        problems = modules.add_row_problems(row, template)
+        if problems:
+            stats["skipped"] += 1
+            report.append(f"WARN: {_label(row)}: skipped, what is planned for it stays: {'; '.join(problems)}")
+        elif row.code in seen_changed:
+            report.append(f"INFO: {_label(row)}: the same seiban is on more than one yellow row; it was handled once")
+        elif _same_as_planned(sch, env, row, template, data):
+            seen_changed.add(row.code)
+            report.append(f"INFO: {_label(row)}: nothing that the plan uses has changed: the module stays as it is")
+        else:
+            seen_changed.add(row.code)
+            changed.append(row)
 
     # ---- 2. delete (pink): the module, the misc tasks and the trips that held that work
     done = set()
     gone_modules, gone_misc, gone_rows = [], [], []
-    for row in pink:
+    for row in pink + changed:
+        replace = row.kind == sl.CHANGE
         problems = modules.delete_row_problems(row)
         if problems:
             stats["skipped"] += 1
@@ -96,15 +150,16 @@ def apply_seiban_list(schedule_doc, env_doc, data):
         done.add(row.code)
         tasks, misc = modules.module_tasks(sch, row.code), modules.misc_tasks(sch, row.code)
         if not tasks and not misc:
-            stats["nothing_to_delete"] += 1
-            report.append(f"INFO: {_label(row)}: nothing in the Schedule holds this seiban: nothing to delete")
+            if not replace:
+                stats["nothing_to_delete"] += 1
+                report.append(f"INFO: {_label(row)}: nothing in the Schedule holds this seiban: nothing to delete")
             continue
         fixed = 0
         for task in tasks:
             op_ids = {op.get("id") for ph in task.get("phase_task_list") or [] for op in ph.get("operation_task_list") or []}
             mine = [a for a in sch.get("assignment_list") or [] if a.get("operation_task") in op_ids]
             gone = modules.delete_module(sch, task)
-            stats["deleted"] += 1
+            stats["deleted"] += not replace
             fixed += gone["fixed_rows"]
             gone_modules.append({"code": row.code, "id": task["id"], "name": task.get("name"), "rows": gone["rows"],
                                  "fixed_rows": gone["fixed_rows"]})
@@ -120,7 +175,9 @@ def apply_seiban_list(schedule_doc, env_doc, data):
                               "fixed_rows": gone["fixed_rows"]})
             gone_rows += modules.deleted_assignments(mine, row.code, {task.get("id"): "misc"})
             report.append(f"INFO: {_label(row)}: misc task {task['id']} deleted ({gone['rows']} assignment rows)")
-        if fixed:
+        if fixed and replace:
+            report.append(f"INFO: {_label(row)}: {fixed} Fixed assignment rows released: the work is planned again")
+        elif fixed:
             report.append(f"WARN: {_label(row)}: {fixed} of the deleted assignment rows were Fixed")
     # the trips go after everything is deleted, so one trip that held work of several pink rows is deleted once
     kept_trips = []
@@ -136,7 +193,7 @@ def apply_seiban_list(schedule_doc, env_doc, data):
 
     # ---- 3. add (white): masters, workflow and skills first, then the module
     refs, seen = {}, set()
-    for row in white:
+    for row in white + changed:
         if row.code in seen:
             stats["skipped"] += 1
             report.append(f"WARN: {_label(row)}: skipped: the same seiban is on an earlier white row")
@@ -160,8 +217,10 @@ def apply_seiban_list(schedule_doc, env_doc, data):
             if refs[row.template].created:
                 skills.add_skills(env, refs[row.template].new_ops, report)
         task = modules.add_module(sch, row.code, refs[row.template], fab_id, template, row)
-        stats["added"] += 1
-        report.append(f"INFO: {_label(row)}: module {task['id']} added (workflow {task['workflow']}, fab {fab_id})")
+        replace = row.kind == sl.CHANGE
+        stats["changed" if replace else "added"] += 1
+        what = "changed: added again as a flexible module" if replace else "added"
+        report.append(f"INFO: {_label(row)}: module {task['id']} {what} (workflow {task['workflow']}, fab {fab_id})")
 
     after = {k: len(env.get(k) or []) for k in before}
     stats.update(customers=after["customer_company_list"] - before["customer_company_list"], fabs=after["fab_list"] - before["fab_list"],
@@ -172,7 +231,8 @@ def apply_seiban_list(schedule_doc, env_doc, data):
 
 def summary_lines(stats):
     return [f"seiban list: {stats['added']} modules added, {stats['deleted']} deleted, {stats['skipped']} rows skipped, "
-            f"{stats['kept']} grey rows ignored, {stats['nothing_to_delete']} pink rows with nothing to delete",
+            f"{stats['kept']} grey rows ignored, {stats['nothing_to_delete']} pink rows with nothing to delete, "
+            f"{stats['changed']} changed modules planned again",
             f"pink rows: {stats['misc_deleted']} misc tasks deleted, {stats['trips_removed']} trips deleted",
             f"EnvConfig: {stats['customers']} customers, {stats['fabs']} fabs, {stats['regions']} regions, {stats['workflows']} workflows added"]
 

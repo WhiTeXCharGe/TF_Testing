@@ -75,8 +75,13 @@ class RowColours(Book):
                                        7: PatternFill("solid", fgColor=Color(theme=0))})
         self.assertEqual([sl.ADD, sl.KEEP, sl.DELETE, sl.UNKNOWN, sl.ADD, sl.ADD], [r.kind for r in data.rows])
         self.assertEqual(["none", "D9D9D9", "FFDCE6", "FFFF00", "FFFFFF", "theme:0"], [r.colour for r in data.rows])
-        self.assertIn("not white, grey or pink", data.rows[3].problems[0])
+        self.assertIn("not white, grey, pink or yellow", data.rows[3].problems[0])
         self.assertEqual([2, 3, 4, 5, 6, 7], [r.excel_row for r in data.rows])
+
+    def test_a_yellow_row_is_a_changed_seiban(self):
+        data = self.make([plan_row("530N00001A")], fills={2: solid("FFFFF2CC")})
+        self.assertEqual([(sl.CHANGE, "FFF2CC")], [(r.kind, r.colour) for r in data.rows])
+        self.assertEqual([], data.rows[0].problems)
 
     def test_rows_of_returns_one_kind(self):
         data = self.make([plan_row("530N00001A"), plan_row("530N00002A")], fills={3: solid("FFFFDCE6")})

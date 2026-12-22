@@ -4,7 +4,7 @@ everything that looks wrong is kept as text in `problems`, so the caller can ski
 
 Sheets (names are the defaults of the constants below):
   製番リスト         every module with customer / Fab / region (tool 2-2-3 only: read_module_sites)
-  計画対象          the rows to handle (one seiban per row; the colour of the seiban cell says add / keep / delete)
+  計画対象          the rows to handle (one seiban per row; the colour of the seiban cell says add / keep / delete / changed)
   搬入先テーブル     delivery sites: customer, Fab, region (used to fill an empty region)
 
 The region of a module is the column エリア of 製番リスト / 計画対象 (older workbooks: Region).  The site table of the newer
@@ -31,9 +31,9 @@ SITE_SHEET = "搬入先テーブル"
 TEMPLATE_PREFIX = "工程テンプレート"
 
 # what the colour of a row means
-ADD, KEEP, DELETE, UNKNOWN = "add", "keep", "delete", "unknown"
-WHITE_RGB, GREY_RGB, PINK_RGB = "FFFFFF", "D9D9D9", "FFDCE6"
-COLOUR_KIND = {WHITE_RGB: ADD, GREY_RGB: KEEP, PINK_RGB: DELETE}
+ADD, KEEP, DELETE, CHANGE, UNKNOWN = "add", "keep", "delete", "change", "unknown"
+WHITE_RGB, GREY_RGB, PINK_RGB, YELLOW_RGB = "FFFFFF", "D9D9D9", "FFDCE6", "FFF2CC"
+COLOUR_KIND = {WHITE_RGB: ADD, GREY_RGB: KEEP, PINK_RGB: DELETE, YELLOW_RGB: CHANGE}
 
 BLANK_RUN_LIMIT = 100      # the sheet stops after this many empty rows in a row (formatting can make a sheet "very long")
 
@@ -52,7 +52,7 @@ class SeibanListError(ValueError):
 @dataclass
 class PlanRow:
     excel_row: int
-    kind: str                        # ADD | KEEP | DELETE | UNKNOWN
+    kind: str                        # ADD | KEEP | DELETE | CHANGE | UNKNOWN
     colour: str                      # "none", "FFFFFF" ... or a description of a colour that is not known
     code: str | None                 # the module code (seiban), None when the cell is not one
     raw_code: str
@@ -197,7 +197,8 @@ def _value(row, idx):
 
 
 def row_kind(cell):
-    """(kind, colour) from the fill of a cell: no fill / white = add, grey = keep, pink = delete, anything else = unknown."""
+    """(kind, colour) from the fill of a cell: no fill / white = add, grey = keep, pink = delete, yellow = changed,
+    anything else = unknown."""
     fill = getattr(cell, "fill", None)
     if fill is None or fill.fill_type in (None, "none"):
         return ADD, "none"
@@ -245,7 +246,7 @@ def _read_plan(ws, blank_run_limit):
         problems = []
         kind, colour = row_kind(code_cell)
         if kind == UNKNOWN:
-            problems.append(f"row colour {colour} is not white, grey or pink")
+            problems.append(f"row colour {colour} is not white, grey, pink or yellow")
         raw_code = _text(getattr(code_cell, "value", None))
         code = tool_code(raw_code)
         if not raw_code:
