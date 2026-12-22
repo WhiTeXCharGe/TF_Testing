@@ -343,7 +343,7 @@ describe('trip_list parsing', () => {
     ]);
   });
 
-  it('skips trips with a missing field, an unparseable date, or start >= end', () => {
+  it('skips trips with a missing field, an unparseable date, or start after end', () => {
     const yamlText = `${TRIP_HEAD.trimEnd()}
   trip_list:
   - worker: w1
@@ -358,9 +358,6 @@ describe('trip_list parsing', () => {
     - start_date: 2025/09/07
       end_date: 2025/09/13
     - start_date: not-a-date
-      end_date: 2025/09/13
-      region: r2
-    - start_date: 2025/09/13
       end_date: 2025/09/13
       region: r2
     - start_date: 2025/09/20
@@ -455,6 +452,23 @@ describe('trip_list parsing', () => {
 });
 
 describe('trip_list stringify', () => {
+  it('keeps a one-day trip through load and save', () => {
+    const yamlText = `${TRIP_HEAD.trimEnd()}
+  trip_list:
+  - worker: w1
+    trips:
+    - start_date: 2025/09/13
+      end_date: 2025/09/13
+      region: r2
+      plan_flexibility: Fixed
+`;
+    const loaded = parseScheduleYaml(yamlText);
+    expect(loaded.tripList).toHaveLength(1);
+    const again = parseScheduleYaml(stringifyScheduleYaml(loaded)).tripList!;
+    expect(again).toEqual(loaded.tripList);
+    expect(again[0]).toMatchObject({ startDate: '2025-09-13', endDate: '2025-09-13', planFlexibility: 'Fixed' });
+  });
+
   it('omits trip_list when there are no trips', () => {
     expect(stringifyScheduleYaml(parseScheduleYaml(TRIP_HEAD))).not.toMatch(/trip_list/);
     const withEmpty = { ...parseScheduleYaml(TRIP_HEAD), tripList: [] };

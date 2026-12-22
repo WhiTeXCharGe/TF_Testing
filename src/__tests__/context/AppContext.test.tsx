@@ -604,7 +604,6 @@ describe('own-action, conflict-aware undo/redo', () => {
         { ...TRIP, _id: '' },
         { ...TRIP, worker: '' },
         { ...TRIP, region: '' },
-        { ...TRIP, startDate: '2026-01-10', endDate: '2026-01-10' },
         { ...TRIP, startDate: '2026-01-11', endDate: '2026-01-10' },
       ];
       for (const payload of invalid) {

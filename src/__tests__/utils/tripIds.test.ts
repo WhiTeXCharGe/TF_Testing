@@ -82,8 +82,11 @@ describe('isValidTrip', () => {
     expect(isValidTrip(valid({ region: '' }))).toBe(false);
   });
 
-  it('rejects start >= end', () => {
-    expect(isValidTrip(valid({ startDate: '2025-09-13', endDate: '2025-09-13' }))).toBe(false);
+  it('accepts a one-day trip (FI and FO on the same day)', () => {
+    expect(isValidTrip(valid({ startDate: '2025-09-13', endDate: '2025-09-13' }))).toBe(true);
+  });
+
+  it('rejects start after end', () => {
     expect(isValidTrip(valid({ startDate: '2025-09-14', endDate: '2025-09-13' }))).toBe(false);
   });
 

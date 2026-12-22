@@ -23,7 +23,7 @@ export function isValidTrip(t: Trip | null | undefined): boolean {
   return (
     !!t._id && !!t.worker && !!t.region &&
     isIsoDateString(t.startDate) && isIsoDateString(t.endDate) &&
-    t.startDate < t.endDate
+    t.startDate <= t.endDate // FI = FO is a one-day trip
   );
 }
 

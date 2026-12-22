@@ -336,7 +336,6 @@ describe('UPSERT_TRIP / DELETE_TRIP (kind trip)', () => {
     expect(captureUndoEntry('UPSERT_TRIP', { ...T1, _id: '' }, STATE)).toBeNull();
     expect(captureUndoEntry('UPSERT_TRIP', { ...T1, worker: '' }, STATE)).toBeNull();
     expect(captureUndoEntry('UPSERT_TRIP', { ...T1, region: '' }, STATE)).toBeNull();
-    expect(captureUndoEntry('UPSERT_TRIP', { ...T1, startDate: '2025-09-10', endDate: '2025-09-10' }, STATE)).toBeNull();
     expect(captureUndoEntry('UPSERT_TRIP', { ...T1, startDate: '2025-09-11', endDate: '2025-09-10' }, STATE)).toBeNull();
     expect(captureUndoEntry('UPSERT_TRIP', { ...T1 }, stateWith([T1]))).toBeNull(); // no-op: identical to the stored trip
   });

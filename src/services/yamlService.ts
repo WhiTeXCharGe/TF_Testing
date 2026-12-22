@@ -98,7 +98,7 @@ function parseTrip(raw: unknown, workerRaw: unknown): Omit<Trip, '_id'> | null {
   if (!worker || !region) return null;
   const startDate = parseTripDate(r.start_date);
   const endDate = parseTripDate(r.end_date);
-  if (!startDate || !endDate || startDate >= endDate) return null;
+  if (!startDate || !endDate || startDate > endDate) return null;
   const flex = r.plan_flexibility ?? r.flexibility;
   const planFlexibility: PlanFlexibility =
     flex != null && String(flex).trim().toLowerCase() === 'fixed' ? 'Fixed' : 'Flexible';

@@ -61,7 +61,7 @@ export function TripPopup({ trip, x, y, workerName, regionName, readOnly, onSave
     };
   }, [onClose]);
 
-  const valid = isIsoDateString(startDate) && isIsoDateString(endDate) && startDate < endDate;
+  const valid = isIsoDateString(startDate) && isIsoDateString(endDate) && startDate <= endDate;
 
   const left = Math.max(EDGE_MARGIN, Math.min(x, window.innerWidth - POPUP_WIDTH - EDGE_MARGIN));
   const top = Math.max(EDGE_MARGIN, Math.min(y, window.innerHeight - POPUP_HEIGHT_ESTIMATE - EDGE_MARGIN));

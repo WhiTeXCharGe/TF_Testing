@@ -89,7 +89,8 @@ interface UnavailDragPreview {
   endIndex: number;
 }
 
-type TripEnd = 'fi' | 'fo';
+// 'either' = the single word of a same-day trip: the drag direction picks the end.
+type TripEnd = 'fi' | 'fo' | 'either';
 
 interface TripDragState {
   trip: TripView;
@@ -448,7 +449,7 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
       trip,
       end,
       startX: e.clientX,
-      originDate: end === 'fi' ? trip.startDate : trip.endDate,
+      originDate: end === 'fo' ? trip.endDate : trip.startDate,
     };
     tripDragPreviewRef.current = null;
 
@@ -467,13 +468,14 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
         setTripDragPreview(null);
         return;
       }
-      const startDate = drag.end === 'fi' ? moved : drag.trip.startDate;
-      const endDate = drag.end === 'fo' ? moved : drag.trip.endDate;
+      const movingEnd = drag.end === 'either' ? (dayDelta < 0 ? 'fi' : 'fo') : drag.end;
+      const startDate = movingEnd === 'fi' ? moved : drag.trip.startDate;
+      const endDate = movingEnd === 'fo' ? moved : drag.trip.endDate;
       const preview: TripDragPreview = {
         workerId: drag.trip.worker,
         startDate,
         endDate,
-        valid: startDate < endDate,
+        valid: startDate <= endDate,
       };
       tripDragPreviewRef.current = preview;
       setTripDragPreview(preview);
@@ -491,7 +493,7 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
     const onMouseUp = () => {
       const drag = tripDragRef.current;
       const preview = tripDragPreviewRef.current;
-      // A drag that ends with FI >= FO, or that never moved, changes nothing.
+      // A drag that ends with FI after FO, or that never moved, changes nothing.
       if (drag && preview && preview.valid) {
         onTripDragCommitRef.current?.(drag.trip, preview.startDate, preview.endDate);
       }
@@ -1140,7 +1142,7 @@ export function TripBar({
   const flexLabel = flex === 'fixed' ? UI.tripFixedLabel : flex === 'auto' ? UI.tripAutoLabel : UI.tripFlexibleLabel;
   const locked = flex === 'fixed';
 
-  const tooltipText = `${locked ? '🔒 ' : ''}${regionName}  ${flightInDate} → ${flightOutDate}  ${flexLabel}`;
+  const tooltipText = `${regionName}  ${flightInDate} → ${flightOutDate}  ${flexLabel}`;
 
   // Fixed: solid + darker border. Flexible (stored): faded + dashed. Automatic: fainter + dashed.
   const look: React.CSSProperties =
@@ -1149,6 +1151,43 @@ export function TripBar({
       : flex === 'flexible'
         ? { opacity: 0.55, border: `2px dashed ${color}` }
         : { opacity: 0.35, border: `2px dashed ${color}` };
+
+  // The FI / FO words: framed by a rectangle when Fixed, by a circle when
+  // Flexible or automatic. Each one can be dragged like its end of the bar.
+  const ink = darkenColor(color);
+  const word = (kind: 'fi' | 'fo' | 'fifo') => (
+    <span
+      data-testid={`trip-label-${kind}`}
+      data-shape={locked ? 'rect' : 'circle'}
+      title={!onDragStart ? undefined
+        : kind === 'fifo' ? UI.tripDragEitherTitle
+          : kind === 'fi' ? UI.tripDragFiTitle : UI.tripDragFoTitle}
+      onMouseDown={onDragStart && (e => onDragStart(e, trip, kind === 'fifo' ? 'either' : kind))}
+      style={{
+        position: 'absolute',
+        ...(kind === 'fo' ? { right: 1 } : { left: 1 }),
+        top: -14,
+        width: kind === 'fifo' ? 24 : 14,
+        height: 14,
+        boxSizing: 'border-box',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: locked ? 0 : '50%',
+        border: `1px solid ${ink}`,
+        background: '#fff',
+        color: ink,
+        fontSize: 7,
+        fontWeight: 700,
+        whiteSpace: 'nowrap',
+        userSelect: 'none',
+        cursor: onDragStart ? 'ew-resize' : 'default',
+        lineHeight: 1,
+      }}
+    >
+      {kind === 'fifo' ? 'FI/FO' : kind.toUpperCase()}
+    </span>
+  );
 
   return (
     <div
@@ -1186,36 +1225,8 @@ export function TripBar({
           ...look,
         }}
       />
-      {showFI && (
-        <span style={{
-          position: 'absolute',
-          left: 1,
-          top: -13,
-          fontSize: 8,
-          fontWeight: 700,
-          color,
-          whiteSpace: 'nowrap',
-          pointerEvents: 'none',
-          lineHeight: 1,
-        }}>
-          {locked ? '🔒' : ''}{sameDate ? 'FI/FO' : 'FI'}
-        </span>
-      )}
-      {showFO && !sameDate && (
-        <span style={{
-          position: 'absolute',
-          right: 1,
-          top: -13,
-          fontSize: 8,
-          fontWeight: 700,
-          color,
-          whiteSpace: 'nowrap',
-          pointerEvents: 'none',
-          lineHeight: 1,
-        }}>
-          FO
-        </span>
-      )}
+      {showFI && word(sameDate ? 'fifo' : 'fi')}
+      {showFO && !sameDate && word('fo')}
       {onDragStart && showFI && (
         <span
           data-testid="trip-drag-fi"

@@ -31,7 +31,7 @@ const px = (v: string) => parseFloat(v);
 const barOf = (c: HTMLElement) => c.firstElementChild as HTMLElement;
 
 describe('TripBar look', () => {
-  it('Fixed: solid colour, opacity 1, 2px darker solid border, lock glyph at FI', () => {
+  it('Fixed: solid colour, opacity 1, 2px darker solid border, FI and FO in rectangles', () => {
     renderBar(trip());
     const bar = screen.getByTestId('trip-bar');
     const fill = screen.getByTestId('trip-bar-fill');
@@ -43,12 +43,15 @@ describe('TripBar look', () => {
     expect(fill.style.borderColor).not.toBe('');
     expect(fill.style.borderColor).not.toBe(fill.style.backgroundColor);
     expect(bar.style.pointerEvents).toBe('auto');
-    expect(bar.textContent).toContain('🔒');
-    expect(bar.textContent).toContain('FI');
-    expect(bar.textContent).toContain('FO');
+    expect(bar.textContent).not.toContain('🔒');
+    for (const id of ['trip-label-fi', 'trip-label-fo']) {
+      expect(screen.getByTestId(id).getAttribute('data-shape')).toBe('rect');
+      expect(screen.getByTestId(id).style.borderRadius).toBe('0');
+      expect(screen.getByTestId(id).style.borderStyle).toBe('solid');
+    }
   });
 
-  it('Flexible (stored): opacity 0.55, 2px dashed border in the region colour, no lock', () => {
+  it('Flexible (stored): opacity 0.55, 2px dashed border in the region colour, FI and FO in circles', () => {
     renderBar(trip({ planFlexibility: 'Flexible' }));
     const bar = screen.getByTestId('trip-bar');
     const fill = screen.getByTestId('trip-bar-fill');
@@ -57,7 +60,11 @@ describe('TripBar look', () => {
     expect(fill.style.borderWidth).toBe('2px');
     expect(fill.style.borderStyle).toBe('dashed');
     expect(fill.style.borderColor).toBe(COLOR.toLowerCase());
-    expect(bar.textContent).not.toContain('🔒');
+    for (const id of ['trip-label-fi', 'trip-label-fo']) {
+      expect(screen.getByTestId(id).getAttribute('data-shape')).toBe('circle');
+      expect(screen.getByTestId(id).style.borderRadius).toBe('50%');
+      expect(screen.getByTestId(id).style.width).toBe(screen.getByTestId(id).style.height);
+    }
   });
 
   it('automatic (derived): opacity 0.35, dashed border', () => {
@@ -68,7 +75,7 @@ describe('TripBar look', () => {
     expect(fill.style.opacity).toBe('0.35');
     expect(fill.style.borderStyle).toBe('dashed');
     expect(fill.style.borderWidth).toBe('2px');
-    expect(bar.textContent).not.toContain('🔒');
+    expect(screen.getByTestId('trip-label-fi').getAttribute('data-shape')).toBe('circle');
   });
 
   it('opacity, background and border are on the fill only; the outer bar carries none', () => {
@@ -112,9 +119,9 @@ describe('TripBar tooltip', () => {
     return screen.getByTestId('trip-bar').lastElementChild!.textContent;
   };
 
-  it('Fixed shows the lock before the region and the 固定 word', () => {
+  it('Fixed shows the region and the 固定 word, without a lock', () => {
     renderBar(trip());
-    expect(hover()).toBe(`🔒 Kansai  2026-01-07 → 2026-01-10  ${UI.tripFixedLabel}`);
+    expect(hover()).toBe(`Kansai  2026-01-07 → 2026-01-10  ${UI.tripFixedLabel}`);
     expect(UI.tripFixedLabel).toBe('固定');
   });
 
@@ -161,6 +168,26 @@ describe('TripBar edit hooks', () => {
     expect(screen.queryByTestId('trip-drag-fo')).toBeNull();
   });
 
+  it('mouse down on the FI or FO word starts a drag of that end', () => {
+    const onDragStart = jest.fn();
+    render(<TripBar trip={trip()} dates={DATES} color={COLOR} regionName="K" onDragStart={onDragStart} />);
+    fireEvent.mouseDown(screen.getByTestId('trip-label-fi'));
+    fireEvent.mouseDown(screen.getByTestId('trip-label-fo'));
+    expect(onDragStart.mock.calls.map(c => c[2])).toEqual(['fi', 'fo']);
+  });
+
+  it('mouse down on the same-day FI/FO word starts a drag of either end', () => {
+    const onDragStart = jest.fn();
+    render(<TripBar trip={trip({ startDate: '2026-01-08', endDate: '2026-01-08' })} dates={DATES} color={COLOR} regionName="K" onDragStart={onDragStart} />);
+    fireEvent.mouseDown(screen.getByTestId('trip-label-fifo'));
+    expect(onDragStart.mock.calls[0][2]).toBe('either');
+  });
+
+  it('the words do not show the drag cursor when the bar is read-only', () => {
+    renderBar(trip());
+    expect(screen.getByTestId('trip-label-fi').style.cursor).toBe('default');
+  });
+
   it('reports the right-click with the trip and click point, and prevents the browser menu', () => {
     const onContextMenu = jest.fn();
     render(<TripBar trip={trip()} dates={DATES} color={COLOR} regionName="K" onContextMenu={onContextMenu} />);
@@ -190,9 +217,13 @@ describe('TripBar geometry', () => {
     expect(screen.queryByText('FI')).toBeNull();
   });
 
-  it('same-day Fixed trip puts the lock next to FI/FO', () => {
-    renderBar(trip({ startDate: '2026-01-08', endDate: '2026-01-08' }));
-    expect(screen.getByTestId('trip-bar').textContent).toContain('🔒FI/FO');
+  it('same-day trip frames FI/FO: rectangle when Fixed, round when Flexible', () => {
+    const day = { startDate: '2026-01-08', endDate: '2026-01-08' };
+    const { rerender } = renderBar(trip(day));
+    expect(screen.getByTestId('trip-label-fifo').getAttribute('data-shape')).toBe('rect');
+    rerender(<TripBar trip={trip({ ...day, planFlexibility: 'Flexible' })} dates={DATES} color={COLOR} regionName="K" />);
+    expect(screen.getByTestId('trip-label-fifo').getAttribute('data-shape')).toBe('circle');
+    expect(screen.getByTestId('trip-label-fifo').style.borderRadius).toBe('50%');
   });
 
   it('clips at the start of the range: no FI label, bar starts at the first column', () => {
@@ -299,3 +330,44 @@ describe('WorkerViewGantt trip bars', () => {
     expect(screen.queryAllByTestId('trip-bar')).toHaveLength(0);
   });
 });
+
+describe('WorkerViewGantt same-day trip drag', () => {
+  const sameDay: ScheduleData = {
+    ...SCHEDULE,
+    tripList: [
+      { _id: 'trip:w1:r1:2026-01-08', worker: 'w1', startDate: '2026-01-08', endDate: '2026-01-08', region: 'r1', planFlexibility: 'Flexible' },
+    ],
+    // the worker needs one worked day to get a row; it lies inside the stored trip
+    assignmentList: [{ ...SCHEDULE.assignmentList[0], startDate: '2026-01-08', endDate: '2026-01-08' }],
+  };
+
+  function SameDay() {
+    const { state, dispatch } = useAppContext();
+    useEffect(() => {
+      dispatch({ type: 'LOAD_FILES', payload: { schedule: sameDay, envConfig: ENV, envPath: 'e.yaml', schedulePath: 's.yaml' } });
+      dispatch({ type: 'TOGGLE_FLIGHT_STINTS' });
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    if (!state.schedule) return null;
+    return <WorkerViewGantt dates={DATES} />;
+  }
+
+  const dragWord = (dx: number) => {
+    render(<AppProvider><SameDay /></AppProvider>);
+    fireEvent.mouseDown(screen.getByTestId('trip-label-fifo'), { clientX: 100, button: 0 });
+    fireEvent.mouseMove(window, { clientX: 100 + dx });
+    const preview = screen.getByTestId('trip-drag-preview');
+    const result = [preview.getAttribute('data-start-date'), preview.getAttribute('data-end-date'), preview.getAttribute('data-valid')];
+    fireEvent.mouseUp(window);
+    return result;
+  };
+
+  it('dragging left moves FI', () => {
+    expect(dragWord(-44)).toEqual(['2026-01-06', '2026-01-08', 'true']);
+  });
+
+  it('dragging right moves FO', () => {
+    expect(dragWord(44)).toEqual(['2026-01-08', '2026-01-10', 'true']);
+  });
+});
+

@@ -661,9 +661,8 @@ describe('UPSERT_TRIP / DELETE_TRIP', () => {
     expect(next.schedule!.tripList).toEqual([t1, t2]);
   });
 
-  it('ignores invalid trips (start >= end, empty worker or region) and a missing schedule', () => {
+  it('ignores invalid trips (start after end, empty worker or region) and a missing schedule', () => {
     const state = withTrips([trip()]);
-    expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ startDate: '2025-09-10', endDate: '2025-09-10' }) })).toBe(state);
     expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ startDate: '2025-09-11', endDate: '2025-09-10' }) })).toBe(state);
     expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ worker: '' }) })).toBe(state);
     expect(reducer(state, { type: 'UPSERT_TRIP', payload: trip({ region: '' }) })).toBe(state);

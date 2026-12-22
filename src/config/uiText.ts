@@ -49,9 +49,10 @@ export const UI = {
   tripPopupCancel: 'キャンセル',
   tripPopupDelete: '削除',
   tripPopupClose: '閉じる',
-  tripPopupRangeError: 'FIはFOより前の日付にしてください',
+  tripPopupRangeError: 'FIはFOと同じ日か前の日付にしてください',
   tripDragFiTitle: 'ドラッグしてFI日を変更',
   tripDragFoTitle: 'ドラッグしてFO日を変更',
+  tripDragEitherTitle: '左へドラッグでFI日、右へドラッグでFO日を変更',
   sendToSchedulerBtn: '▶ 計画管理ツールへ送信',
 
   // Toolbar — view toggle

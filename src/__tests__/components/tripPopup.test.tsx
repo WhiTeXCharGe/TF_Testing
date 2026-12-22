@@ -194,22 +194,23 @@ describe('TripPopup', () => {
     expect(tripList()).toHaveLength(0);
   });
 
-  it('FI >= FO disables OK, shows the message, and dispatches nothing', () => {
+  it('FI after FO disables OK and shows the message; FI = FO is allowed', () => {
     renderGantt();
     const before = tripList();
     openPopup(storedBar());
     expect(screen.queryByText(UI.tripPopupRangeError)).toBeNull();
-    expect(UI.tripPopupRangeError).toBe('FIはFOより前の日付にしてください');
+    expect(UI.tripPopupRangeError).toBe('FIはFOと同じ日か前の日付にしてください');
 
-    setDate(fiInput(), '2026-01-10'); // equal to FO
+    setDate(fiInput(), '2026-01-10'); // equal to FO: a one-day trip
+    expect(screen.queryByText(UI.tripPopupRangeError)).toBeNull();
+    expect(btn(UI.tripPopupOk)).toBeEnabled();
+
+    setDate(fiInput(), '2026-01-12'); // after FO
     expect(screen.getByText(UI.tripPopupRangeError)).toBeTruthy();
     expect(btn(UI.tripPopupOk)).toBeDisabled();
     fireEvent.click(btn(UI.tripPopupOk));
     expect(screen.getByTestId('trip-popup')).toBeTruthy();
     expect(tripList()).toBe(before);
-
-    setDate(fiInput(), '2026-01-12'); // after FO
-    expect(btn(UI.tripPopupOk)).toBeDisabled();
 
     setDate(fiInput(), '2026-01-08'); // valid again
     expect(screen.queryByText(UI.tripPopupRangeError)).toBeNull();
@@ -504,10 +505,10 @@ describe('trip bar end dragging', () => {
     expect(t.endDate).toBe('2026-01-10');
   });
 
-  it('a drag that ends with FI >= FO dispatches nothing (preview marked invalid)', () => {
+  it('a drag that ends with FI after FO dispatches nothing (preview marked invalid)', () => {
     renderGantt();
     const before = tripList();
-    drag(within(storedBar()).getByTestId('trip-drag-fo'), -3); // FO -> 07 == FI
+    drag(within(storedBar()).getByTestId('trip-drag-fo'), -4); // FO -> 06 < FI
     expect(screen.getByTestId('trip-drag-preview').getAttribute('data-valid')).toBe('false');
     fireEvent.mouseUp(window);
     expect(tripList()).toBe(before);
@@ -515,6 +516,15 @@ describe('trip bar end dragging', () => {
     drag(within(storedBar()).getByTestId('trip-drag-fi'), 4); // FI -> 11 > FO
     fireEvent.mouseUp(window);
     expect(tripList()).toBe(before);
+  });
+
+  it('dragging FO onto the FI day makes a one-day trip', () => {
+    renderGantt();
+    drag(within(storedBar()).getByTestId('trip-drag-fo'), -3); // FO -> 07 == FI
+    expect(screen.getByTestId('trip-drag-preview').getAttribute('data-valid')).toBe('true');
+    fireEvent.mouseUp(window);
+    const t = tripList().find(x => x._id === STORED._id)!;
+    expect([t.startDate, t.endDate]).toEqual(['2026-01-07', '2026-01-07']);
   });
 
   it('a click without movement does nothing: no change, no popup, no selection', () => {

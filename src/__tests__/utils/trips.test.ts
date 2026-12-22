@@ -342,3 +342,34 @@ describe('effectiveTrips', () => {
     expect(effectiveTrips(envConfig, schedule([tasks('wA', 'tN-op', '2025-09-02', '2025-09-05')]))).toEqual([]);
   });
 });
+
+describe('r_other region', () => {
+  const env = {
+    fabList: [{ id: 'fab1', name: 'F', region: 'r1' }],
+    regionList: [{ id: 'r1', name: 'Kansai' }, { id: 'r_other', name: 'Other' }],
+    workerList: [{ id: 'w1', name: 'W1' }],
+  } as unknown as EnvConfig;
+  const row = (operationTask: string, date: string): Assignment => ({
+    worker: 'w1', operationTask, startDate: date, endDate: date, workDateList: [], planFlexibility: 'Fixed', description: '',
+  });
+  const schedule = {
+    planRange: { startDate: '2026-09-01', endDate: '2026-09-30' },
+    workflowTaskList: [{ id: 'misc_1', region: 'r_other', phaseTaskList: [] }],
+    assignmentList: [row('misc_1', '2026-09-07')],
+    tripList: [],
+  } as unknown as ScheduleData;
+
+  it('days there are not worked days for FIFO', () => {
+    expect(workedDays(env, schedule)).toEqual([]);
+  });
+
+  it('no FIFO is generated for them', () => {
+    expect(effectiveTrips(env, schedule)).toEqual([]);
+  });
+
+  it('a FIFO already stored in the file is kept', () => {
+    const own = stored('w1', '2026-09-06', '2026-09-08', 'r_other');
+    expect(effectiveTrips(env, { ...schedule, tripList: [own] })).toEqual([own]);
+  });
+});
+
