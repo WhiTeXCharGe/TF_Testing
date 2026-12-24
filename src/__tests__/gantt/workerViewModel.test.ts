@@ -209,3 +209,52 @@ describe('buildWorkerTimelineModel trips', () => {
     expect(alice.trips.map(t => [t.planFlexibility, t.derived])).toEqual([['Flexible', false]]);
   });
 });
+
+describe('buildWorkerTimelineModel: bars cover only the worked days', () => {
+  // January 2026: 05 is a Monday.
+  const dates = ['05', '06', '07', '08', '09', '10', '11', '12'].map(d => `2026-01-${d}`);
+  const row = (operationTask: string, worked: string[], hours?: number[]) => ({
+    worker: 'w001', operationTask, startDate: `2026-01-${worked[0]}`, endDate: `2026-01-${worked[worked.length - 1]}`,
+    planFlexibility: 'Flexible' as const,
+    workDateList: worked.map((d, i) => ({ date: `2026-01-${d}`, hour: hours?.[i] ?? 8 })),
+  });
+  const bars = (assignmentList: ScheduleData['assignmentList']) => {
+    const model = buildWorkerTimelineModel(ENV, { ...SCHEDULE, assignmentList }, dates, '2026-01-05');
+    return model.rows.find(r => r.workerId === 'w001')!.segments
+      .filter(s => s.kind === 'work')
+      .map(s => `${s.assignmentIndex}:${dates[s.startIndex].slice(8)}-${dates[s.endIndex].slice(8)}`);
+  };
+
+  it('cuts the bar at a weekday without work', () => {
+    expect(bars([row('ot1', ['05', '06', '09'])])).toEqual(['0:05-06', '0:09-09']);
+  });
+
+  it('stays joined over a weekend', () => {
+    expect(bars([row('ot1', ['08', '09', '12'])])).toEqual(['0:08-12']);
+  });
+
+  it('shows another task inside the gap, whichever comes first in the file', () => {
+    const a = row('ot1', ['05', '06', '09']);
+    const b = row('ot2', ['07', '08']);
+    expect(bars([a, b])).toEqual(['0:05-06', '1:07-08', '0:09-09']);
+    expect(bars([b, a])).toEqual(['1:05-06', '0:07-08', '1:09-09']);
+  });
+
+  it('is cut when another task works on the weekend in between', () => {
+    expect(bars([row('ot1', ['09', '12']), row('ot2', ['10'])])).toEqual(['0:09-09', '1:10-10', '0:12-12']);
+  });
+
+  it('does not count a day with zero hours', () => {
+    expect(bars([row('ot1', ['05', '06', '07'], [8, 0, 8])])).toEqual(['0:05-05', '0:07-07']);
+  });
+
+  it('falls back to start..end when there are no work dates', () => {
+    expect(bars([{ ...row('ot1', ['05', '07']), workDateList: [] }])).toEqual(['0:05-07']);
+  });
+
+  it('marks only the piece with the first and the last worked day as resizable there', () => {
+    const model = buildWorkerTimelineModel(ENV, { ...SCHEDULE, assignmentList: [row('ot1', ['05', '07', '09'])] }, dates, '2026-01-05');
+    const pieces = model.rows.find(r => r.workerId === 'w001')!.segments.filter(s => s.kind === 'work');
+    expect(pieces.map(s => [s.canResizeStart, s.canResizeEnd])).toEqual([[true, false], [false, false], [false, true]]);
+  });
+});

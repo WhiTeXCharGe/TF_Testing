@@ -61,6 +61,18 @@ interface DragPreview {
   workerId: string;
   startIndex: number;
   endIndex: number;
+  mode: DragMode;
+  originWorkerId: string;
+  originStartIndex: number;
+}
+
+// Moving any piece of a task moves all of them, so the preview shows each one.
+function previewBars(preview: DragPreview, rows: WorkerTimelineRow[]): Array<{ startIndex: number; endIndex: number }> {
+  if (preview.mode !== 'move') return [preview];
+  const delta = preview.startIndex - preview.originStartIndex;
+  const pieces = rows.find(r => r.workerId === preview.originWorkerId)?.segments
+    .filter(s => s.assignmentIndex === preview.assignmentIndex) ?? [];
+  return pieces.map(s => ({ startIndex: s.startIndex + delta, endIndex: s.endIndex + delta }));
 }
 
 export interface BarDragCommit {
@@ -288,6 +300,9 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
       workerId: row.workerId,
       startIndex: segment.startIndex,
       endIndex: segment.endIndex,
+      mode,
+      originWorkerId: row.workerId,
+      originStartIndex: segment.startIndex,
     };
     setDragPreview(initialPreview);
     dragPreviewRef.current = initialPreview;
@@ -328,6 +343,9 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
         workerId: nextWorker,
         startIndex: nextStart,
         endIndex: nextEnd,
+        mode: drag.mode,
+        originWorkerId: drag.originWorkerId,
+        originStartIndex: drag.originStartIndex,
       };
       setDragPreview(preview);
       dragPreviewRef.current = preview;
@@ -985,39 +1003,45 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
                     }}
                     title={segment.label}
                   >
-                    <span
-                      data-handle="start"
-                      style={{
-                        position: 'absolute',
-                        left: 0,
-                        top: 0,
-                        bottom: 0,
-                        width: 6,
-                        cursor: 'w-resize',
-                      }}
-                    />
+                    {(isUnavailableSegment || segment.canResizeStart) && (
+                      <span
+                        data-handle="start"
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          top: 0,
+                          bottom: 0,
+                          width: 6,
+                          cursor: 'w-resize',
+                        }}
+                      />
+                    )}
                     {segment.label}
-                    <span
-                      data-handle="end"
-                      style={{
-                        position: 'absolute',
-                        right: 0,
-                        top: 0,
-                        bottom: 0,
-                        width: 6,
-                        cursor: 'e-resize',
-                      }}
-                    />
+                    {(isUnavailableSegment || segment.canResizeEnd) && (
+                      <span
+                        data-handle="end"
+                        style={{
+                          position: 'absolute',
+                          right: 0,
+                          top: 0,
+                          bottom: 0,
+                          width: 6,
+                          cursor: 'e-resize',
+                        }}
+                      />
+                    )}
                   </button>
                 );
               })}
 
-              {dragPreview && dragPreview.workerId === row.workerId && (
+              {dragPreview && dragPreview.workerId === row.workerId && previewBars(dragPreview, rows).map(bar => (
                 <div
+                  key={`preview_${bar.startIndex}`}
+                  data-testid="drag-preview"
                   style={{
                     position: 'absolute',
-                    left: dragPreview.startIndex * DATE_CELL_WIDTH,
-                    width: Math.max(4, (dragPreview.endIndex - dragPreview.startIndex + 1) * DATE_CELL_WIDTH - 1),
+                    left: bar.startIndex * DATE_CELL_WIDTH,
+                    width: Math.max(4, (bar.endIndex - bar.startIndex + 1) * DATE_CELL_WIDTH - 1),
                     top: 4,
                     height: ROW_HEIGHT - 8,
                     borderRadius: 8,
@@ -1026,7 +1050,7 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
                     pointerEvents: 'none',
                   }}
                 />
-              )}
+              ))}
               {unavailDragPreview && unavailDragPreview.workerId === row.workerId && (
                 <div
                   style={{

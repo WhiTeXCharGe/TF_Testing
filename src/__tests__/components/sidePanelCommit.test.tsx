@@ -113,3 +113,18 @@ describe('SidePanel commits pending edits when the user clicks elsewhere', () =>
     expect((screen.getByPlaceholderText(UI.remarksPlaceholder) as HTMLTextAreaElement).value).toBe('');
   });
 });
+
+describe('SidePanel date change', () => {
+  it('adds work days for the newly covered weekdays, so the bar follows the dates', () => {
+    const { container } = render(<AppProvider><Harness /></AppProvider>);
+    const [, endInput] = Array.from(container.querySelectorAll('input[type="date"]')) as HTMLInputElement[];
+    act(() => { endInput.focus(); });
+    fireEvent.change(endInput, { target: { value: '2026-01-07' } });
+
+    fireEvent.mouseDown(screen.getByTestId('outside'));
+
+    const a = latest!.state.schedule!.assignmentList[0];
+    expect(a.endDate).toBe('2026-01-07');
+    expect(a.workDateList.map(w => w.date.slice(8)).join(',')).toBe('01,06,07');
+  });
+});

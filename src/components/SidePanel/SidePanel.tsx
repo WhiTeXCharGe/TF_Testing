@@ -3,6 +3,7 @@ import { useAppContext } from '../../context/AppContext';
 import { isSessionReadOnly } from '../../lib/sessionReadOnly';
 import { UI } from '../../config/uiText';
 import { generateDateRange } from '../../utils/dateUtils';
+import { workDatesForRange } from '../../utils/workDates';
 import { PlanFlexibility } from '../../types/schedule';
 
 const flexibilityOptions: { value: PlanFlexibility; label: string }[] = [
@@ -209,7 +210,8 @@ const WorkTaskPanel = forwardRef<HTMLDivElement, { assignmentIndex: number; isRe
     const commitDates = (start: string, end: string) => {
       if (!start || !end || start > end) return;
       if (start === assignment.startDate && end === assignment.endDate) return;
-      dispatch({ type: 'UPDATE_ASSIGNMENT', payload: { index: assignmentIndex, updates: { startDate: start, endDate: end } } });
+      const workDateList = workDatesForRange(assignment, start, end);
+      dispatch({ type: 'UPDATE_ASSIGNMENT', payload: { index: assignmentIndex, updates: { startDate: start, endDate: end, workDateList } } });
     };
 
     const handleDelete = () => {
@@ -501,9 +503,10 @@ const MiscPanel = forwardRef<HTMLDivElement, { assignmentIndex: number; isReadOn
     const commitDates = (start: string, end: string) => {
       if (!start || !end || start > end) return;
       if (start === assignment.startDate && end === assignment.endDate) return;
+      const workDateList = workDatesForRange(assignment, start, end);
       dispatch({
         type: 'UPDATE_ASSIGNMENT',
-        payload: { index: assignmentIndex, updates: { startDate: start, endDate: end } },
+        payload: { index: assignmentIndex, updates: { startDate: start, endDate: end, workDateList } },
       });
     };
 

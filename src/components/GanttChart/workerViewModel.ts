@@ -1,6 +1,7 @@
 import { EnvConfig, Worker } from '../../types/envConfig';
 import { Assignment, PlanFlexibility, ScheduleData, Trip } from '../../types/schedule';
-import { generateDateRange } from '../../utils/dateUtils';
+import { generateDateRange, isWeekend } from '../../utils/dateUtils';
+import { workedDates } from '../../utils/workDates';
 import { effectiveTrips } from '../../utils/trips';
 import { UI } from '../../config/uiText';
 
@@ -35,6 +36,9 @@ export interface WorkerSegment {
   assignmentIndex?: number;
   isMisc?: boolean;
   planFlexibility?: PlanFlexibility;
+  /** A task with gaps is drawn as several bars; only the outer two ends can be resized. */
+  canResizeStart?: boolean;
+  canResizeEnd?: boolean;
 }
 
 // A trip as drawn: stored (derived=false) or automatic (derived=true, _id 'auto:...').
@@ -243,11 +247,13 @@ function getWorkerCompanyName(worker: Worker, envConfig: EnvConfig): string {
   return company?.name ?? companyId;
 }
 
-function collectDayAssignments(assignment: Assignment): string[] {
+// The days a bar covers: the worked days, or start..end for a task that lists none.
+function drawnDays(assignment: Assignment): string[] {
+  if (assignment.workDateList.length > 0) return workedDates(assignment);
   if (assignment.startDate && assignment.endDate && assignment.startDate <= assignment.endDate) {
     return generateDateRange(assignment.startDate, assignment.endDate);
   }
-  return assignment.workDateList.map(wd => wd.date);
+  return [];
 }
 
 export function buildWorkerTimelineModel(
@@ -301,6 +307,7 @@ export function buildWorkerTimelineModel(
   const workerById = new Map(envConfig.workerList.map(worker => [worker.id, worker]));
   const workerDayAssignments = new Map<string, Map<string, { moduleName: string; taskName: string; color: string; textColor: string; assignmentIndex: number; isMisc: boolean; planFlexibility: PlanFlexibility }>>();
   const assignedWorkerIds = new Set<string>();
+  const dayInfoByAssignment = new Map<number, { moduleName: string; taskName: string; color: string; textColor: string; assignmentIndex: number; isMisc: boolean; planFlexibility: PlanFlexibility }>();
 
   for (const [assignmentIndex, assignment] of schedule.assignmentList.entries()) {
     const workerId = assignment.worker;
@@ -313,8 +320,9 @@ export function buildWorkerTimelineModel(
     const moduleName = moduleInfo?.name ?? moduleId.replace('UNKNOWN::', '');
     const taskName = isMisc ? '' : (opTaskNameMap.get(assignment.operationTask) ?? '');
 
-    const days = collectDayAssignments(assignment);
-    for (const day of days) {
+    const info = { moduleName, taskName, color, textColor, assignmentIndex, isMisc, planFlexibility: assignment.planFlexibility };
+    dayInfoByAssignment.set(assignmentIndex, info);
+    for (const day of drawnDays(assignment)) {
       if (!dateIndex.has(day)) continue;
       if (!workerDayAssignments.has(workerId)) {
         workerDayAssignments.set(workerId, new Map());
@@ -322,7 +330,7 @@ export function buildWorkerTimelineModel(
       const dayMap = workerDayAssignments.get(workerId);
       if (!dayMap) continue;
       if (!dayMap.has(day)) {
-        dayMap.set(day, { moduleName, taskName, color, textColor, assignmentIndex, isMisc, planFlexibility: assignment.planFlexibility });
+        dayMap.set(day, info);
       }
       assignedWorkerIds.add(workerId);
     }
@@ -382,6 +390,20 @@ export function buildWorkerTimelineModel(
     workerOffDates.set(worker.id, off);
     if (off.size > 0) workersWithOff.add(worker.id);
   }
+
+  // A bar stays joined over weekends and days off between two worked days, unless another task is on one of them.
+  schedule.assignmentList.forEach((assignment, assignmentIndex) => {
+    const dayMap = workerDayAssignments.get(assignment.worker);
+    const info = dayInfoByAssignment.get(assignmentIndex);
+    if (!dayMap || !info) return;
+    const off = workerOffDates.get(assignment.worker);
+    const worked = drawnDays(assignment);
+    for (let i = 1; i < worked.length; i += 1) {
+      const between = generateDateRange(worked[i - 1], worked[i]).slice(1, -1);
+      if (!between.every(d => (isWeekend(d) || off?.has(d)) && !dayMap.has(d))) continue;
+      for (const d of between) if (dateIndex.has(d)) dayMap.set(d, info);
+    }
+  });
 
   const includeIds = new Set<string>([...assignedWorkerIds, ...workersWithOff]);
   const sortedWorkerIds = [...includeIds].sort((a, b) => {
@@ -496,6 +518,14 @@ export function buildWorkerTimelineModel(
 
       if (!prev || !sameAsPrev) start = i;
       prev = current;
+    }
+
+    for (const segment of segments) {
+      if (segment.assignmentIndex === undefined) continue;
+      const worked = drawnDays(schedule.assignmentList[segment.assignmentIndex]);
+      const holds = (day: string) => dates[segment.startIndex] <= day && day <= dates[segment.endIndex];
+      segment.canResizeStart = holds(worked[0]);
+      segment.canResizeEnd = holds(worked[worked.length - 1]);
     }
 
     const trips = tripsByWorker.get(workerId) ?? [];
