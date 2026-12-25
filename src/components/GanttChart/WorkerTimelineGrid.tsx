@@ -322,11 +322,13 @@ export const WorkerTimelineGrid = memo(function WorkerTimelineGrid({
       let nextWorker = drag.originWorkerId;
 
       if (drag.mode === 'move') {
-        const span = drag.originEndIndex - drag.originStartIndex;
-        const unclampedStart = drag.originStartIndex + dayDelta;
-        const clampedStart = Math.max(0, Math.min(unclampedStart, Math.max(0, lastIndex - span)));
-        nextStart = clampedStart;
-        nextEnd = clampedStart + span;
+        // every piece of the task moves, so the whole task (not only the dragged piece) has to stay in view
+        const pieces = rows[drag.originRow]?.segments.filter(p => p.assignmentIndex === drag.assignmentIndex) ?? [];
+        const taskStart = Math.min(drag.originStartIndex, ...pieces.map(p => p.startIndex));
+        const taskEnd = Math.max(drag.originEndIndex, ...pieces.map(p => p.endIndex));
+        const delta = Math.max(-taskStart, Math.min(dayDelta, lastIndex - taskEnd));
+        nextStart = drag.originStartIndex + delta;
+        nextEnd = drag.originEndIndex + delta;
 
         const targetRow = Math.max(0, Math.min(rows.length - 1, drag.originRow + rowDelta));
         nextWorker = rows[targetRow]?.workerId ?? drag.originWorkerId;

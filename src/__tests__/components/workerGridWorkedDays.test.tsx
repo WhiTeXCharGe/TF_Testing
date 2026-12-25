@@ -92,6 +92,16 @@ describe('WorkerViewGantt: a task drawn in pieces', () => {
     expect(range()).toBe('12-19');
   });
 
+  it('stops at the edge of the view as a whole task, whichever piece is dragged', () => {
+    setup();
+    drag(bars(0)[0], 25);
+    expect(days()).toBe('24,25,28,31');
+    expect(range()).toBe('24-31');
+    drag(bars(0)[1], -30);
+    expect(days()).toBe('01,02,05,08');
+    expect(range()).toBe('01-08');
+  });
+
   it('previews every piece while moving', () => {
     setup();
     drag(bars(0)[1], 7, false);

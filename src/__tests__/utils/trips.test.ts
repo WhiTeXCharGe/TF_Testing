@@ -359,12 +359,12 @@ describe('r_other region', () => {
     tripList: [],
   } as unknown as ScheduleData;
 
-  it('days there are not worked days for FIFO', () => {
-    expect(workedDays(env, schedule)).toEqual([]);
+  it('days there count as worked days for FIFO, like any region', () => {
+    expect(workedDays(env, schedule).map(d => `${d.date} ${d.region}`)).toEqual(['2026-09-07 r_other']);
   });
 
-  it('no FIFO is generated for them', () => {
-    expect(effectiveTrips(env, schedule)).toEqual([]);
+  it('a FIFO is generated for them', () => {
+    expect(effectiveTrips(env, schedule).map(t => t.region)).toEqual(['r_other']);
   });
 
   it('a FIFO already stored in the file is kept', () => {

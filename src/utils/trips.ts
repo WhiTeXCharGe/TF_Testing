@@ -9,10 +9,6 @@ import { addDays, diffDays, generateDateRange } from './dateUtils';
 // non-cut path). Derived trips are a pure function of the synced state, so
 // every collaborator sees the same ones.
 
-// Days in this region are not travel: the backend treats it as "no region"
-// (SolverParams misc_neutral_regions), so no FIFO is generated for them.
-const NEUTRAL_REGION = 'r_other';
-
 export interface WorkedDay {
   worker: string;
   date: string; // YYYY-MM-DD
@@ -40,7 +36,7 @@ export function workedDays(envConfig: EnvConfig, schedule: ScheduleData): Worked
   const out: WorkedDay[] = [];
   for (const a of schedule.assignmentList) {
     const region = opTaskRegion.get(a.operationTask);
-    if (!region || region === NEUTRAL_REGION) continue;
+    if (!region) continue;
     let dates: string[];
     if (a.workDateList.length > 0) {
       dates = a.workDateList.filter(wd => wd.hour > 0).map(wd => wd.date);
