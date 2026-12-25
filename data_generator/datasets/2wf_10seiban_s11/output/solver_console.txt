@@ -1,0 +1,19 @@
+[entrypoint] params file: /work/input/SolverParams.yaml
+[entrypoint] solve started (runId=datagen)
+[params] stage1=3min/600s stopWhenFeasible=true stage2=3min/60s stage2Enabled=true seed=none tripValidation=lenient miscNeutralRegions=[r_other] tripHistoryDays=-1 writeScoreFiles=true allowCutFixedTrip=false parallelSearches=default
+Start SINGLE PASS (stage1) at 07:45:44
+Stage1 4 searches at once: search 1 from the warm start, the others from an empty plan
+Stage1 search 1 best so far: -84hard/0medium/-66640soft
+Stage1 search 2 best so far: 0hard/0medium/-67986soft
+Stage1 done 07:46:44 | duration=00:01:00.096 | score=0hard/0medium/-67986soft | blocks=63 | seats=135
+Start POLISH (stage2, 3m) at 07:46:44
+Stage2 done 07:49:44 | duration=00:03:00.071 | score=0hard/0medium/-65614soft
+Stage1 done 07:49:44 | duration=00:01:00.096 | score=0hard/0medium/-67986soft | blocks=63 | seats=135
+Stage2 done 07:49:44 | duration=00:03:00.071 | score=0hard/0medium/-65614soft
+trip_list: 70 worker(s), 117 derived trip(s), 0 Fixed trip(s) cut
+Overwrote /work/output/result_Schedule.yaml | new flexible rows=125 | preserved fixed rows=5 | (old flexible overwritten because warmPinned not present)
+Done.
+[entrypoint] done — result at /work/output/result_Schedule.yaml
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.

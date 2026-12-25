@@ -106,6 +106,55 @@ SEIBAN = {CODE_A: {"customer": "CustA", "fab": "FabA", "region": "RegionA"},
           CODE_D: {"customer": "CustB", "fab": "FabB", "region": "RegionB"}}
 
 
+class MiscRowsSplit(unittest.TestCase):
+    """A misc bar is cut into several assignment rows where the same worker has another task in between."""
+
+    K1, K2 = name_key("山田 太郎"), name_key("佐藤 花子")
+
+    def rows_of(self, name, date_map=None, personal_map=None):
+        data = sheet()
+        data["date_map"].update(date_map or {})
+        data["personal_map"].update(personal_map or {})
+        sch = ps.prepare(prev_flexible(), prev_env(), data, SEIBAN, "2026/10/10",
+                         default_trip_region=ps.NEUTRAL_REGION_ID)["schedule"]["schedule"]
+        ids = [t["id"] for t in sch["misc_task_list"] if t["name"] == name]
+        self.assertEqual(1, len(ids), f"one misc task named {name}")
+        rows = [r for r in sch["assignment_list"] if r["operation_task"] == ids[0]]
+        for r in rows:
+            worked = [d["date"] for d in r["work_date_list"]]
+            self.assertEqual((worked[0], worked[-1], "Fixed"), (r["start_date"], r["end_date"], r["plan_flexibility"]))
+        return [[d["date"][5:] for d in r["work_date_list"]] for r in rows]
+
+    def cells(self, worker, text, *dates):
+        return {(worker, f"2026/{d}"): text for d in dates}
+
+    def test_another_misc_task_in_between_cuts_the_bar(self):
+        date_map = {**self.cells(self.K2, "audit", "11/02", "11/03", "11/05", "11/06"),
+                    **self.cells(self.K2, "meeting", "11/04")}
+        self.assertEqual([["11/02", "11/03"], ["11/05", "11/06"]], self.rows_of("audit", date_map))
+
+    def test_personal_business_in_between_cuts_the_bar(self):
+        self.assertEqual([["11/02"], ["11/06"]],
+                         self.rows_of("audit", self.cells(self.K2, "audit", "11/02", "11/06"),
+                                      self.cells(self.K2, "leave", "11/04")))
+
+    def test_a_personal_business_bar_is_cut_by_a_task_too(self):
+        self.assertEqual([["11/02"], ["11/06"]],
+                         self.rows_of("leave", self.cells(self.K2, "meeting", "11/04"),
+                                      self.cells(self.K2, "leave", "11/02", "11/06")))
+
+    def test_work_of_a_flexible_module_in_between_cuts_the_bar(self):
+        # CODE_A stays flexible: 山田 works on it 10/20 - 10/22
+        self.assertEqual([["10/19"], ["10/23"]], self.rows_of("audit", self.cells(self.K1, "audit", "10/19", "10/23")))
+
+    def test_empty_days_alone_do_not_cut_the_bar(self):
+        self.assertEqual([["11/02", "12/15"]], self.rows_of("audit", self.cells(self.K2, "audit", "11/02", "12/15")))
+
+    def test_the_task_of_another_worker_does_not_cut_the_bar(self):
+        date_map = {**self.cells(self.K2, "audit", "11/02", "11/06"), **self.cells(self.K1, "meeting", "11/04")}
+        self.assertEqual([["11/02", "11/06"]], self.rows_of("audit", date_map))
+
+
 class Decisions(unittest.TestCase):
     def test_unchanged_module_stays_flexible_changed_and_finished_become_fixed(self):
         prev = read_prev_flexible(prev_flexible(), {"w007": "山田 太郎", "w008": "佐藤 花子"})

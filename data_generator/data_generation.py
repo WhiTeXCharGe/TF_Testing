@@ -1,16 +1,29 @@
-"""Makes EnvConfig.yaml, Schedule.yaml and SolverParams.yaml for the Timefold scheduler.
+"""Makes synthetic data sets for the Timefold scheduler and, with --solve, solves them with Docker.
 
-    python data_generation.py [--config config_2wf_10seiban] [--out datasets/<name>/input]
+    python data_generation.py --config config_2wf_10seiban --count 5 --solve
 
-The data is synthetic. config_base.py holds every setting; --config names a file that overrides some of them.
+Each set is datasets/<name>_s<seed>/ with input/ (EnvConfig.yaml, Schedule.yaml, SolverParams.yaml) and, when solved,
+output/. config_base.py holds every setting; --config names a file that overrides some of them.
+
+Every set has the same amount of work, leave and skills, spread evenly; the seed only changes who and where.
 """
 import argparse
+import contextlib
 import importlib
+import io
+import math
+import os
 import random
+import shutil
+import subprocess
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 
 import yaml
+
+import check_result
 
 WEEKEND = ("sat", "sun")
 HERE = Path(__file__).resolve().parent
@@ -108,40 +121,94 @@ def share(total: int, weights: dict[str, int]) -> list[str]:
     return [k for k, n in counts.items() for _ in range(n)]
 
 
-def leave_days(cfg: dict, rng: random.Random, start: date, end: date) -> list[date]:
+def spread(weights: dict, total: int) -> list:
+    """`total` keys in proportion to the weights, each spread as evenly as possible along the list."""
+    whole = sum(weights.values())
+    made = dict.fromkeys(weights, 0)
+    result = []
+    for i in range(1, total + 1):
+        key = max(weights, key=lambda k: weights[k] * i / whole - made[k])
+        made[key] += 1
+        result.append(key)
+    return result
+
+
+def mixed(weights: dict, total: int, rng: random.Random) -> list:
+    """Like spread, shuffled inside each smallest repeating part, so every part keeps the proportion."""
+    size = sum(weights.values()) // math.gcd(*weights.values())
+    result = spread(weights, total)
+    for first in range(0, total, size):
+        part = result[first: first + size]
+        rng.shuffle(part)
+        result[first: first + size] = part
+    return result
+
+
+def chance(value: float, total: int) -> list[bool]:
+    """Exactly that share of `total` flags is True, spread evenly."""
+    yes = round(value * 100)
+    return spread({True: yes, False: 100 - yes}, total)
+
+
+def leave_days(cfg: dict, rng: random.Random, order: list[int], start: date, end: date) -> dict[int, list[date]]:
+    """Weeks off and single days for the workers in `order` (workers of one trade are next to each other)."""
     working = [start + timedelta(days=i) for i in range((end - start).days + 1)]
     working = [d for d in working if is_working(d)]
-    days = set()
-    if rng.random() < cfg["LEAVE_WEEK_CHANCE"]:
-        first = rng.randrange(0, max(1, len(working) - 5))
-        days.update(working[first: first + 5])
-    singles = rng.choices(cfg["SINGLE_DAY_COUNTS"], cfg["SINGLE_DAY_WEIGHTS"])[0]
-    days.update(rng.sample(working, singles))
-    return sorted(days)
+    weeks = chance(cfg["LEAVE_WEEK_CHANCE"], len(order))
+    singles = spread(
+        {n: round(w * 100) for n, w in zip(cfg["SINGLE_DAY_COUNTS"], cfg["SINGLE_DAY_WEIGHTS"])}, len(order)
+    )
+    offset, taken, deck, result = rng.random(), 0, [], {}
+    for person, has_week, count in zip(order, weeks, singles):
+        days = set()
+        if has_week:
+            # golden-ratio steps: any run of neighbours in `order` gets weeks far apart
+            first = int((offset + taken * 0.618) % 1 * max(1, len(working) - 4))
+            days.update(working[first: first + 5])
+            taken += 1
+        wanted = len(days) + count
+        while len(days) < wanted:
+            if not deck:
+                deck = rng.sample(working, len(working))
+            days.add(deck.pop())
+        result[person] = sorted(days)
+    return result
 
 
 def workers(cfg: dict, rng: random.Random, flows: list[dict], start: date, end: date) -> list[dict]:
     ops = [op for f in flows for p in f["phases"] for op in p["ops"]]
     trades = share(cfg["WORKER_NUM"], cfg["TRADE_WEIGHTS"])
     managers = share(cfg["MANAGER_NUM"], cfg["TRADE_WEIGHTS"])
+    is_manager = []
+    for trade in trades:
+        is_manager.append(trade in managers)
+        if is_manager[-1]:
+            managers.remove(trade)
+
+    # trade by trade (managers together), random inside: every group gets its even part of what follows
+    order = sorted(range(len(trades)), key=lambda i: (trades[i], is_manager[i], rng.random()))
+    off_of = leave_days(cfg, rng, order, start, end)
+    extra_of, given = {}, dict.fromkeys((op["id"] for op in ops), 0)
+    for i, extra in zip(order, chance(cfg["EXTRA_SKILL_CHANCE"], len(order))):
+        if extra:
+            op = min((op for op in ops if op["trade"] != trades[i]), key=lambda op: (given[op["id"]], op["id"]))
+            given[op["id"]] += 1
+            extra_of[i] = op
 
     result = []
     for i, trade in enumerate(trades):
-        is_manager = trade in managers
-        if is_manager:
-            managers.remove(trade)
         skills = [op for op in ops if op["trade"] == trade]
-        if rng.random() < cfg["EXTRA_SKILL_CHANCE"]:
-            skills.append(rng.choice([op for op in ops if op["trade"] != trade]))
+        if i in extra_of:
+            skills.append(extra_of[i])
         skills.sort(key=lambda op: op["id"])
 
-        off = leave_days(cfg, rng, start, end)
+        off = off_of[i]
         company = rng.randrange(len(cfg["WORKER_COMPANIES"])) + 1
         result.append({
             "id": f"w{i + 1}",
             "name": f"Worker {i + 1:02d}",
             "worker_company": f"wc{company}",
-            "is_manager": is_manager,
+            "is_manager": is_manager[i],
             "skill_map": {op["id"]: rng.choices(cfg["SKILL_LEVELS"], cfg["SKILL_LEVEL_WEIGHTS"])[0] for op in skills},
             "worker_type_by_operation": {
                 op["id"]: "regular" if rng.random() < cfg["REGULAR_CHANCE"] else "spot" for op in skills
@@ -219,9 +286,8 @@ def environment(cfg: dict, flows: list[dict], people: list[dict], tags: list[dic
 
 
 def modules(cfg: dict, rng: random.Random, flows: list[dict], fab_list: list[dict], start: date) -> tuple[list, date]:
-    # workflows in proportion to their weights, then mixed
-    order = share(cfg["EQ_NUM"], {f["id"]: f["weight"] for f in flows})
-    rng.shuffle(order)
+    order = mixed({f["id"]: f["weight"] for f in flows}, cfg["EQ_NUM"], rng)
+    region_of = mixed({f"r{i}": 1 for i in range(1, len(cfg["REGIONS"]) + 1)}, cfg["EQ_NUM"], rng)
     by_id = {f["id"]: f for f in flows}
     result, last_end = [], start
     for n, wid in enumerate(order, start=1):
@@ -257,7 +323,7 @@ def modules(cfg: dict, rng: random.Random, flows: list[dict], fab_list: list[dic
             "name": f"SU {1000 + n}A",
             "description": None,
             "workflow": wid,
-            "fab": rng.choice(fab_list)["id"],
+            "fab": rng.choice([f for f in fab_list if f["region"] == region_of[n - 1]])["id"],
             "phase_task_list": phase_tasks,
         })
     return result, last_end
@@ -332,7 +398,7 @@ def write(path: Path, data: dict):
         yaml.dump(data, f, Dumper=NoAliasDumper, allow_unicode=True, sort_keys=False, width=200)
 
 
-def generate(cfg: dict, out: Path):
+def generate(cfg: dict, out: Path) -> str:
     rng = random.Random(cfg["SEED"])
     start = parse(cfg["START_DATE"])
     flows = workflow_defs(cfg)
@@ -354,19 +420,105 @@ def generate(cfg: dict, out: Path):
     write(out / "SolverParams.yaml", SOLVER_PARAMS)
 
     hours = sum(o["workload_hours"] for m in module_list for p in m["phase_task_list"] for o in p["operation_task_list"])
-    print(f"workers={len(people)} managers={sum(p['is_manager'] for p in people)} seiban={len(module_list)}")
-    print(f"plan {fmt(start)} - {fmt(end)}, workload {hours} h = {hours // max(cfg['WORK_HOURS'])} worker-days")
-    print(f"written to {out}")
+    return (f"workers={len(people)} managers={sum(p['is_manager'] for p in people)} seiban={len(module_list)}, "
+            f"{fmt(start)} - {fmt(end)}, {hours} h")
+
+
+def solve_with_docker(folder: Path, image: str, minutes: int, cpus: int | None, runner=subprocess.run):
+    """Runs the scheduler image on folder/input; the results land in folder/output."""
+    output = folder / "output"
+    (output / "status").mkdir(parents=True, exist_ok=True)
+    command = ["docker", "run", "--rm", "-e", "RUN_ID=datagen", "-e", f"TF_STAGE1_MINUTES={minutes}",
+               "-v", f"{(folder / 'input').resolve()}:/work/input:ro",
+               "-v", f"{output.resolve()}:/work/output",
+               "-v", f"{(output / 'status').resolve()}:/work/status"]
+    if cpus:
+        command += ["--cpus", str(cpus)]
+    try:
+        done = runner(command + [image], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        raise SystemExit("docker was not found: install Docker Desktop, or run without --solve")
+    console = done.stdout + done.stderr
+    (output / "solver_console.txt").write_text(console, encoding="utf-8")
+    if not (output / "hard_report.txt").exists():
+        if (output / "result_Schedule.yaml").exists():
+            raise SystemExit(f"the image {image} is older than this tool (no hard_report.txt): "
+                             "build it again from web/Timefold, or name another one with --image")
+        raise SystemExit(f"the solver did not run (exit {done.returncode}):\n{console[-1500:]}")
+
+
+def judge_set(folder: Path) -> tuple[bool, str]:
+    """(kept?, note) of a solved set: 0 hard, 0 medium for the solver and nothing found by check_result."""
+    report = (folder / "output" / "hard_report.txt").read_text(encoding="utf-8")
+    score = next(line.split(":", 1)[1].strip() for line in report.splitlines() if line.startswith("final score:"))
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        broken = check_result.check(folder)
+    note = score
+    if broken:
+        note += "; " + "; ".join(said.getvalue().splitlines()[2:])
+    return score.startswith("0hard/0medium/") and not broken, note
+
+
+def make_sets(cfg: dict, name: str, root: Path, count: int, run=None, judge=judge_set, jobs: int = 1) -> list[Path]:
+    """Writes `count` new sets, one seed each, from cfg["SEED"] on. A set that exists is never touched.
+
+    With `run` (the solver) a set is kept only when `judge` accepts it; otherwise the next seed is tried.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    made, seed, tried, limit = [], cfg["SEED"], 0, count * 3 + 2
+    while len(made) < count and tried < limit:
+        batch = []
+        while len(batch) < min(jobs, count - len(made), limit - tried):
+            if not (root / f"{name}_s{seed}").exists():
+                batch.append(seed)
+            seed += 1
+        tried += len(batch)
+        with tempfile.TemporaryDirectory(prefix="datagen-", ignore_cleanup_errors=True) as work:
+            folders = [Path(work) / f"{name}_s{n}" for n in batch]
+            summaries = [generate(cfg | {"SEED": n}, folder / "input") for n, folder in zip(batch, folders)]
+            if run:
+                print("solving " + ", ".join(f.name for f in folders) + " ...", flush=True)
+                with ThreadPoolExecutor(len(folders)) as pool:
+                    list(pool.map(run, folders))
+            for folder, summary in zip(folders, summaries):
+                ok, note = judge(folder) if run else (True, "")
+                if not ok:
+                    print(f"{folder.name}: not kept, {note}")
+                    continue
+                made.append(Path(shutil.move(folder, root / folder.name)))
+                print(f"{folder.name}: {summary}" + (f", solved {note}" if note else ""), flush=True)
+    if len(made) < count:
+        raise SystemExit(f"only {len(made)} of {count} sets solved after {tried} seeds: try a higher --minutes, "
+                         "or more workers or managers in the config")
+    return made
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", help="config module that overrides config_base, e.g. config_2wf_10seiban")
-    parser.add_argument("--out", help="output folder (default datasets/<config>/input)")
+    parser.add_argument("--count", type=int, default=1, help="how many sets (default 1)")
+    parser.add_argument("--seed", type=int, help="first seed (default SEED of the config)")
+    parser.add_argument("--solve", action="store_true", help="solve each set with Docker; keep only those at 0 hard")
+    parser.add_argument("--minutes", type=int, default=3, help="solver time limit per set to reach 0 hard (default 3)")
+    parser.add_argument("--jobs", type=int, default=1, help="sets solved at the same time (default 1)")
+    parser.add_argument("--image", default="timefold-scheduler:local", help="scheduler image (default %(default)s)")
+    parser.add_argument("--out", help="folder that gets the sets (default datasets)")
     args = parser.parse_args()
-    name = args.config.removesuffix(".py") if args.config else None
-    out = Path(args.out) if args.out else HERE / "datasets" / (name or "config_base").removeprefix("config_") / "input"
-    generate(load_config(name), out)
+    module = args.config.removesuffix(".py") if args.config else None
+    cfg = load_config(module)
+    if args.seed is not None:
+        cfg["SEED"] = args.seed
+
+    run = None
+    if args.solve:
+        cpus = max(1, os.cpu_count() // args.jobs) if args.jobs > 1 else None
+        def run(folder):
+            solve_with_docker(folder, args.image, args.minutes, cpus)
+
+    root = Path(args.out) if args.out else HERE / "datasets"
+    made = make_sets(cfg, (module or "config_base").removeprefix("config_"), root, args.count, run=run, jobs=args.jobs)
+    print(f"{len(made)} set(s) in {root}")
 
 
 if __name__ == "__main__":

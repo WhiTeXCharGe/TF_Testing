@@ -1,0 +1,1996 @@
+environment:
+  workflow_list:
+  - id: wf1
+    name: wf1
+    phase_list:
+    - id: wf1p1
+      name: p1
+      operation_list:
+      - id: wf1p1o1
+        name: Mech
+        work_hours:
+        - 10
+        min_worker_num: 2
+        max_worker_num: 4
+      - id: wf1p1o2
+        name: Elec
+        work_hours:
+        - 10
+        min_worker_num: 1
+        max_worker_num: 1
+    - id: wf1p2
+      name: p2
+      operation_list:
+      - id: wf1p2o1
+        name: Mech
+        work_hours:
+        - 10
+        min_worker_num: 2
+        max_worker_num: 4
+      - id: wf1p2o2
+        name: Elec
+        work_hours:
+        - 10
+        min_worker_num: 1
+        max_worker_num: 1
+    - id: wf1p3
+      name: p3
+      operation_list:
+      - id: wf1p3o1
+        name: Check
+        work_hours:
+        - 10
+        min_worker_num: 1
+        max_worker_num: 1
+      - id: wf1p3o2
+        name: Adjust
+        work_hours:
+        - 10
+        min_worker_num: 1
+        max_worker_num: 2
+    - id: wf1p4
+      name: p4
+      operation_list:
+      - id: wf1p4o1
+        name: Check
+        work_hours:
+        - 10
+        min_worker_num: 1
+        max_worker_num: 2
+  - id: wf2
+    name: wf2
+    phase_list:
+    - id: wf2p2
+      name: p2
+      operation_list:
+      - id: wf2p2o1
+        name: Mech
+        work_hours:
+        - 10
+        min_worker_num: 2
+        max_worker_num: 4
+      - id: wf2p2o2
+        name: Elec
+        work_hours:
+        - 10
+        min_worker_num: 1
+        max_worker_num: 1
+    - id: wf2p3
+      name: p3
+      operation_list:
+      - id: wf2p3o1
+        name: Check
+        work_hours:
+        - 10
+        min_worker_num: 1
+        max_worker_num: 1
+      - id: wf2p3o2
+        name: Adjust
+        work_hours:
+        - 10
+        min_worker_num: 1
+        max_worker_num: 2
+    - id: wf2p4
+      name: p4
+      operation_list:
+      - id: wf2p4o1
+        name: Check
+        work_hours:
+        - 10
+        min_worker_num: 1
+        max_worker_num: 2
+  region_list:
+  - id: r1
+    name: America
+    max_stay_on: 10000
+    max_annual_stay: 10000
+    stay_off_interval: 3
+    unavailable_dates:
+    - weekly:
+        weekdays:
+        - sat
+        - sun
+  - id: r2
+    name: Germany
+    max_stay_on: 10000
+    max_annual_stay: 10000
+    stay_off_interval: 3
+    unavailable_dates:
+    - weekly:
+        weekdays:
+        - sat
+        - sun
+  - id: r3
+    name: Taiwan
+    max_stay_on: 10000
+    max_annual_stay: 10000
+    stay_off_interval: 3
+    unavailable_dates:
+    - weekly:
+        weekdays:
+        - sat
+        - sun
+  - id: r_other
+    name: Other
+    max_stay_on: 10000
+    max_annual_stay: 10000
+    stay_off_interval: 3
+    unavailable_dates:
+    - weekly:
+        weekdays:
+        - sat
+        - sun
+  fab_list:
+  - id: f1
+    name: Fab 1
+    region: r1
+    customer_company: c1
+    unavailable_dates: []
+  - id: f2
+    name: Fab 2
+    region: r1
+    customer_company: c2
+    unavailable_dates: []
+  - id: f3
+    name: Fab 3
+    region: r2
+    customer_company: c1
+    unavailable_dates: []
+  - id: f4
+    name: Fab 4
+    region: r2
+    customer_company: c2
+    unavailable_dates: []
+  - id: f5
+    name: Fab 5
+    region: r3
+    customer_company: c1
+    unavailable_dates: []
+  - id: f6
+    name: Fab 6
+    region: r3
+    customer_company: c2
+    unavailable_dates: []
+  customer_company_list:
+  - id: c1
+    name: Customer A
+    unavailable_dates: []
+  - id: c2
+    name: Customer B
+    unavailable_dates: []
+  worker_company_list:
+  - id: wc1
+    name: Company A
+    annual_overtime_limit: 10000
+    monthly_overtime_limit: 10000
+    unavailable_dates: []
+  - id: wc2
+    name: Company B
+    annual_overtime_limit: 10000
+    monthly_overtime_limit: 10000
+    unavailable_dates: []
+  - id: wc3
+    name: Company C
+    annual_overtime_limit: 10000
+    monthly_overtime_limit: 10000
+    unavailable_dates: []
+  transite_day_map:
+  - from: r1
+    to: r2
+    days: 1
+  - from: r1
+    to: r3
+    days: 1
+  - from: r1
+    to: r_other
+    days: 1
+  - from: r2
+    to: r1
+    days: 1
+  - from: r2
+    to: r3
+    days: 1
+  - from: r2
+    to: r_other
+    days: 1
+  - from: r3
+    to: r1
+    days: 1
+  - from: r3
+    to: r2
+    days: 1
+  - from: r3
+    to: r_other
+    days: 1
+  - from: r_other
+    to: r1
+    days: 1
+  - from: r_other
+    to: r2
+    days: 1
+  - from: r_other
+    to: r3
+    days: 1
+  affinity_tag:
+  - id: wct1
+    weight: 2
+  - id: wct2
+    weight: 2
+  - id: wct3
+    weight: 2
+  - id: a1
+    weight: -1
+  - id: a2
+    weight: 1
+  - id: a3
+    weight: 2
+  - id: a4
+    weight: 2
+  - id: a5
+    weight: 1
+  - id: a6
+    weight: -2
+  worker_list:
+  - id: w1
+    name: Worker 01
+    worker_company: wc2
+    is_manager: true
+    skill_map:
+      wf1p1o1: 1
+      wf1p2o1: 2
+      wf2p2o1: 1
+    worker_type_by_operation:
+      wf1p1o1: spot
+      wf1p2o1: spot
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct2
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w2
+    name: Worker 02
+    worker_company: wc2
+    is_manager: true
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 3
+      wf2p2o1: 1
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: spot
+      wf2p2o1: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/27
+    affinity:
+    - wct2
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w3
+    name: Worker 03
+    worker_company: wc3
+    is_manager: true
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 2
+      wf1p3o2: 2
+      wf2p2o1: 2
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf1p3o2: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/28
+        - 2027/02/22
+        - 2027/02/23
+        - 2027/02/24
+        - 2027/02/25
+        - 2027/02/26
+        - 2027/03/10
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w4
+    name: Worker 04
+    worker_company: wc2
+    is_manager: true
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 3
+      wf2p2o1: 2
+    worker_type_by_operation:
+      wf1p1o1: spot
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct2
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 可
+  - id: w5
+    name: Worker 05
+    worker_company: wc2
+    is_manager: true
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 2
+      wf1p3o1: 3
+      wf2p2o1: 2
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf1p3o1: regular
+      wf2p2o1: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/13
+        - 2027/01/14
+        - 2027/01/15
+        - 2027/01/18
+        - 2027/01/19
+        - 2027/02/22
+        - 2027/02/23
+        - 2027/03/15
+    affinity:
+    - wct2
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w6
+    name: Worker 06
+    worker_company: wc1
+    is_manager: true
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 2
+      wf2p2o1: 1
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: spot
+      wf2p2o1: spot
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct1
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w7
+    name: Worker 07
+    worker_company: wc1
+    is_manager: true
+    skill_map:
+      wf1p1o1: 1
+      wf1p2o1: 2
+      wf2p2o1: 3
+    worker_type_by_operation:
+      wf1p1o1: spot
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/11
+        - 2027/03/19
+    affinity:
+    - wct1
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w8
+    name: Worker 08
+    worker_company: wc2
+    is_manager: true
+    skill_map:
+      wf1p1o1: 1
+      wf1p2o1: 1
+      wf2p2o1: 3
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/29
+    affinity:
+    - wct2
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w9
+    name: Worker 09
+    worker_company: wc2
+    is_manager: true
+    skill_map:
+      wf1p1o1: 2
+      wf1p2o1: 1
+      wf2p2o1: 3
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/08
+    affinity:
+    - wct2
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w10
+    name: Worker 10
+    worker_company: wc1
+    is_manager: true
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 3
+      wf2p2o1: 3
+    worker_type_by_operation:
+      wf1p1o1: spot
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct1
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w11
+    name: Worker 11
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o1: 1
+      wf1p2o1: 2
+      wf2p2o1: 3
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct3
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w12
+    name: Worker 12
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 1
+      wf1p2o2: 3
+      wf2p2o1: 3
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf1p2o2: regular
+      wf2p2o1: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/05
+        - 2027/02/08
+        - 2027/02/09
+        - 2027/02/10
+        - 2027/02/11
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w13
+    name: Worker 13
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 1
+      wf2p2o1: 3
+    worker_type_by_operation:
+      wf1p1o1: spot
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/12
+        - 2027/01/14
+        - 2027/01/28
+    affinity:
+    - wct2
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w14
+    name: Worker 14
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 2
+      wf2p2o1: 3
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: spot
+      wf2p2o1: spot
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct1
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w15
+    name: Worker 15
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p1o1: 2
+      wf1p2o1: 2
+      wf2p2o1: 2
+    worker_type_by_operation:
+      wf1p1o1: spot
+      wf1p2o1: regular
+      wf2p2o1: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/21
+        - 2027/02/19
+        - 2027/03/03
+    affinity:
+    - wct2
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w16
+    name: Worker 16
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o1: 2
+      wf1p2o1: 3
+      wf2p2o1: 1
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct3
+    - a1
+    description:
+      業務形態: 派遣
+      VISA: 無
+      海外運転: 不可
+  - id: w17
+    name: Worker 17
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 1
+      wf2p2o1: 1
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct3
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w18
+    name: Worker 18
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 3
+      wf2p2o1: 3
+      wf2p4o1: 3
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+      wf2p4o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/21
+        - 2027/01/22
+        - 2027/01/25
+        - 2027/01/26
+        - 2027/01/27
+        - 2027/02/12
+    affinity:
+    - wct2
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w19
+    name: Worker 19
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o1: 1
+      wf1p2o1: 1
+      wf2p2o1: 2
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/13
+    affinity:
+    - wct3
+    - a3
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w20
+    name: Worker 20
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 1
+      wf2p2o1: 2
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: spot
+      wf2p2o1: spot
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct1
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w21
+    name: Worker 21
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p1o1: 1
+      wf1p2o1: 2
+      wf2p2o1: 3
+      wf2p3o1: 3
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+      wf2p3o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/25
+        - 2027/02/26
+        - 2027/03/08
+        - 2027/03/12
+        - 2027/03/15
+        - 2027/03/16
+        - 2027/03/17
+        - 2027/03/18
+    affinity:
+    - wct2
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w22
+    name: Worker 22
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p1o1: 1
+      wf1p2o1: 1
+      wf1p4o1: 3
+      wf2p2o1: 2
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf1p4o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/25
+        - 2027/02/26
+        - 2027/03/01
+        - 2027/03/02
+        - 2027/03/03
+    affinity:
+    - wct1
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w23
+    name: Worker 23
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o1: 2
+      wf1p2o1: 2
+      wf2p2o1: 2
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/02
+        - 2027/02/15
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w24
+    name: Worker 24
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 3
+      wf2p2o1: 1
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: spot
+      wf2p2o1: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/22
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w25
+    name: Worker 25
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 1
+      wf2p2o1: 1
+    worker_type_by_operation:
+      wf1p1o1: spot
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/18
+    affinity:
+    - wct1
+    - a6
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w26
+    name: Worker 26
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p1o1: 2
+      wf1p2o1: 3
+      wf2p2o1: 1
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/03/05
+    affinity:
+    - wct2
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w27
+    name: Worker 27
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 3
+      wf2p2o1: 2
+    worker_type_by_operation:
+      wf1p1o1: spot
+      wf1p2o1: spot
+      wf2p2o1: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/23
+    affinity:
+    - wct1
+    - a3
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w28
+    name: Worker 28
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 3
+      wf2p2o1: 3
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct1
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w29
+    name: Worker 29
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o1: 1
+      wf1p1o2: 1
+      wf1p2o1: 3
+      wf2p2o1: 2
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p1o2: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/03/03
+        - 2027/03/04
+        - 2027/03/05
+        - 2027/03/08
+        - 2027/03/09
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w30
+    name: Worker 30
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 1
+      wf2p2o1: 1
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/05
+    affinity:
+    - wct1
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w31
+    name: Worker 31
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 2
+      wf2p2o1: 1
+    worker_type_by_operation:
+      wf1p1o1: spot
+      wf1p2o1: spot
+      wf2p2o1: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/03/02
+        - 2027/03/15
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w32
+    name: Worker 32
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p1o1: 2
+      wf1p2o1: 1
+      wf2p2o1: 3
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: spot
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/03/01
+        - 2027/03/12
+    affinity:
+    - wct2
+    - a5
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w33
+    name: Worker 33
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p1o1: 2
+      wf1p2o1: 3
+      wf2p2o1: 1
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct1
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w34
+    name: Worker 34
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 3
+      wf2p2o1: 2
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/27
+    affinity:
+    - wct2
+    description:
+      業務形態: 社員
+      VISA: 無
+      海外運転: 可
+  - id: w35
+    name: Worker 35
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o1: 1
+      wf1p2o1: 2
+      wf2p2o1: 2
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 無
+      海外運転: 可
+  - id: w36
+    name: Worker 36
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 1
+      wf1p2o2: 2
+      wf2p2o1: 2
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf1p2o2: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/15
+        - 2027/01/18
+        - 2027/01/19
+        - 2027/01/20
+        - 2027/01/21
+        - 2027/03/09
+    affinity:
+    - wct1
+    description:
+      業務形態: 社員
+      VISA: 無
+      海外運転: 可
+  - id: w37
+    name: Worker 37
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p2o1: 3
+      wf2p2o1: 1
+      wf2p3o2: 3
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+      wf2p3o2: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/29
+        - 2027/02/01
+        - 2027/02/16
+        - 2027/02/17
+        - 2027/02/18
+        - 2027/02/19
+        - 2027/02/22
+    affinity:
+    - wct3
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w38
+    name: Worker 38
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p1o1: 2
+      wf1p2o1: 2
+      wf2p2o1: 3
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct2
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w39
+    name: Worker 39
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p1o1: 1
+      wf1p2o1: 1
+      wf2p2o1: 1
+      wf2p2o2: 1
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p2o1: regular
+      wf2p2o1: spot
+      wf2p2o2: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/01
+        - 2027/02/02
+        - 2027/02/03
+        - 2027/02/04
+        - 2027/02/05
+    affinity:
+    - wct1
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w40
+    name: Worker 40
+    worker_company: wc1
+    is_manager: true
+    skill_map:
+      wf1p1o2: 2
+      wf1p2o2: 2
+      wf2p2o2: 3
+    worker_type_by_operation:
+      wf1p1o2: regular
+      wf1p2o2: regular
+      wf2p2o2: spot
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct1
+    - a6
+    description:
+      業務形態: 派遣
+      VISA: 無
+      海外運転: 可
+  - id: w41
+    name: Worker 41
+    worker_company: wc1
+    is_manager: true
+    skill_map:
+      wf1p1o2: 3
+      wf1p2o2: 1
+      wf2p2o2: 3
+    worker_type_by_operation:
+      wf1p1o2: regular
+      wf1p2o2: regular
+      wf2p2o2: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/24
+    affinity:
+    - wct1
+    - a5
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 可
+  - id: w42
+    name: Worker 42
+    worker_company: wc2
+    is_manager: true
+    skill_map:
+      wf1p1o2: 2
+      wf1p2o2: 3
+      wf2p2o2: 2
+    worker_type_by_operation:
+      wf1p1o2: regular
+      wf1p2o2: regular
+      wf2p2o2: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct2
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w43
+    name: Worker 43
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o2: 1
+      wf1p2o2: 2
+      wf1p3o1: 2
+      wf2p2o2: 2
+    worker_type_by_operation:
+      wf1p1o2: regular
+      wf1p2o2: spot
+      wf1p3o1: regular
+      wf2p2o2: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/03
+        - 2027/02/17
+        - 2027/03/05
+        - 2027/03/08
+        - 2027/03/09
+        - 2027/03/10
+        - 2027/03/11
+        - 2027/03/17
+    affinity:
+    - wct3
+    - a4
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w44
+    name: Worker 44
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p1o2: 1
+      wf1p2o2: 1
+      wf2p2o2: 3
+    worker_type_by_operation:
+      wf1p1o2: spot
+      wf1p2o2: spot
+      wf2p2o2: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/15
+    affinity:
+    - wct1
+    - a2
+    - a6
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w45
+    name: Worker 45
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p1o2: 2
+      wf1p2o2: 3
+      wf2p2o2: 1
+    worker_type_by_operation:
+      wf1p1o2: regular
+      wf1p2o2: regular
+      wf2p2o2: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct2
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 可
+  - id: w46
+    name: Worker 46
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o2: 3
+      wf1p2o2: 2
+      wf2p2o2: 2
+    worker_type_by_operation:
+      wf1p1o2: regular
+      wf1p2o2: regular
+      wf2p2o2: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w47
+    name: Worker 47
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o2: 3
+      wf1p2o2: 3
+      wf1p3o2: 2
+      wf2p2o2: 3
+    worker_type_by_operation:
+      wf1p1o2: regular
+      wf1p2o2: regular
+      wf1p3o2: regular
+      wf2p2o2: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/08
+        - 2027/02/10
+        - 2027/02/11
+        - 2027/02/12
+        - 2027/02/15
+        - 2027/02/16
+        - 2027/03/16
+    affinity:
+    - wct3
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w48
+    name: Worker 48
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p1o2: 3
+      wf1p2o2: 3
+      wf2p2o2: 1
+    worker_type_by_operation:
+      wf1p1o2: regular
+      wf1p2o2: regular
+      wf2p2o2: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w49
+    name: Worker 49
+    worker_company: wc2
+    is_manager: true
+    skill_map:
+      wf1p3o2: 2
+      wf2p3o2: 2
+    worker_type_by_operation:
+      wf1p3o2: regular
+      wf2p3o2: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/10
+    affinity:
+    - wct2
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w50
+    name: Worker 50
+    worker_company: wc1
+    is_manager: true
+    skill_map:
+      wf1p2o1: 3
+      wf1p3o2: 3
+      wf2p3o2: 3
+    worker_type_by_operation:
+      wf1p2o1: regular
+      wf1p3o2: regular
+      wf2p3o2: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/26
+        - 2027/01/27
+        - 2027/01/28
+        - 2027/01/29
+        - 2027/02/01
+    affinity:
+    - wct1
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w51
+    name: Worker 51
+    worker_company: wc3
+    is_manager: true
+    skill_map:
+      wf1p3o2: 3
+      wf2p3o2: 2
+    worker_type_by_operation:
+      wf1p3o2: regular
+      wf2p3o2: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/04
+        - 2027/03/18
+    affinity:
+    - wct3
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w52
+    name: Worker 52
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p3o2: 3
+      wf2p3o2: 2
+    worker_type_by_operation:
+      wf1p3o2: regular
+      wf2p3o2: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/18
+        - 2027/01/19
+        - 2027/03/10
+    affinity:
+    - wct3
+    - a5
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 可
+  - id: w53
+    name: Worker 53
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p3o2: 3
+      wf2p3o2: 1
+    worker_type_by_operation:
+      wf1p3o2: regular
+      wf2p3o2: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct2
+    - a4
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w54
+    name: Worker 54
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p3o2: 1
+      wf2p3o2: 3
+    worker_type_by_operation:
+      wf1p3o2: regular
+      wf2p3o2: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/11
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w55
+    name: Worker 55
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p1o2: 2
+      wf1p3o2: 2
+      wf2p3o2: 2
+    worker_type_by_operation:
+      wf1p1o2: spot
+      wf1p3o2: regular
+      wf2p3o2: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/19
+        - 2027/02/22
+        - 2027/02/23
+        - 2027/02/24
+        - 2027/02/25
+    affinity:
+    - wct1
+    - a2
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w56
+    name: Worker 56
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p3o2: 1
+      wf2p3o2: 3
+    worker_type_by_operation:
+      wf1p3o2: spot
+      wf2p3o2: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct2
+    - a1
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 可
+  - id: w57
+    name: Worker 57
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p3o2: 3
+      wf2p3o2: 2
+    worker_type_by_operation:
+      wf1p3o2: regular
+      wf2p3o2: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/03/11
+    affinity:
+    - wct3
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w58
+    name: Worker 58
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p1o1: 2
+      wf1p3o2: 3
+      wf2p3o2: 2
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p3o2: regular
+      wf2p3o2: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/11
+        - 2027/01/12
+        - 2027/01/13
+        - 2027/01/14
+        - 2027/01/15
+        - 2027/03/04
+    affinity:
+    - wct2
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w59
+    name: Worker 59
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p3o2: 2
+      wf2p3o2: 1
+    worker_type_by_operation:
+      wf1p3o2: regular
+      wf2p3o2: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/09
+        - 2027/02/25
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w60
+    name: Worker 60
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p3o2: 1
+      wf2p3o2: 1
+    worker_type_by_operation:
+      wf1p3o2: spot
+      wf2p3o2: spot
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w61
+    name: Worker 61
+    worker_company: wc3
+    is_manager: true
+    skill_map:
+      wf1p3o1: 1
+      wf1p4o1: 1
+      wf2p3o1: 2
+      wf2p4o1: 2
+    worker_type_by_operation:
+      wf1p3o1: spot
+      wf1p4o1: regular
+      wf2p3o1: regular
+      wf2p4o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/03/11
+    affinity:
+    - wct3
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 可
+  - id: w62
+    name: Worker 62
+    worker_company: wc1
+    is_manager: true
+    skill_map:
+      wf1p3o1: 3
+      wf1p4o1: 1
+      wf2p3o1: 2
+      wf2p4o1: 3
+    worker_type_by_operation:
+      wf1p3o1: regular
+      wf1p4o1: regular
+      wf2p3o1: regular
+      wf2p4o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/22
+        - 2027/03/08
+    affinity:
+    - wct1
+    - a4
+    description:
+      業務形態: 派遣
+      VISA: 無
+      海外運転: 可
+  - id: w63
+    name: Worker 63
+    worker_company: wc2
+    is_manager: true
+    skill_map:
+      wf1p2o1: 1
+      wf1p3o1: 2
+      wf1p4o1: 1
+      wf2p3o1: 3
+      wf2p4o1: 2
+    worker_type_by_operation:
+      wf1p2o1: regular
+      wf1p3o1: spot
+      wf1p4o1: regular
+      wf2p3o1: regular
+      wf2p4o1: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/11
+        - 2027/02/12
+        - 2027/02/15
+        - 2027/02/16
+        - 2027/02/17
+    affinity:
+    - wct2
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w64
+    name: Worker 64
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p3o1: 2
+      wf1p4o1: 1
+      wf2p3o1: 1
+      wf2p4o1: 3
+    worker_type_by_operation:
+      wf1p3o1: spot
+      wf1p4o1: regular
+      wf2p3o1: regular
+      wf2p4o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/05
+        - 2027/02/12
+    affinity:
+    - wct1
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w65
+    name: Worker 65
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p1o1: 3
+      wf1p3o1: 2
+      wf1p4o1: 1
+      wf2p3o1: 2
+      wf2p4o1: 3
+    worker_type_by_operation:
+      wf1p1o1: regular
+      wf1p3o1: regular
+      wf1p4o1: regular
+      wf2p3o1: spot
+      wf2p4o1: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/03/09
+        - 2027/03/10
+        - 2027/03/11
+        - 2027/03/12
+        - 2027/03/15
+    affinity:
+    - wct2
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 可
+  - id: w66
+    name: Worker 66
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p3o1: 2
+      wf1p4o1: 1
+      wf2p3o1: 1
+      wf2p4o1: 3
+    worker_type_by_operation:
+      wf1p3o1: regular
+      wf1p4o1: regular
+      wf2p3o1: regular
+      wf2p4o1: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct1
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 不可
+  - id: w67
+    name: Worker 67
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p3o1: 2
+      wf1p4o1: 3
+      wf2p3o1: 3
+      wf2p4o1: 3
+    worker_type_by_operation:
+      wf1p3o1: regular
+      wf1p4o1: regular
+      wf2p3o1: regular
+      wf2p4o1: spot
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/20
+        - 2027/02/19
+        - 2027/03/09
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 無
+      海外運転: 可
+  - id: w68
+    name: Worker 68
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p3o1: 2
+      wf1p4o1: 2
+      wf2p3o1: 1
+      wf2p4o1: 3
+    worker_type_by_operation:
+      wf1p3o1: regular
+      wf1p4o1: regular
+      wf2p3o1: regular
+      wf2p4o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/02/17
+    affinity:
+    - wct1
+    - a5
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w69
+    name: Worker 69
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p3o1: 3
+      wf1p4o1: 1
+      wf2p3o1: 2
+      wf2p4o1: 2
+    worker_type_by_operation:
+      wf1p3o1: spot
+      wf1p4o1: spot
+      wf2p3o1: regular
+      wf2p4o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/03/16
+    affinity:
+    - wct1
+    description:
+      業務形態: 社員
+      VISA: 無
+      海外運転: 可
+  - id: w70
+    name: Worker 70
+    worker_company: wc2
+    is_manager: false
+    skill_map:
+      wf1p3o1: 2
+      wf1p4o1: 2
+      wf2p2o1: 1
+      wf2p3o1: 3
+      wf2p4o1: 3
+    worker_type_by_operation:
+      wf1p3o1: regular
+      wf1p4o1: regular
+      wf2p2o1: regular
+      wf2p3o1: regular
+      wf2p4o1: regular
+    fab_suitability_map: []
+    unavailable_dates:
+    - single:
+        days:
+        - 2027/01/28
+        - 2027/01/29
+        - 2027/02/01
+        - 2027/02/02
+        - 2027/02/03
+        - 2027/02/26
+    affinity:
+    - wct2
+    description:
+      業務形態: 社員
+      VISA: 有
+      海外運転: 不可
+  - id: w71
+    name: Worker 71
+    worker_company: wc3
+    is_manager: false
+    skill_map:
+      wf1p3o1: 3
+      wf1p4o1: 2
+      wf2p3o1: 1
+      wf2p4o1: 3
+    worker_type_by_operation:
+      wf1p3o1: regular
+      wf1p4o1: spot
+      wf2p3o1: regular
+      wf2p4o1: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct3
+    description:
+      業務形態: 社員
+      VISA: 無
+      海外運転: 不可
+  - id: w72
+    name: Worker 72
+    worker_company: wc1
+    is_manager: false
+    skill_map:
+      wf1p3o1: 1
+      wf1p4o1: 3
+      wf2p3o1: 1
+      wf2p4o1: 3
+    worker_type_by_operation:
+      wf1p3o1: regular
+      wf1p4o1: regular
+      wf2p3o1: regular
+      wf2p4o1: regular
+    fab_suitability_map: []
+    unavailable_dates: []
+    affinity:
+    - wct1
+    description:
+      業務形態: 派遣
+      VISA: 有
+      海外運転: 可

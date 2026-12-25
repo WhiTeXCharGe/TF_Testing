@@ -1,17 +1,39 @@
 # Test data generator
 
-Makes synthetic `EnvConfig.yaml`, `Schedule.yaml` and `SolverParams.yaml` for the Timefold scheduler. Needs Python with PyYAML.
+Makes synthetic data sets for the Timefold scheduler and solves them. Needs Python with PyYAML, and Docker for `--solve`.
 
 ```
-python data_generation.py --config config_2wf_10seiban
-python check_result.py datasets/2wf_10seiban
+python data_generation.py --config config_2wf_10seiban --count 5 --solve
 ```
 
-The first command writes `datasets/2wf_10seiban/input`. Put the solver result in `datasets/2wf_10seiban/output`, then run the
-second command to check it.
+Each set is a folder `datasets/2wf_10seiban_s<seed>`:
+
+- `input/` – `EnvConfig.yaml`, `Schedule.yaml`, `SolverParams.yaml`
+- `output/` – the solved result (only with `--solve`)
+
+With `--solve` a set is kept only when it reaches 0 hard and passes `check_result.py`; otherwise the next seed is tried.
+An existing folder is never overwritten. A set takes a few minutes to solve.
+
+| Option | Meaning |
+|---|---|
+| `--count 5` | number of sets (default 1) |
+| `--seed 20` | first seed (default: `SEED` of the config) |
+| `--solve` | solve and check each set |
+| `--minutes 3` | time limit per set to reach 0 hard |
+| `--jobs 4` | sets solved at the same time (needs more memory) |
+| `--image NAME` | scheduler image (default `timefold-scheduler:local`) |
+
+Build the image from `web/Timefold` first, and again after the scheduler changes:
+
+```
+docker build -t timefold-scheduler:local ../../Timefold
+```
+
+## Settings
 
 `config_base.py` holds every setting. A config file only lists what it changes. `EQ_PER_DAY` is how many seiban start on
-each working day (default 2.5).
+each working day (default 2.5). Every set of a config has the same amount of work, leave and skills; the seed changes who
+has them and where each seiban is.
 
 | Config | Size |
 |---|---|
@@ -19,16 +41,8 @@ each working day (default 2.5).
 | `config_400w_300seiban` | 400 workers, 300 seiban (not solve-tested) |
 | `config_20250626` | 1,500 workers, 365 seiban (not solve-tested) |
 
-## Solving with Docker
-
-From this folder, with a scheduler image built from `web/Timefold`:
+`datasets/2wf_10seiban` is a solved example. To check any solved set again:
 
 ```
-docker run --rm -e RUN_ID=datagen -v "${PWD}/datasets/2wf_10seiban/input:/work/input:ro" -v "${PWD}/datasets/2wf_10seiban/output:/work/output" -v "${PWD}/datasets/2wf_10seiban/output/status:/work/status" timefold-scheduler:local
+python check_result.py datasets/2wf_10seiban
 ```
-
-## How tight `2wf_10seiban` is
-
-With the default random seed it reaches 0 hard in under a minute (4 searches). With 18 managers or 70 workers it did not reach
-0 hard in 3 minutes. It depends on the seed: with another one it stayed above 0 hard for 10 minutes, with one or two tasks
-short of hours.

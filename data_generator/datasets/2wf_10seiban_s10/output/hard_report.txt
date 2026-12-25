@@ -1,0 +1,22 @@
+HARD RULE REPORT   written 2026-12-24T07:44:54
+final score: 0hard/0medium/-63731soft
+solver: 4 search(es) in stage 1, stage 1 up to 3 min, stage 2 up to 3 min, late acceptance 400, 4 processors, max heap 6144 MB
+
+No hard rule is broken.
+
+== 1. Broken rules (hard and medium) ==
+rule                                penalty  matches  from Fixed rows alone
+
+== 2. Caused by the Fixed data alone (change the data or the limit, solving longer will not help) ==
+  none
+
+== 3. Workers in the plan ==
+
+== 4. Blocks (tasks) with a problem ==
+  none
+
+== 5. What to try ==
+  - Section 2 has lines: fix that data (or the limit in EnvConfig); no search can.
+  - A block says "cannot fit": widen its dates, raise its max workers or lower its hours.
+  - A block says "no worker has the skill" or lists candidates who are all busy: add skills or workers.
+  - None of the above and the score still improved near the end of score_progress.txt: run longer.

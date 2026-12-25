@@ -1,0 +1,782 @@
+schedule:
+  plan_range:
+    start_date: 2027/01/11
+    end_date: 2027/03/22
+  workflow_task_list:
+  - id: e1
+    name: SU 1001A
+    description: null
+    workflow: wf2
+    fab: f4
+    phase_task_list:
+    - id: e1p2
+      name: p2
+      description: null
+      phase: wf2p2
+      start_date: 2027/01/11
+      end_date: 2027/01/29
+      operation_task_list:
+      - id: e1p2o1
+        name: Mech
+        description: null
+        operation: wf2p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e1p2o2
+        name: Elec
+        description: null
+        operation: wf2p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e1p3
+      name: p3
+      description: null
+      phase: wf2p3
+      start_date: 2027/01/11
+      end_date: 2027/02/12
+      operation_task_list:
+      - id: e1p3o1
+        name: Check
+        description: null
+        operation: wf2p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e1p3o2
+        name: Adjust
+        description: null
+        operation: wf2p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e1p4
+      name: p4
+      description: null
+      phase: wf2p4
+      start_date: 2027/01/11
+      end_date: 2027/02/22
+      operation_task_list:
+      - id: e1p4o1
+        name: Check
+        description: null
+        operation: wf2p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e2
+    name: SU 1002A
+    description: null
+    workflow: wf1
+    fab: f6
+    phase_task_list:
+    - id: e2p1
+      name: p1
+      description: null
+      phase: wf1p1
+      start_date: 2027/01/11
+      end_date: 2027/01/29
+      operation_task_list:
+      - id: e2p1o1
+        name: Mech
+        description: null
+        operation: wf1p1o1
+        workload_hours: 360
+        color_code: null
+      - id: e2p1o2
+        name: Elec
+        description: null
+        operation: wf1p1o2
+        workload_hours: 80
+        color_code: null
+    - id: e2p2
+      name: p2
+      description: null
+      phase: wf1p2
+      start_date: 2027/01/11
+      end_date: 2027/02/19
+      operation_task_list:
+      - id: e2p2o1
+        name: Mech
+        description: null
+        operation: wf1p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e2p2o2
+        name: Elec
+        description: null
+        operation: wf1p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e2p3
+      name: p3
+      description: null
+      phase: wf1p3
+      start_date: 2027/01/11
+      end_date: 2027/03/05
+      operation_task_list:
+      - id: e2p3o1
+        name: Check
+        description: null
+        operation: wf1p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e2p3o2
+        name: Adjust
+        description: null
+        operation: wf1p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e2p4
+      name: p4
+      description: null
+      phase: wf1p4
+      start_date: 2027/01/11
+      end_date: 2027/03/15
+      operation_task_list:
+      - id: e2p4o1
+        name: Check
+        description: null
+        operation: wf1p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e3
+    name: SU 1003A
+    description: null
+    workflow: wf1
+    fab: f2
+    phase_task_list:
+    - id: e3p1
+      name: p1
+      description: null
+      phase: wf1p1
+      start_date: 2027/01/11
+      end_date: 2027/01/29
+      operation_task_list:
+      - id: e3p1o1
+        name: Mech
+        description: null
+        operation: wf1p1o1
+        workload_hours: 360
+        color_code: null
+      - id: e3p1o2
+        name: Elec
+        description: null
+        operation: wf1p1o2
+        workload_hours: 80
+        color_code: null
+    - id: e3p2
+      name: p2
+      description: null
+      phase: wf1p2
+      start_date: 2027/01/11
+      end_date: 2027/02/19
+      operation_task_list:
+      - id: e3p2o1
+        name: Mech
+        description: null
+        operation: wf1p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e3p2o2
+        name: Elec
+        description: null
+        operation: wf1p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e3p3
+      name: p3
+      description: null
+      phase: wf1p3
+      start_date: 2027/01/11
+      end_date: 2027/03/05
+      operation_task_list:
+      - id: e3p3o1
+        name: Check
+        description: null
+        operation: wf1p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e3p3o2
+        name: Adjust
+        description: null
+        operation: wf1p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e3p4
+      name: p4
+      description: null
+      phase: wf1p4
+      start_date: 2027/01/11
+      end_date: 2027/03/15
+      operation_task_list:
+      - id: e3p4o1
+        name: Check
+        description: null
+        operation: wf1p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e4
+    name: SU 1004A
+    description: null
+    workflow: wf1
+    fab: f5
+    phase_task_list:
+    - id: e4p1
+      name: p1
+      description: null
+      phase: wf1p1
+      start_date: 2027/01/12
+      end_date: 2027/02/01
+      operation_task_list:
+      - id: e4p1o1
+        name: Mech
+        description: null
+        operation: wf1p1o1
+        workload_hours: 360
+        color_code: null
+      - id: e4p1o2
+        name: Elec
+        description: null
+        operation: wf1p1o2
+        workload_hours: 80
+        color_code: null
+    - id: e4p2
+      name: p2
+      description: null
+      phase: wf1p2
+      start_date: 2027/01/12
+      end_date: 2027/02/22
+      operation_task_list:
+      - id: e4p2o1
+        name: Mech
+        description: null
+        operation: wf1p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e4p2o2
+        name: Elec
+        description: null
+        operation: wf1p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e4p3
+      name: p3
+      description: null
+      phase: wf1p3
+      start_date: 2027/01/12
+      end_date: 2027/03/08
+      operation_task_list:
+      - id: e4p3o1
+        name: Check
+        description: null
+        operation: wf1p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e4p3o2
+        name: Adjust
+        description: null
+        operation: wf1p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e4p4
+      name: p4
+      description: null
+      phase: wf1p4
+      start_date: 2027/01/12
+      end_date: 2027/03/16
+      operation_task_list:
+      - id: e4p4o1
+        name: Check
+        description: null
+        operation: wf1p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e5
+    name: SU 1005A
+    description: null
+    workflow: wf2
+    fab: f2
+    phase_task_list:
+    - id: e5p2
+      name: p2
+      description: null
+      phase: wf2p2
+      start_date: 2027/01/12
+      end_date: 2027/02/01
+      operation_task_list:
+      - id: e5p2o1
+        name: Mech
+        description: null
+        operation: wf2p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e5p2o2
+        name: Elec
+        description: null
+        operation: wf2p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e5p3
+      name: p3
+      description: null
+      phase: wf2p3
+      start_date: 2027/01/12
+      end_date: 2027/02/15
+      operation_task_list:
+      - id: e5p3o1
+        name: Check
+        description: null
+        operation: wf2p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e5p3o2
+        name: Adjust
+        description: null
+        operation: wf2p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e5p4
+      name: p4
+      description: null
+      phase: wf2p4
+      start_date: 2027/01/12
+      end_date: 2027/02/23
+      operation_task_list:
+      - id: e5p4o1
+        name: Check
+        description: null
+        operation: wf2p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e6
+    name: SU 1006A
+    description: null
+    workflow: wf1
+    fab: f3
+    phase_task_list:
+    - id: e6p1
+      name: p1
+      description: null
+      phase: wf1p1
+      start_date: 2027/01/13
+      end_date: 2027/02/02
+      operation_task_list:
+      - id: e6p1o1
+        name: Mech
+        description: null
+        operation: wf1p1o1
+        workload_hours: 360
+        color_code: null
+      - id: e6p1o2
+        name: Elec
+        description: null
+        operation: wf1p1o2
+        workload_hours: 80
+        color_code: null
+    - id: e6p2
+      name: p2
+      description: null
+      phase: wf1p2
+      start_date: 2027/01/13
+      end_date: 2027/02/23
+      operation_task_list:
+      - id: e6p2o1
+        name: Mech
+        description: null
+        operation: wf1p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e6p2o2
+        name: Elec
+        description: null
+        operation: wf1p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e6p3
+      name: p3
+      description: null
+      phase: wf1p3
+      start_date: 2027/01/13
+      end_date: 2027/03/09
+      operation_task_list:
+      - id: e6p3o1
+        name: Check
+        description: null
+        operation: wf1p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e6p3o2
+        name: Adjust
+        description: null
+        operation: wf1p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e6p4
+      name: p4
+      description: null
+      phase: wf1p4
+      start_date: 2027/01/13
+      end_date: 2027/03/17
+      operation_task_list:
+      - id: e6p4o1
+        name: Check
+        description: null
+        operation: wf1p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e7
+    name: SU 1007A
+    description: null
+    workflow: wf1
+    fab: f2
+    phase_task_list:
+    - id: e7p1
+      name: p1
+      description: null
+      phase: wf1p1
+      start_date: 2027/01/13
+      end_date: 2027/02/02
+      operation_task_list:
+      - id: e7p1o1
+        name: Mech
+        description: null
+        operation: wf1p1o1
+        workload_hours: 360
+        color_code: null
+      - id: e7p1o2
+        name: Elec
+        description: null
+        operation: wf1p1o2
+        workload_hours: 80
+        color_code: null
+    - id: e7p2
+      name: p2
+      description: null
+      phase: wf1p2
+      start_date: 2027/01/13
+      end_date: 2027/02/23
+      operation_task_list:
+      - id: e7p2o1
+        name: Mech
+        description: null
+        operation: wf1p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e7p2o2
+        name: Elec
+        description: null
+        operation: wf1p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e7p3
+      name: p3
+      description: null
+      phase: wf1p3
+      start_date: 2027/01/13
+      end_date: 2027/03/09
+      operation_task_list:
+      - id: e7p3o1
+        name: Check
+        description: null
+        operation: wf1p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e7p3o2
+        name: Adjust
+        description: null
+        operation: wf1p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e7p4
+      name: p4
+      description: null
+      phase: wf1p4
+      start_date: 2027/01/13
+      end_date: 2027/03/17
+      operation_task_list:
+      - id: e7p4o1
+        name: Check
+        description: null
+        operation: wf1p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e8
+    name: SU 1008A
+    description: null
+    workflow: wf2
+    fab: f5
+    phase_task_list:
+    - id: e8p2
+      name: p2
+      description: null
+      phase: wf2p2
+      start_date: 2027/01/13
+      end_date: 2027/02/02
+      operation_task_list:
+      - id: e8p2o1
+        name: Mech
+        description: null
+        operation: wf2p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e8p2o2
+        name: Elec
+        description: null
+        operation: wf2p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e8p3
+      name: p3
+      description: null
+      phase: wf2p3
+      start_date: 2027/01/13
+      end_date: 2027/02/16
+      operation_task_list:
+      - id: e8p3o1
+        name: Check
+        description: null
+        operation: wf2p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e8p3o2
+        name: Adjust
+        description: null
+        operation: wf2p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e8p4
+      name: p4
+      description: null
+      phase: wf2p4
+      start_date: 2027/01/13
+      end_date: 2027/02/24
+      operation_task_list:
+      - id: e8p4o1
+        name: Check
+        description: null
+        operation: wf2p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e9
+    name: SU 1009A
+    description: null
+    workflow: wf1
+    fab: f3
+    phase_task_list:
+    - id: e9p1
+      name: p1
+      description: null
+      phase: wf1p1
+      start_date: 2027/01/14
+      end_date: 2027/02/03
+      operation_task_list:
+      - id: e9p1o1
+        name: Mech
+        description: null
+        operation: wf1p1o1
+        workload_hours: 360
+        color_code: null
+      - id: e9p1o2
+        name: Elec
+        description: null
+        operation: wf1p1o2
+        workload_hours: 80
+        color_code: null
+    - id: e9p2
+      name: p2
+      description: null
+      phase: wf1p2
+      start_date: 2027/01/14
+      end_date: 2027/02/24
+      operation_task_list:
+      - id: e9p2o1
+        name: Mech
+        description: null
+        operation: wf1p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e9p2o2
+        name: Elec
+        description: null
+        operation: wf1p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e9p3
+      name: p3
+      description: null
+      phase: wf1p3
+      start_date: 2027/01/14
+      end_date: 2027/03/10
+      operation_task_list:
+      - id: e9p3o1
+        name: Check
+        description: null
+        operation: wf1p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e9p3o2
+        name: Adjust
+        description: null
+        operation: wf1p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e9p4
+      name: p4
+      description: null
+      phase: wf1p4
+      start_date: 2027/01/14
+      end_date: 2027/03/18
+      operation_task_list:
+      - id: e9p4o1
+        name: Check
+        description: null
+        operation: wf1p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e10
+    name: SU 1010A
+    description: null
+    workflow: wf2
+    fab: f2
+    phase_task_list:
+    - id: e10p2
+      name: p2
+      description: null
+      phase: wf2p2
+      start_date: 2027/01/14
+      end_date: 2027/02/03
+      operation_task_list:
+      - id: e10p2o1
+        name: Mech
+        description: null
+        operation: wf2p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e10p2o2
+        name: Elec
+        description: null
+        operation: wf2p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e10p3
+      name: p3
+      description: null
+      phase: wf2p3
+      start_date: 2027/01/14
+      end_date: 2027/02/17
+      operation_task_list:
+      - id: e10p3o1
+        name: Check
+        description: null
+        operation: wf2p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e10p3o2
+        name: Adjust
+        description: null
+        operation: wf2p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e10p4
+      name: p4
+      description: null
+      phase: wf2p4
+      start_date: 2027/01/14
+      end_date: 2027/02/25
+      operation_task_list:
+      - id: e10p4o1
+        name: Check
+        description: null
+        operation: wf2p4o1
+        workload_hours: 80
+        color_code: null
+  misc_task_list:
+  - id: misc_1
+    name: VISA
+    description: null
+    workflow: null
+    region: r_other
+    color_code: f4b183
+  - id: misc_2
+    name: VISA
+    description: null
+    workflow: null
+    region: r_other
+    color_code: f4b183
+  - id: misc_3
+    name: Training
+    description: null
+    workflow: null
+    region: r_other
+    color_code: a9d18e
+  - id: misc_4
+    name: Training
+    description: null
+    workflow: null
+    region: r_other
+    color_code: a9d18e
+  - id: misc_5
+    name: Site visit
+    description: null
+    workflow: null
+    region: r1
+    color_code: 9dc3e6
+  assignment_list:
+  - worker: w27
+    operation_task: misc_1
+    start_date: 2027/03/09
+    end_date: 2027/03/09
+    work_date_list:
+    - date: 2027/03/09
+      hour: 8
+    plan_flexibility: Fixed
+    description: null
+  - worker: w15
+    operation_task: misc_2
+    start_date: 2027/03/09
+    end_date: 2027/03/09
+    work_date_list:
+    - date: 2027/03/09
+      hour: 8
+    plan_flexibility: Fixed
+    description: null
+  - worker: w57
+    operation_task: misc_3
+    start_date: 2027/02/02
+    end_date: 2027/02/03
+    work_date_list:
+    - date: 2027/02/02
+      hour: 8
+    - date: 2027/02/03
+      hour: 8
+    plan_flexibility: Fixed
+    description: null
+  - worker: w48
+    operation_task: misc_4
+    start_date: 2027/02/09
+    end_date: 2027/02/10
+    work_date_list:
+    - date: 2027/02/09
+      hour: 8
+    - date: 2027/02/10
+      hour: 8
+    plan_flexibility: Fixed
+    description: null
+  - worker: w53
+    operation_task: misc_5
+    start_date: 2027/02/09
+    end_date: 2027/02/11
+    work_date_list:
+    - date: 2027/02/09
+      hour: 8
+    - date: 2027/02/10
+      hour: 8
+    - date: 2027/02/11
+      hour: 8
+    plan_flexibility: Fixed
+    description: null
+  trip_list:
+  - worker: w53
+    trips:
+    - start_date: 2027/02/08
+      end_date: 2027/02/12
+      region: r1
+      plan_flexibility: Fixed
+      description: null

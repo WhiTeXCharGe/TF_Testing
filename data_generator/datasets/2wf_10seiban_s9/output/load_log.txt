@@ -1,0 +1,81 @@
+============================================================
+EnvConfig parse summary
+workers=72, opDefs=24, byWid=72
+------------------------------------------------------------
+Schedule parse summary
+plan_range=2027-01-11..2027-03-22, cut_off=2027-01-11 (dayId=0), horizonDays=71
+daySlots=71 [0..70]
+windows=62, fixedRows=5, flexibleRows=0, requiredKeys=0, activeModules=10
+------------------------------------------------------------
+Module/Phase counts (modules=e1..., phases=e1_p1..)
+solverDaySlots=71 [0..70]
+[PLAN windows] modules=10, phases=36
+[ASSIGN fixed] modules=5, phases=0, rowsInRange=5
+[ASSIGN flexible] modules=0, phases=0, rowsInRange=0
+[ASSIGN total(fixed+flex)] modules=5, phases=0
+[ASSIGN overlap] modulesInBothFixedAndFlexible=0
+------------------------------------------------------------
+TaskWindow details (after push+trim, before block build clamp)
+solverDaySlots=71 [0..70]
+[W0001] module=e1 wf=wf1 fab=f3 phase=wf1p1(#1) op=wf1p1o1 win=0..18 clamp=0..18 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0002] module=e1 wf=wf1 fab=f3 phase=wf1p1(#1) op=wf1p1o2 win=0..18 clamp=0..18 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0003] module=e1 wf=wf1 fab=f3 phase=wf1p2(#2) op=wf1p2o1 win=0..39 clamp=0..39 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0004] module=e1 wf=wf1 fab=f3 phase=wf1p2(#2) op=wf1p2o2 win=0..39 clamp=0..39 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0005] module=e1 wf=wf1 fab=f3 phase=wf1p3(#3) op=wf1p3o1 win=0..53 clamp=0..53 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0006] module=e1 wf=wf1 fab=f3 phase=wf1p3(#3) op=wf1p3o2 win=0..53 clamp=0..53 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0007] module=e1 wf=wf1 fab=f3 phase=wf1p4(#4) op=wf1p4o1 win=0..63 clamp=0..63 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0008] module=e10 wf=wf2 fab=f1 phase=wf2p2(#2) op=wf2p2o1 win=3..23 clamp=3..23 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0009] module=e10 wf=wf2 fab=f1 phase=wf2p2(#2) op=wf2p2o2 win=3..23 clamp=3..23 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0010] module=e10 wf=wf2 fab=f1 phase=wf2p3(#3) op=wf2p3o1 win=3..37 clamp=3..37 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0011] module=e10 wf=wf2 fab=f1 phase=wf2p3(#3) op=wf2p3o2 win=3..37 clamp=3..37 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0012] module=e10 wf=wf2 fab=f1 phase=wf2p4(#4) op=wf2p4o1 win=3..45 clamp=3..45 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0013] module=e2 wf=wf1 fab=f2 phase=wf1p1(#1) op=wf1p1o1 win=0..18 clamp=0..18 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0014] module=e2 wf=wf1 fab=f2 phase=wf1p1(#1) op=wf1p1o2 win=0..18 clamp=0..18 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0015] module=e2 wf=wf1 fab=f2 phase=wf1p2(#2) op=wf1p2o1 win=0..39 clamp=0..39 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0016] module=e2 wf=wf1 fab=f2 phase=wf1p2(#2) op=wf1p2o2 win=0..39 clamp=0..39 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0017] module=e2 wf=wf1 fab=f2 phase=wf1p3(#3) op=wf1p3o1 win=0..53 clamp=0..53 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0018] module=e2 wf=wf1 fab=f2 phase=wf1p3(#3) op=wf1p3o2 win=0..53 clamp=0..53 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0019] module=e2 wf=wf1 fab=f2 phase=wf1p4(#4) op=wf1p4o1 win=0..63 clamp=0..63 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0020] module=e3 wf=wf2 fab=f6 phase=wf2p2(#2) op=wf2p2o1 win=0..18 clamp=0..18 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0021] module=e3 wf=wf2 fab=f6 phase=wf2p2(#2) op=wf2p2o2 win=0..18 clamp=0..18 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0022] module=e3 wf=wf2 fab=f6 phase=wf2p3(#3) op=wf2p3o1 win=0..32 clamp=0..32 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0023] module=e3 wf=wf2 fab=f6 phase=wf2p3(#3) op=wf2p3o2 win=0..32 clamp=0..32 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0024] module=e3 wf=wf2 fab=f6 phase=wf2p4(#4) op=wf2p4o1 win=0..42 clamp=0..42 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0025] module=e4 wf=wf1 fab=f5 phase=wf1p1(#1) op=wf1p1o1 win=1..21 clamp=1..21 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0026] module=e4 wf=wf1 fab=f5 phase=wf1p1(#1) op=wf1p1o2 win=1..21 clamp=1..21 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0027] module=e4 wf=wf1 fab=f5 phase=wf1p2(#2) op=wf1p2o1 win=1..42 clamp=1..42 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0028] module=e4 wf=wf1 fab=f5 phase=wf1p2(#2) op=wf1p2o2 win=1..42 clamp=1..42 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0029] module=e4 wf=wf1 fab=f5 phase=wf1p3(#3) op=wf1p3o1 win=1..56 clamp=1..56 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0030] module=e4 wf=wf1 fab=f5 phase=wf1p3(#3) op=wf1p3o2 win=1..56 clamp=1..56 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0031] module=e4 wf=wf1 fab=f5 phase=wf1p4(#4) op=wf1p4o1 win=1..64 clamp=1..64 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0032] module=e5 wf=wf2 fab=f1 phase=wf2p2(#2) op=wf2p2o1 win=1..21 clamp=1..21 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0033] module=e5 wf=wf2 fab=f1 phase=wf2p2(#2) op=wf2p2o2 win=1..21 clamp=1..21 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0034] module=e5 wf=wf2 fab=f1 phase=wf2p3(#3) op=wf2p3o1 win=1..35 clamp=1..35 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0035] module=e5 wf=wf2 fab=f1 phase=wf2p3(#3) op=wf2p3o2 win=1..35 clamp=1..35 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0036] module=e5 wf=wf2 fab=f1 phase=wf2p4(#4) op=wf2p4o1 win=1..43 clamp=1..43 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0037] module=e6 wf=wf2 fab=f3 phase=wf2p2(#2) op=wf2p2o1 win=2..22 clamp=2..22 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0038] module=e6 wf=wf2 fab=f3 phase=wf2p2(#2) op=wf2p2o2 win=2..22 clamp=2..22 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0039] module=e6 wf=wf2 fab=f3 phase=wf2p3(#3) op=wf2p3o1 win=2..36 clamp=2..36 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0040] module=e6 wf=wf2 fab=f3 phase=wf2p3(#3) op=wf2p3o2 win=2..36 clamp=2..36 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0041] module=e6 wf=wf2 fab=f3 phase=wf2p4(#4) op=wf2p4o1 win=2..44 clamp=2..44 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0042] module=e7 wf=wf1 fab=f1 phase=wf1p1(#1) op=wf1p1o1 win=2..22 clamp=2..22 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0043] module=e7 wf=wf1 fab=f1 phase=wf1p1(#1) op=wf1p1o2 win=2..22 clamp=2..22 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0044] module=e7 wf=wf1 fab=f1 phase=wf1p2(#2) op=wf1p2o1 win=2..43 clamp=2..43 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0045] module=e7 wf=wf1 fab=f1 phase=wf1p2(#2) op=wf1p2o2 win=2..43 clamp=2..43 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0046] module=e7 wf=wf1 fab=f1 phase=wf1p3(#3) op=wf1p3o1 win=2..57 clamp=2..57 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0047] module=e7 wf=wf1 fab=f1 phase=wf1p3(#3) op=wf1p3o2 win=2..57 clamp=2..57 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0048] module=e7 wf=wf1 fab=f1 phase=wf1p4(#4) op=wf1p4o1 win=2..65 clamp=2..65 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0049] module=e8 wf=wf1 fab=f3 phase=wf1p1(#1) op=wf1p1o1 win=2..22 clamp=2..22 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0050] module=e8 wf=wf1 fab=f3 phase=wf1p1(#1) op=wf1p1o2 win=2..22 clamp=2..22 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0051] module=e8 wf=wf1 fab=f3 phase=wf1p2(#2) op=wf1p2o1 win=2..43 clamp=2..43 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0052] module=e8 wf=wf1 fab=f3 phase=wf1p2(#2) op=wf1p2o2 win=2..43 clamp=2..43 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0053] module=e8 wf=wf1 fab=f3 phase=wf1p3(#3) op=wf1p3o1 win=2..57 clamp=2..57 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0054] module=e8 wf=wf1 fab=f3 phase=wf1p3(#3) op=wf1p3o2 win=2..57 clamp=2..57 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0055] module=e8 wf=wf1 fab=f3 phase=wf1p4(#4) op=wf1p4o1 win=2..65 clamp=2..65 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0056] module=e9 wf=wf1 fab=f5 phase=wf1p1(#1) op=wf1p1o1 win=3..23 clamp=3..23 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0057] module=e9 wf=wf1 fab=f5 phase=wf1p1(#1) op=wf1p1o2 win=3..23 clamp=3..23 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0058] module=e9 wf=wf1 fab=f5 phase=wf1p2(#2) op=wf1p2o1 win=3..44 clamp=3..44 exceeds=false outside=false workloadDays=0 min=2 max=4 allowed=[10] recommendRange=0..0
+[W0059] module=e9 wf=wf1 fab=f5 phase=wf1p2(#2) op=wf1p2o2 win=3..44 clamp=3..44 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0060] module=e9 wf=wf1 fab=f5 phase=wf1p3(#3) op=wf1p3o1 win=3..58 clamp=3..58 exceeds=false outside=false workloadDays=0 min=1 max=1 allowed=[10] recommendRange=0..0
+[W0061] module=e9 wf=wf1 fab=f5 phase=wf1p3(#3) op=wf1p3o2 win=3..58 clamp=3..58 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0
+[W0062] module=e9 wf=wf1 fab=f5 phase=wf1p4(#4) op=wf1p4o1 win=3..66 clamp=3..66 exceeds=false outside=false workloadDays=0 min=1 max=2 allowed=[10] recommendRange=0..0

@@ -1,0 +1,37 @@
+============================================================
+Run at: 2026-12-24T07:44:54.078324852
+Stage1 duration: 00:00:28.169
+Stage2 duration: 00:03:00.092
+Final score: 0hard/0medium/-63731soft
+Plan range (plan_range): 2027-01-11 .. 2027-03-22
+Cut-off date (cut_off_date): 2027-01-11  (cutOffDayId=0)
+DaySlots in solver: id=0..70 (count=71), dates=2027-01-11 .. 2027-03-22
+Active modules by trim logic (gap <= 6 days): e1, e10, e2, e3, e4, e5, e6, e7, e8, e9
+Modules with dynamic blocks (BlockDecision.id > 0): e1, e10, e2, e3, e4, e5, e6, e7, e8, e9
+Modules with pinned seats (fixed assignments visible to constraints): misc_1, misc_2, misc_3, misc_4, misc_5
+Per-constraint scores:
+  block-end-within-window score=0hard/0medium/0soft matches=0
+  block-hours-in-allowed score=0hard/0medium/0soft matches=0
+  block-min-workers score=0hard/0medium/0soft matches=0
+  block-min-workers-overfill score=0hard/0medium/0soft matches=0
+  block-no-underfill score=0hard/0medium/0soft matches=0
+  block-overfill-at-most-one-day score=0hard/0medium/0soft matches=0
+  block-recommend-headcount-range score=0hard/0medium/0soft matches=0
+  emp-annual-overtime-limit score=0hard/0medium/0soft matches=0
+  emp-monthly-overtime-limit score=0hard/0medium/0soft matches=0
+  emp-one-task-per-day score=0hard/0medium/0soft matches=0
+  emp-region-transit-gap score=0hard/0medium/0soft matches=0
+  emp-trip-day-conflict score=0hard/0medium/0soft matches=0
+  phase-manager-every-day score=0hard/0medium/0soft matches=0
+  phase-order score=0hard/0medium/0soft matches=0
+  prefer-regular-over-spot score=0hard/0medium/-400soft matches=10
+  seat-daily-cap-12h score=0hard/0medium/0soft matches=0
+  soft-affinity-penalty score=0hard/0medium/-5soft matches=123
+  soft-affinity-reward score=0hard/0medium/765soft matches=123
+  soft-balance-block-avg-skill score=0hard/0medium/-27281soft matches=67
+  soft-balance-total-hours score=0hard/0medium/-10654soft matches=70
+  soft-earlier-start score=0hard/0medium/-1088soft matches=62
+  soft-encourage-skill-variety score=0hard/0medium/-78soft matches=16
+  soft-fab-preference score=0hard/0medium/0soft matches=132
+  soft-minimize-region-transitions score=0hard/0medium/-190soft matches=38
+  soft-smaller-hours score=0hard/0medium/-24800soft matches=62

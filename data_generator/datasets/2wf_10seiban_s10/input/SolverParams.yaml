@@ -1,0 +1,8 @@
+stage1_minutes: 10
+stage1_unimproved_seconds: 600
+stage1_stop_when_feasible: true
+stage2_enabled: true
+stage2_minutes: 3
+stage2_unimproved_seconds: 60
+allow_cut_fixed_trip: false
+write_score_files: true

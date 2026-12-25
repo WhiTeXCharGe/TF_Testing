@@ -31,6 +31,7 @@ import copy
 import re
 import sys
 import unicodedata
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
@@ -350,13 +351,35 @@ def final_worker_ids(sheet_workers, prev_env_workers):
     return out
 
 
-def build_misc(sheet, flexible_codes, code_region, worker_id_by_key):
+def split_at_other_work(days, busy):
+    """The days of one bar (sorted), cut wherever the same worker has another task between two of them.
+    busy: every day on which that worker has any task. Days without any task do not cut the bar."""
+    others = sorted(set(busy) - set(days))
+    runs = [[days[0]]]
+    for d in days[1:]:
+        i = bisect_right(others, runs[-1][-1])
+        if i < len(others) and others[i] < d:
+            runs.append([d])
+        else:
+            runs[-1].append(d)
+    return runs
+
+
+def build_misc(sheet, flexible_codes, code_region, worker_id_by_key, flexible_rows=()):
     """
     sheet["date_map"]: {(worker_key, 'YYYY/MM/DD'): text} (red / FI / FO cells are not in it),
     sheet["personal_map"]: grey cells without a module code, sheet["color_map"]: {(worker_key, date): 'RRGGBB'}.
-    Every bar that is not part of a flexible module becomes a misc task with Fixed rows.
+    Every bar that is not part of a flexible module becomes a misc task with Fixed rows: one row per worker, cut into
+    several where the worker has another task (misc, personal business or a row of flexible_rows) in between.
     Returns (misc_task_list, assignment_rows).
     """
+    busy = defaultdict(set)                                  # worker_key -> days with any task
+    for wk, d in list(sheet["date_map"]) + list(sheet["personal_map"]):
+        busy[wk].add(d)
+    key_by_worker_id = {wid: wk for wk, wid in worker_id_by_key.items()}
+    for row in flexible_rows:
+        wk = key_by_worker_id.get(row.get("worker"))
+        busy[wk].update(ymd(x.get("date")) for x in row.get("work_date_list") or [] if x.get("hour"))
     colors = defaultdict(Counter)
     label_days = defaultdict(lambda: defaultdict(set))       # label -> worker_key -> dates
     for (wk, d), text in sheet["date_map"].items():
@@ -385,11 +408,11 @@ def build_misc(sheet, flexible_codes, code_region, worker_id_by_key):
             t["color_code"] = color
         misc.append(t)
         for wk in sorted(per_worker, key=lambda k: worker_id_by_key.get(k, k)):
-            days = sorted(per_worker[wk])
-            rows.append({"worker": worker_id_by_key[wk], "operation_task": task_id,
-                         "start_date": days[0], "end_date": days[-1],
-                         "work_date_list": [{"date": d, "hour": HOURS_PER_WORKDAY} for d in days],
-                         "plan_flexibility": "Fixed", "description": None})
+            for days in split_at_other_work(sorted(per_worker[wk]), busy[wk]):
+                rows.append({"worker": worker_id_by_key[wk], "operation_task": task_id,
+                             "start_date": days[0], "end_date": days[-1],
+                             "work_date_list": [{"date": d, "hour": HOURS_PER_WORKDAY} for d in days],
+                             "plan_flexibility": "Fixed", "description": None})
 
     for n, label in enumerate(sorted(label_days), start=1):
         code = tool_code(label)
@@ -632,7 +655,7 @@ def prepare(prev_flex_doc, prev_env_doc, sheet, seiban_rows, today, default_trip
             r2["worker"] = worker_id_by_key.get(name_key(wname), r2.get("worker"))
             put_cell_name(r2, name_key(wname), sheet["date_map"])
             rows.append(r2)
-    misc, misc_rows = build_misc(sheet, flexible_set, master["code_region"], worker_id_by_key)
+    misc, misc_rows = build_misc(sheet, flexible_set, master["code_region"], worker_id_by_key, rows)
     rows += misc_rows
 
     trips = defaultdict(list)    # worker id -> [trip]

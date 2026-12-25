@@ -1,0 +1,11 @@
+{
+  "runId":      "datagen",
+  "status":     "Completed",
+  "stage":      1,
+  "progress":   1,
+  "startedAt":  "2026-12-24T07:45:43.000Z",
+  "updatedAt":  "2026-12-24T07:49:44.000Z",
+  "finishedAt": "2026-12-24T07:49:44.000Z",
+  "error":      null,
+  "output":     "/work/output/result_Schedule.yaml"
+}

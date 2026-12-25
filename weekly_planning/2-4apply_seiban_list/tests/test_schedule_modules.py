@@ -27,7 +27,7 @@ class Adding(unittest.TestCase):
         self.assertEqual(("e3", "530N00005A", "wf1", "f3"), (task["id"], task["name"], task["workflow"], task["fab"]))
         self.assertEqual(["e3p1", "e3p2", "e3p4"], [p["id"] for p in task["phase_task_list"]])       # only the processes of the template
         self.assertEqual([("wf1p1", "p1"), ("wf1p2", "p2"), ("wf1p4", "p4")], [(p["phase"], p["name"]) for p in task["phase_task_list"]])
-        self.assertEqual([("2026/12/01", "2026/12/10"), ("2026/12/05", "2026/12/20"), ("2026/12/22", "2027/01/10")],
+        self.assertEqual([("2026/12/01", "2026/12/10"), ("2026/12/01", "2026/12/20"), ("2026/12/01", "2027/01/10")],
                          [(p["start_date"], p["end_date"]) for p in task["phase_task_list"]])
         ops = [o for p in task["phase_task_list"] for o in p["operation_task_list"]]
         self.assertEqual(["e3p1o1", "e3p1o2", "e3p2o1", "e3p4o1"], [o["id"] for o in ops])

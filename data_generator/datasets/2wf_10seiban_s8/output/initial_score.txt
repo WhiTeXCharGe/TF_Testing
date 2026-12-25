@@ -1,0 +1,65 @@
+========== INITIAL Score (pre-solve ) ==========
+Total initial score: 0hard/0medium/-15114soft
+Explanation of score (0hard/0medium/-15114soft):
+    Constraint matches:
+        -15000soft: constraint (soft-balance-block-avg-skill) has 5 matches:
+            -3000soft: justified with ([[0, misc_1], 0, 1])
+            -3000soft: justified with ([[0, misc_2], 0, 1])
+            -3000soft: justified with ([[0, misc_3], 0, 1])
+            -3000soft: justified with ([[0, misc_4], 0, 1])
+            -3000soft: justified with ([[0, misc_5], 0, 1])
+        -144soft: constraint (soft-balance-total-hours) has 5 matches:
+            -48soft: justified with ([com.yourorg.scheduler.model.EmployeeFact@3cdc7b09, 24])
+            -32soft: justified with ([com.yourorg.scheduler.model.EmployeeFact@39dec536, 16])
+            -32soft: justified with ([com.yourorg.scheduler.model.EmployeeFact@3d0352, 16])
+            -16soft: justified with ([com.yourorg.scheduler.model.EmployeeFact@5b202ff, 8])
+            -16soft: justified with ([com.yourorg.scheduler.model.EmployeeFact@7f6329cb, 8])
+        0: constraint (block-end-within-window) has 0 matches:
+        0: constraint (block-hours-in-allowed) has 0 matches:
+        0: constraint (block-min-workers) has 0 matches:
+        0: constraint (block-min-workers-overfill) has 0 matches:
+        0: constraint (block-no-underfill) has 0 matches:
+        0: constraint (block-overfill-at-most-one-day) has 0 matches:
+        0: constraint (block-recommend-headcount-range) has 0 matches:
+        0: constraint (emp-annual-overtime-limit) has 0 matches:
+        0: constraint (emp-monthly-overtime-limit) has 0 matches:
+        0: constraint (emp-one-task-per-day) has 0 matches:
+        0: constraint (emp-region-transit-gap) has 0 matches:
+        0: constraint (emp-trip-day-conflict) has 0 matches:
+        0: constraint (phase-manager-every-day) has 0 matches:
+        0: constraint (phase-order) has 0 matches:
+        0: constraint (prefer-regular-over-spot) has 0 matches:
+        0: constraint (seat-daily-cap-12h) has 0 matches:
+        0: constraint (soft-affinity-penalty) has 10 matches:
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@7e58f697, com.yourorg.scheduler.model.CrewSeat@5f883d90])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@7e58f697, com.yourorg.scheduler.model.CrewSeat@44384b4a])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@5f883d90, com.yourorg.scheduler.model.CrewSeat@44384b4a])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@5cc3e49b, com.yourorg.scheduler.model.CrewSeat@44384b4a])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@7e58f697, com.yourorg.scheduler.model.CrewSeat@5cc3e49b])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@5f883d90, com.yourorg.scheduler.model.CrewSeat@5cc3e49b])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@4239262e, com.yourorg.scheduler.model.CrewSeat@44384b4a])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@7e58f697, com.yourorg.scheduler.model.CrewSeat@4239262e])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@5f883d90, com.yourorg.scheduler.model.CrewSeat@4239262e])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@5cc3e49b, com.yourorg.scheduler.model.CrewSeat@4239262e])
+        0: constraint (soft-earlier-start) has 0 matches:
+        0: constraint (soft-encourage-skill-variety) has 0 matches:
+        0: constraint (soft-fab-preference) has 5 matches:
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@5f883d90, com.yourorg.scheduler.model.BlockDecision@6df791a4])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@7e58f697, com.yourorg.scheduler.model.BlockDecision@6df791a4])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@44384b4a, com.yourorg.scheduler.model.BlockDecision@6df791a4])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@5cc3e49b, com.yourorg.scheduler.model.BlockDecision@6df791a4])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@4239262e, com.yourorg.scheduler.model.BlockDecision@6df791a4])
+        0: constraint (soft-minimize-region-transitions) has 0 matches:
+        0: constraint (soft-smaller-hours) has 0 matches:
+        30soft: constraint (soft-affinity-reward) has 10 matches:
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@7e58f697, com.yourorg.scheduler.model.CrewSeat@5f883d90])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@7e58f697, com.yourorg.scheduler.model.CrewSeat@44384b4a])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@5cc3e49b, com.yourorg.scheduler.model.CrewSeat@44384b4a])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@7e58f697, com.yourorg.scheduler.model.CrewSeat@5cc3e49b])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@5f883d90, com.yourorg.scheduler.model.CrewSeat@5cc3e49b])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@4239262e, com.yourorg.scheduler.model.CrewSeat@44384b4a])
+            0: justified with ([com.yourorg.scheduler.model.CrewSeat@5f883d90, com.yourorg.scheduler.model.CrewSeat@4239262e])
+            10soft: justified with ([com.yourorg.scheduler.model.CrewSeat@5f883d90, com.yourorg.scheduler.model.CrewSeat@44384b4a])
+            10soft: justified with ([com.yourorg.scheduler.model.CrewSeat@7e58f697, com.yourorg.scheduler.model.CrewSeat@4239262e])
+            10soft: justified with ([com.yourorg.scheduler.model.CrewSeat@5cc3e49b, com.yourorg.scheduler.model.CrewSeat@4239262e])
+

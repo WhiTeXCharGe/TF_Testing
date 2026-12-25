@@ -1,0 +1,4339 @@
+schedule:
+  plan_range:
+    start_date: 2027/01/11
+    end_date: 2027/03/22
+  workflow_task_list:
+  - id: e1
+    name: SU 1001A
+    description: null
+    workflow: wf2
+    fab: f2
+    phase_task_list:
+    - id: e1p2
+      name: p2
+      description: null
+      phase: wf2p2
+      start_date: 2027/01/11
+      end_date: 2027/01/29
+      operation_task_list:
+      - id: e1p2o1
+        name: Mech
+        description: null
+        operation: wf2p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e1p2o2
+        name: Elec
+        description: null
+        operation: wf2p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e1p3
+      name: p3
+      description: null
+      phase: wf2p3
+      start_date: 2027/01/11
+      end_date: 2027/02/12
+      operation_task_list:
+      - id: e1p3o1
+        name: Check
+        description: null
+        operation: wf2p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e1p3o2
+        name: Adjust
+        description: null
+        operation: wf2p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e1p4
+      name: p4
+      description: null
+      phase: wf2p4
+      start_date: 2027/01/11
+      end_date: 2027/02/22
+      operation_task_list:
+      - id: e1p4o1
+        name: Check
+        description: null
+        operation: wf2p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e2
+    name: SU 1002A
+    description: null
+    workflow: wf1
+    fab: f5
+    phase_task_list:
+    - id: e2p1
+      name: p1
+      description: null
+      phase: wf1p1
+      start_date: 2027/01/11
+      end_date: 2027/01/29
+      operation_task_list:
+      - id: e2p1o1
+        name: Mech
+        description: null
+        operation: wf1p1o1
+        workload_hours: 360
+        color_code: null
+      - id: e2p1o2
+        name: Elec
+        description: null
+        operation: wf1p1o2
+        workload_hours: 80
+        color_code: null
+    - id: e2p2
+      name: p2
+      description: null
+      phase: wf1p2
+      start_date: 2027/01/11
+      end_date: 2027/02/19
+      operation_task_list:
+      - id: e2p2o1
+        name: Mech
+        description: null
+        operation: wf1p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e2p2o2
+        name: Elec
+        description: null
+        operation: wf1p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e2p3
+      name: p3
+      description: null
+      phase: wf1p3
+      start_date: 2027/01/11
+      end_date: 2027/03/05
+      operation_task_list:
+      - id: e2p3o1
+        name: Check
+        description: null
+        operation: wf1p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e2p3o2
+        name: Adjust
+        description: null
+        operation: wf1p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e2p4
+      name: p4
+      description: null
+      phase: wf1p4
+      start_date: 2027/01/11
+      end_date: 2027/03/15
+      operation_task_list:
+      - id: e2p4o1
+        name: Check
+        description: null
+        operation: wf1p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e3
+    name: SU 1003A
+    description: null
+    workflow: wf2
+    fab: f3
+    phase_task_list:
+    - id: e3p2
+      name: p2
+      description: null
+      phase: wf2p2
+      start_date: 2027/01/11
+      end_date: 2027/01/29
+      operation_task_list:
+      - id: e3p2o1
+        name: Mech
+        description: null
+        operation: wf2p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e3p2o2
+        name: Elec
+        description: null
+        operation: wf2p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e3p3
+      name: p3
+      description: null
+      phase: wf2p3
+      start_date: 2027/01/11
+      end_date: 2027/02/12
+      operation_task_list:
+      - id: e3p3o1
+        name: Check
+        description: null
+        operation: wf2p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e3p3o2
+        name: Adjust
+        description: null
+        operation: wf2p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e3p4
+      name: p4
+      description: null
+      phase: wf2p4
+      start_date: 2027/01/11
+      end_date: 2027/02/22
+      operation_task_list:
+      - id: e3p4o1
+        name: Check
+        description: null
+        operation: wf2p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e4
+    name: SU 1004A
+    description: null
+    workflow: wf1
+    fab: f4
+    phase_task_list:
+    - id: e4p1
+      name: p1
+      description: null
+      phase: wf1p1
+      start_date: 2027/01/12
+      end_date: 2027/02/01
+      operation_task_list:
+      - id: e4p1o1
+        name: Mech
+        description: null
+        operation: wf1p1o1
+        workload_hours: 360
+        color_code: null
+      - id: e4p1o2
+        name: Elec
+        description: null
+        operation: wf1p1o2
+        workload_hours: 80
+        color_code: null
+    - id: e4p2
+      name: p2
+      description: null
+      phase: wf1p2
+      start_date: 2027/01/12
+      end_date: 2027/02/22
+      operation_task_list:
+      - id: e4p2o1
+        name: Mech
+        description: null
+        operation: wf1p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e4p2o2
+        name: Elec
+        description: null
+        operation: wf1p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e4p3
+      name: p3
+      description: null
+      phase: wf1p3
+      start_date: 2027/01/12
+      end_date: 2027/03/08
+      operation_task_list:
+      - id: e4p3o1
+        name: Check
+        description: null
+        operation: wf1p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e4p3o2
+        name: Adjust
+        description: null
+        operation: wf1p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e4p4
+      name: p4
+      description: null
+      phase: wf1p4
+      start_date: 2027/01/12
+      end_date: 2027/03/16
+      operation_task_list:
+      - id: e4p4o1
+        name: Check
+        description: null
+        operation: wf1p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e5
+    name: SU 1005A
+    description: null
+    workflow: wf1
+    fab: f1
+    phase_task_list:
+    - id: e5p1
+      name: p1
+      description: null
+      phase: wf1p1
+      start_date: 2027/01/12
+      end_date: 2027/02/01
+      operation_task_list:
+      - id: e5p1o1
+        name: Mech
+        description: null
+        operation: wf1p1o1
+        workload_hours: 360
+        color_code: null
+      - id: e5p1o2
+        name: Elec
+        description: null
+        operation: wf1p1o2
+        workload_hours: 80
+        color_code: null
+    - id: e5p2
+      name: p2
+      description: null
+      phase: wf1p2
+      start_date: 2027/01/12
+      end_date: 2027/02/22
+      operation_task_list:
+      - id: e5p2o1
+        name: Mech
+        description: null
+        operation: wf1p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e5p2o2
+        name: Elec
+        description: null
+        operation: wf1p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e5p3
+      name: p3
+      description: null
+      phase: wf1p3
+      start_date: 2027/01/12
+      end_date: 2027/03/08
+      operation_task_list:
+      - id: e5p3o1
+        name: Check
+        description: null
+        operation: wf1p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e5p3o2
+        name: Adjust
+        description: null
+        operation: wf1p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e5p4
+      name: p4
+      description: null
+      phase: wf1p4
+      start_date: 2027/01/12
+      end_date: 2027/03/16
+      operation_task_list:
+      - id: e5p4o1
+        name: Check
+        description: null
+        operation: wf1p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e6
+    name: SU 1006A
+    description: null
+    workflow: wf1
+    fab: f6
+    phase_task_list:
+    - id: e6p1
+      name: p1
+      description: null
+      phase: wf1p1
+      start_date: 2027/01/13
+      end_date: 2027/02/02
+      operation_task_list:
+      - id: e6p1o1
+        name: Mech
+        description: null
+        operation: wf1p1o1
+        workload_hours: 360
+        color_code: null
+      - id: e6p1o2
+        name: Elec
+        description: null
+        operation: wf1p1o2
+        workload_hours: 80
+        color_code: null
+    - id: e6p2
+      name: p2
+      description: null
+      phase: wf1p2
+      start_date: 2027/01/13
+      end_date: 2027/02/23
+      operation_task_list:
+      - id: e6p2o1
+        name: Mech
+        description: null
+        operation: wf1p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e6p2o2
+        name: Elec
+        description: null
+        operation: wf1p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e6p3
+      name: p3
+      description: null
+      phase: wf1p3
+      start_date: 2027/01/13
+      end_date: 2027/03/09
+      operation_task_list:
+      - id: e6p3o1
+        name: Check
+        description: null
+        operation: wf1p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e6p3o2
+        name: Adjust
+        description: null
+        operation: wf1p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e6p4
+      name: p4
+      description: null
+      phase: wf1p4
+      start_date: 2027/01/13
+      end_date: 2027/03/17
+      operation_task_list:
+      - id: e6p4o1
+        name: Check
+        description: null
+        operation: wf1p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e7
+    name: SU 1007A
+    description: null
+    workflow: wf2
+    fab: f5
+    phase_task_list:
+    - id: e7p2
+      name: p2
+      description: null
+      phase: wf2p2
+      start_date: 2027/01/13
+      end_date: 2027/02/02
+      operation_task_list:
+      - id: e7p2o1
+        name: Mech
+        description: null
+        operation: wf2p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e7p2o2
+        name: Elec
+        description: null
+        operation: wf2p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e7p3
+      name: p3
+      description: null
+      phase: wf2p3
+      start_date: 2027/01/13
+      end_date: 2027/02/16
+      operation_task_list:
+      - id: e7p3o1
+        name: Check
+        description: null
+        operation: wf2p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e7p3o2
+        name: Adjust
+        description: null
+        operation: wf2p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e7p4
+      name: p4
+      description: null
+      phase: wf2p4
+      start_date: 2027/01/13
+      end_date: 2027/02/24
+      operation_task_list:
+      - id: e7p4o1
+        name: Check
+        description: null
+        operation: wf2p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e8
+    name: SU 1008A
+    description: null
+    workflow: wf2
+    fab: f4
+    phase_task_list:
+    - id: e8p2
+      name: p2
+      description: null
+      phase: wf2p2
+      start_date: 2027/01/13
+      end_date: 2027/02/02
+      operation_task_list:
+      - id: e8p2o1
+        name: Mech
+        description: null
+        operation: wf2p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e8p2o2
+        name: Elec
+        description: null
+        operation: wf2p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e8p3
+      name: p3
+      description: null
+      phase: wf2p3
+      start_date: 2027/01/13
+      end_date: 2027/02/16
+      operation_task_list:
+      - id: e8p3o1
+        name: Check
+        description: null
+        operation: wf2p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e8p3o2
+        name: Adjust
+        description: null
+        operation: wf2p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e8p4
+      name: p4
+      description: null
+      phase: wf2p4
+      start_date: 2027/01/13
+      end_date: 2027/02/24
+      operation_task_list:
+      - id: e8p4o1
+        name: Check
+        description: null
+        operation: wf2p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e9
+    name: SU 1009A
+    description: null
+    workflow: wf1
+    fab: f2
+    phase_task_list:
+    - id: e9p1
+      name: p1
+      description: null
+      phase: wf1p1
+      start_date: 2027/01/14
+      end_date: 2027/02/03
+      operation_task_list:
+      - id: e9p1o1
+        name: Mech
+        description: null
+        operation: wf1p1o1
+        workload_hours: 360
+        color_code: null
+      - id: e9p1o2
+        name: Elec
+        description: null
+        operation: wf1p1o2
+        workload_hours: 80
+        color_code: null
+    - id: e9p2
+      name: p2
+      description: null
+      phase: wf1p2
+      start_date: 2027/01/14
+      end_date: 2027/02/24
+      operation_task_list:
+      - id: e9p2o1
+        name: Mech
+        description: null
+        operation: wf1p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e9p2o2
+        name: Elec
+        description: null
+        operation: wf1p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e9p3
+      name: p3
+      description: null
+      phase: wf1p3
+      start_date: 2027/01/14
+      end_date: 2027/03/10
+      operation_task_list:
+      - id: e9p3o1
+        name: Check
+        description: null
+        operation: wf1p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e9p3o2
+        name: Adjust
+        description: null
+        operation: wf1p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e9p4
+      name: p4
+      description: null
+      phase: wf1p4
+      start_date: 2027/01/14
+      end_date: 2027/03/18
+      operation_task_list:
+      - id: e9p4o1
+        name: Check
+        description: null
+        operation: wf1p4o1
+        workload_hours: 80
+        color_code: null
+  - id: e10
+    name: SU 1010A
+    description: null
+    workflow: wf1
+    fab: f2
+    phase_task_list:
+    - id: e10p1
+      name: p1
+      description: null
+      phase: wf1p1
+      start_date: 2027/01/14
+      end_date: 2027/02/03
+      operation_task_list:
+      - id: e10p1o1
+        name: Mech
+        description: null
+        operation: wf1p1o1
+        workload_hours: 360
+        color_code: null
+      - id: e10p1o2
+        name: Elec
+        description: null
+        operation: wf1p1o2
+        workload_hours: 80
+        color_code: null
+    - id: e10p2
+      name: p2
+      description: null
+      phase: wf1p2
+      start_date: 2027/01/14
+      end_date: 2027/02/24
+      operation_task_list:
+      - id: e10p2o1
+        name: Mech
+        description: null
+        operation: wf1p2o1
+        workload_hours: 360
+        color_code: null
+      - id: e10p2o2
+        name: Elec
+        description: null
+        operation: wf1p2o2
+        workload_hours: 80
+        color_code: null
+    - id: e10p3
+      name: p3
+      description: null
+      phase: wf1p3
+      start_date: 2027/01/14
+      end_date: 2027/03/10
+      operation_task_list:
+      - id: e10p3o1
+        name: Check
+        description: null
+        operation: wf1p3o1
+        workload_hours: 80
+        color_code: null
+      - id: e10p3o2
+        name: Adjust
+        description: null
+        operation: wf1p3o2
+        workload_hours: 160
+        color_code: null
+    - id: e10p4
+      name: p4
+      description: null
+      phase: wf1p4
+      start_date: 2027/01/14
+      end_date: 2027/03/18
+      operation_task_list:
+      - id: e10p4o1
+        name: Check
+        description: null
+        operation: wf1p4o1
+        workload_hours: 80
+        color_code: null
+  misc_task_list:
+  - id: misc_1
+    name: VISA
+    description: null
+    workflow: null
+    region: r_other
+    color_code: f4b183
+  - id: misc_2
+    name: VISA
+    description: null
+    workflow: null
+    region: r_other
+    color_code: f4b183
+  - id: misc_3
+    name: Training
+    description: null
+    workflow: null
+    region: r_other
+    color_code: a9d18e
+  - id: misc_4
+    name: Training
+    description: null
+    workflow: null
+    region: r_other
+    color_code: a9d18e
+  - id: misc_5
+    name: Site visit
+    description: null
+    workflow: null
+    region: r3
+    color_code: 9dc3e6
+  assignment_list:
+  - worker: w31
+    operation_task: misc_1
+    start_date: 2027/02/10
+    end_date: 2027/02/10
+    work_date_list:
+    - date: 2027/02/10
+      hour: 8
+    plan_flexibility: Fixed
+    description: null
+  - worker: w66
+    operation_task: misc_2
+    start_date: 2027/02/02
+    end_date: 2027/02/02
+    work_date_list:
+    - date: 2027/02/02
+      hour: 8
+    plan_flexibility: Fixed
+    description: null
+  - worker: w11
+    operation_task: misc_3
+    start_date: 2027/02/09
+    end_date: 2027/02/10
+    work_date_list:
+    - date: 2027/02/09
+      hour: 8
+    - date: 2027/02/10
+      hour: 8
+    plan_flexibility: Fixed
+    description: null
+  - worker: w59
+    operation_task: misc_4
+    start_date: 2027/02/17
+    end_date: 2027/02/18
+    work_date_list:
+    - date: 2027/02/17
+      hour: 8
+    - date: 2027/02/18
+      hour: 8
+    plan_flexibility: Fixed
+    description: null
+  - worker: w19
+    operation_task: misc_5
+    start_date: 2027/02/23
+    end_date: 2027/02/25
+    work_date_list:
+    - date: 2027/02/23
+      hour: 8
+    - date: 2027/02/24
+      hour: 8
+    - date: 2027/02/25
+      hour: 8
+    plan_flexibility: Fixed
+    description: null
+  - worker: w3
+    operation_task: e1p2o1
+    start_date: 2027/01/11
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w1
+    operation_task: e1p2o1
+    start_date: 2027/01/11
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w38
+    operation_task: e1p2o1
+    start_date: 2027/01/11
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w37
+    operation_task: e1p2o1
+    start_date: 2027/01/11
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w48
+    operation_task: e1p2o2
+    start_date: 2027/01/11
+    end_date: 2027/01/20
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w64
+    operation_task: e1p3o1
+    start_date: 2027/01/25
+    end_date: 2027/02/03
+    work_date_list:
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w50
+    operation_task: e1p3o2
+    start_date: 2027/01/25
+    end_date: 2027/02/03
+    work_date_list:
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w57
+    operation_task: e1p3o2
+    start_date: 2027/01/25
+    end_date: 2027/02/03
+    work_date_list:
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w66
+    operation_task: e1p4o1
+    start_date: 2027/02/08
+    end_date: 2027/02/11
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w63
+    operation_task: e1p4o1
+    start_date: 2027/02/08
+    end_date: 2027/02/11
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w20
+    operation_task: e2p1o1
+    start_date: 2027/01/11
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w12
+    operation_task: e2p1o1
+    start_date: 2027/01/11
+    end_date: 2027/01/19
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w17
+    operation_task: e2p1o1
+    start_date: 2027/01/11
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w5
+    operation_task: e2p1o1
+    start_date: 2027/01/11
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w44
+    operation_task: e2p1o2
+    start_date: 2027/01/11
+    end_date: 2027/01/20
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w2
+    operation_task: e2p2o1
+    start_date: 2027/02/01
+    end_date: 2027/02/11
+    work_date_list:
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w19
+    operation_task: e2p2o1
+    start_date: 2027/02/01
+    end_date: 2027/02/11
+    work_date_list:
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w18
+    operation_task: e2p2o1
+    start_date: 2027/02/01
+    end_date: 2027/02/11
+    work_date_list:
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w27
+    operation_task: e2p2o1
+    start_date: 2027/02/01
+    end_date: 2027/02/11
+    work_date_list:
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w42
+    operation_task: e2p2o2
+    start_date: 2027/02/08
+    end_date: 2027/02/17
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w69
+    operation_task: e2p3o1
+    start_date: 2027/02/22
+    end_date: 2027/03/03
+    work_date_list:
+    - date: 2027/02/22
+      hour: 10
+    - date: 2027/02/23
+      hour: 10
+    - date: 2027/02/24
+      hour: 10
+    - date: 2027/02/25
+      hour: 10
+    - date: 2027/02/26
+      hour: 10
+    - date: 2027/03/01
+      hour: 10
+    - date: 2027/03/02
+      hour: 10
+    - date: 2027/03/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w49
+    operation_task: e2p3o2
+    start_date: 2027/02/22
+    end_date: 2027/03/03
+    work_date_list:
+    - date: 2027/02/22
+      hour: 10
+    - date: 2027/02/23
+      hour: 10
+    - date: 2027/02/24
+      hour: 10
+    - date: 2027/02/25
+      hour: 10
+    - date: 2027/02/26
+      hour: 10
+    - date: 2027/03/01
+      hour: 10
+    - date: 2027/03/02
+      hour: 10
+    - date: 2027/03/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w56
+    operation_task: e2p3o2
+    start_date: 2027/02/22
+    end_date: 2027/03/03
+    work_date_list:
+    - date: 2027/02/22
+      hour: 10
+    - date: 2027/02/23
+      hour: 10
+    - date: 2027/02/24
+      hour: 10
+    - date: 2027/02/25
+      hour: 10
+    - date: 2027/02/26
+      hour: 10
+    - date: 2027/03/01
+      hour: 10
+    - date: 2027/03/02
+      hour: 10
+    - date: 2027/03/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w67
+    operation_task: e2p4o1
+    start_date: 2027/03/09
+    end_date: 2027/03/12
+    work_date_list:
+    - date: 2027/03/09
+      hour: 10
+    - date: 2027/03/10
+      hour: 10
+    - date: 2027/03/11
+      hour: 10
+    - date: 2027/03/12
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w61
+    operation_task: e2p4o1
+    start_date: 2027/03/09
+    end_date: 2027/03/12
+    work_date_list:
+    - date: 2027/03/09
+      hour: 10
+    - date: 2027/03/10
+      hour: 10
+    - date: 2027/03/11
+      hour: 10
+    - date: 2027/03/12
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w31
+    operation_task: e3p2o1
+    start_date: 2027/01/11
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w8
+    operation_task: e3p2o1
+    start_date: 2027/01/11
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w13
+    operation_task: e3p2o1
+    start_date: 2027/01/11
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w28
+    operation_task: e3p2o1
+    start_date: 2027/01/11
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w47
+    operation_task: e3p2o2
+    start_date: 2027/01/11
+    end_date: 2027/01/20
+    work_date_list:
+    - date: 2027/01/11
+      hour: 10
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w68
+    operation_task: e3p3o1
+    start_date: 2027/01/25
+    end_date: 2027/02/03
+    work_date_list:
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w58
+    operation_task: e3p3o2
+    start_date: 2027/01/25
+    end_date: 2027/02/03
+    work_date_list:
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w51
+    operation_task: e3p3o2
+    start_date: 2027/01/25
+    end_date: 2027/02/03
+    work_date_list:
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w61
+    operation_task: e3p4o1
+    start_date: 2027/02/08
+    end_date: 2027/02/12
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w71
+    operation_task: e3p4o1
+    start_date: 2027/02/08
+    end_date: 2027/02/12
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w32
+    operation_task: e4p1o1
+    start_date: 2027/01/12
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w30
+    operation_task: e4p1o1
+    start_date: 2027/01/12
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w24
+    operation_task: e4p1o1
+    start_date: 2027/01/12
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w36
+    operation_task: e4p1o1
+    start_date: 2027/01/12
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w41
+    operation_task: e4p1o2
+    start_date: 2027/01/12
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w28
+    operation_task: e4p2o1
+    start_date: 2027/01/26
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w34
+    operation_task: e4p2o1
+    start_date: 2027/01/26
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w1
+    operation_task: e4p2o1
+    start_date: 2027/01/26
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w11
+    operation_task: e4p2o1
+    start_date: 2027/01/26
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w14
+    operation_task: e4p2o2
+    start_date: 2027/01/27
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w65
+    operation_task: e4p3o1
+    start_date: 2027/02/08
+    end_date: 2027/02/17
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w58
+    operation_task: e4p3o2
+    start_date: 2027/02/08
+    end_date: 2027/02/17
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w7
+    operation_task: e4p3o2
+    start_date: 2027/02/08
+    end_date: 2027/02/17
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w61
+    operation_task: e4p4o1
+    start_date: 2027/02/19
+    end_date: 2027/02/24
+    work_date_list:
+    - date: 2027/02/19
+      hour: 10
+    - date: 2027/02/22
+      hour: 10
+    - date: 2027/02/23
+      hour: 10
+    - date: 2027/02/24
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w67
+    operation_task: e4p4o1
+    start_date: 2027/02/19
+    end_date: 2027/02/24
+    work_date_list:
+    - date: 2027/02/19
+      hour: 10
+    - date: 2027/02/22
+      hour: 10
+    - date: 2027/02/23
+      hour: 10
+    - date: 2027/02/24
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w29
+    operation_task: e5p1o1
+    start_date: 2027/01/12
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w72
+    operation_task: e5p1o1
+    start_date: 2027/01/12
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w2
+    operation_task: e5p1o1
+    start_date: 2027/01/12
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w22
+    operation_task: e5p1o1
+    start_date: 2027/01/12
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w46
+    operation_task: e5p1o2
+    start_date: 2027/01/12
+    end_date: 2027/01/21
+    work_date_list:
+    - date: 2027/01/12
+      hour: 10
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w38
+    operation_task: e5p2o1
+    start_date: 2027/01/25
+    end_date: 2027/02/04
+    work_date_list:
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w3
+    operation_task: e5p2o1
+    start_date: 2027/01/25
+    end_date: 2027/02/04
+    work_date_list:
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w29
+    operation_task: e5p2o1
+    start_date: 2027/01/25
+    end_date: 2027/02/04
+    work_date_list:
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w17
+    operation_task: e5p2o1
+    start_date: 2027/01/25
+    end_date: 2027/02/04
+    work_date_list:
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w45
+    operation_task: e5p2o2
+    start_date: 2027/01/25
+    end_date: 2027/02/04
+    work_date_list:
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w70
+    operation_task: e5p3o1
+    start_date: 2027/02/05
+    end_date: 2027/02/16
+    work_date_list:
+    - date: 2027/02/05
+      hour: 10
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w60
+    operation_task: e5p3o2
+    start_date: 2027/02/05
+    end_date: 2027/02/16
+    work_date_list:
+    - date: 2027/02/05
+      hour: 10
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w50
+    operation_task: e5p3o2
+    start_date: 2027/02/05
+    end_date: 2027/02/16
+    work_date_list:
+    - date: 2027/02/05
+      hour: 10
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w62
+    operation_task: e5p4o1
+    start_date: 2027/02/24
+    end_date: 2027/03/01
+    work_date_list:
+    - date: 2027/02/24
+      hour: 10
+    - date: 2027/02/25
+      hour: 10
+    - date: 2027/02/26
+      hour: 10
+    - date: 2027/03/01
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w66
+    operation_task: e5p4o1
+    start_date: 2027/02/24
+    end_date: 2027/03/01
+    work_date_list:
+    - date: 2027/02/24
+      hour: 10
+    - date: 2027/02/25
+      hour: 10
+    - date: 2027/02/26
+      hour: 10
+    - date: 2027/03/01
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w15
+    operation_task: e6p1o1
+    start_date: 2027/01/13
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w35
+    operation_task: e6p1o1
+    start_date: 2027/01/13
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w25
+    operation_task: e6p1o1
+    start_date: 2027/01/13
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w23
+    operation_task: e6p1o1
+    start_date: 2027/01/13
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w42
+    operation_task: e6p1o2
+    start_date: 2027/01/13
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w35
+    operation_task: e6p2o1
+    start_date: 2027/01/26
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w13
+    operation_task: e6p2o1
+    start_date: 2027/01/26
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w62
+    operation_task: e6p2o1
+    start_date: 2027/01/26
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w15
+    operation_task: e6p2o1
+    start_date: 2027/01/26
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w42
+    operation_task: e6p2o2
+    start_date: 2027/01/26
+    end_date: 2027/02/04
+    work_date_list:
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w69
+    operation_task: e6p3o1
+    start_date: 2027/02/08
+    end_date: 2027/02/17
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w56
+    operation_task: e6p3o2
+    start_date: 2027/02/08
+    end_date: 2027/02/17
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w49
+    operation_task: e6p3o2
+    start_date: 2027/02/08
+    end_date: 2027/02/17
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w63
+    operation_task: e6p4o1
+    start_date: 2027/02/22
+    end_date: 2027/03/04
+    work_date_list:
+    - date: 2027/02/22
+      hour: 10
+    - date: 2027/02/23
+      hour: 10
+    - date: 2027/02/24
+      hour: 10
+    - date: 2027/02/25
+      hour: 10
+    - date: 2027/02/26
+      hour: 10
+    - date: 2027/03/01
+      hour: 10
+    - date: 2027/03/03
+      hour: 10
+    - date: 2027/03/04
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w65
+    operation_task: e7p2o1
+    start_date: 2027/01/13
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w18
+    operation_task: e7p2o1
+    start_date: 2027/01/13
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w4
+    operation_task: e7p2o1
+    start_date: 2027/01/13
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w39
+    operation_task: e7p2o1
+    start_date: 2027/01/13
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w45
+    operation_task: e7p2o2
+    start_date: 2027/01/13
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w63
+    operation_task: e7p3o1
+    start_date: 2027/01/26
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w52
+    operation_task: e7p3o2
+    start_date: 2027/01/27
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w54
+    operation_task: e7p3o2
+    start_date: 2027/01/27
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w62
+    operation_task: e7p4o1
+    start_date: 2027/02/09
+    end_date: 2027/02/15
+    work_date_list:
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w68
+    operation_task: e7p4o1
+    start_date: 2027/02/09
+    end_date: 2027/02/15
+    work_date_list:
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w11
+    operation_task: e8p2o1
+    start_date: 2027/01/13
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w6
+    operation_task: e8p2o1
+    start_date: 2027/01/13
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w14
+    operation_task: e8p2o1
+    start_date: 2027/01/13
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w34
+    operation_task: e8p2o1
+    start_date: 2027/01/13
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w43
+    operation_task: e8p2o2
+    start_date: 2027/01/13
+    end_date: 2027/01/22
+    work_date_list:
+    - date: 2027/01/13
+      hour: 10
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w61
+    operation_task: e8p3o1
+    start_date: 2027/01/26
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w53
+    operation_task: e8p3o2
+    start_date: 2027/01/27
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w59
+    operation_task: e8p3o2
+    start_date: 2027/01/27
+    end_date: 2027/02/05
+    work_date_list:
+    - date: 2027/01/27
+      hour: 10
+    - date: 2027/01/28
+      hour: 10
+    - date: 2027/01/29
+      hour: 10
+    - date: 2027/02/01
+      hour: 10
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w66
+    operation_task: e8p4o1
+    start_date: 2027/02/15
+    end_date: 2027/02/18
+    work_date_list:
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    - date: 2027/02/18
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w63
+    operation_task: e8p4o1
+    start_date: 2027/02/15
+    end_date: 2027/02/18
+    work_date_list:
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    - date: 2027/02/18
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w16
+    operation_task: e9p1o1
+    start_date: 2027/01/18
+    end_date: 2027/01/27
+    work_date_list:
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w26
+    operation_task: e9p1o1
+    start_date: 2027/01/14
+    end_date: 2027/01/27
+    work_date_list:
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w33
+    operation_task: e9p1o1
+    start_date: 2027/01/14
+    end_date: 2027/01/27
+    work_date_list:
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w9
+    operation_task: e9p1o1
+    start_date: 2027/01/14
+    end_date: 2027/01/27
+    work_date_list:
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    - date: 2027/01/27
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w40
+    operation_task: e9p1o2
+    start_date: 2027/01/14
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w37
+    operation_task: e9p2o1
+    start_date: 2027/02/08
+    end_date: 2027/02/18
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    - date: 2027/02/18
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w36
+    operation_task: e9p2o1
+    start_date: 2027/02/08
+    end_date: 2027/02/18
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    - date: 2027/02/18
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w3
+    operation_task: e9p2o1
+    start_date: 2027/02/08
+    end_date: 2027/02/18
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    - date: 2027/02/18
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w17
+    operation_task: e9p2o1
+    start_date: 2027/02/08
+    end_date: 2027/02/18
+    work_date_list:
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    - date: 2027/02/18
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w45
+    operation_task: e9p2o2
+    start_date: 2027/02/09
+    end_date: 2027/02/18
+    work_date_list:
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    - date: 2027/02/15
+      hour: 10
+    - date: 2027/02/16
+      hour: 10
+    - date: 2027/02/17
+      hour: 10
+    - date: 2027/02/18
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w70
+    operation_task: e9p3o1
+    start_date: 2027/02/22
+    end_date: 2027/03/03
+    work_date_list:
+    - date: 2027/02/22
+      hour: 10
+    - date: 2027/02/23
+      hour: 10
+    - date: 2027/02/24
+      hour: 10
+    - date: 2027/02/25
+      hour: 10
+    - date: 2027/02/26
+      hour: 10
+    - date: 2027/03/01
+      hour: 10
+    - date: 2027/03/02
+      hour: 10
+    - date: 2027/03/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w51
+    operation_task: e9p3o2
+    start_date: 2027/02/22
+    end_date: 2027/03/03
+    work_date_list:
+    - date: 2027/02/22
+      hour: 10
+    - date: 2027/02/23
+      hour: 10
+    - date: 2027/02/24
+      hour: 10
+    - date: 2027/02/25
+      hour: 10
+    - date: 2027/02/26
+      hour: 10
+    - date: 2027/03/01
+      hour: 10
+    - date: 2027/03/02
+      hour: 10
+    - date: 2027/03/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w60
+    operation_task: e9p3o2
+    start_date: 2027/02/22
+    end_date: 2027/03/03
+    work_date_list:
+    - date: 2027/02/22
+      hour: 10
+    - date: 2027/02/23
+      hour: 10
+    - date: 2027/02/24
+      hour: 10
+    - date: 2027/02/25
+      hour: 10
+    - date: 2027/02/26
+      hour: 10
+    - date: 2027/03/01
+      hour: 10
+    - date: 2027/03/02
+      hour: 10
+    - date: 2027/03/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w63
+    operation_task: e9p4o1
+    start_date: 2027/03/08
+    end_date: 2027/03/17
+    work_date_list:
+    - date: 2027/03/08
+      hour: 10
+    - date: 2027/03/09
+      hour: 10
+    - date: 2027/03/10
+      hour: 10
+    - date: 2027/03/11
+      hour: 10
+    - date: 2027/03/12
+      hour: 10
+    - date: 2027/03/15
+      hour: 10
+    - date: 2027/03/16
+      hour: 10
+    - date: 2027/03/17
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w27
+    operation_task: e10p1o1
+    start_date: 2027/01/14
+    end_date: 2027/01/26
+    work_date_list:
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w19
+    operation_task: e10p1o1
+    start_date: 2027/01/14
+    end_date: 2027/01/26
+    work_date_list:
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w7
+    operation_task: e10p1o1
+    start_date: 2027/01/14
+    end_date: 2027/01/26
+    work_date_list:
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w21
+    operation_task: e10p1o1
+    start_date: 2027/01/14
+    end_date: 2027/01/26
+    work_date_list:
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    - date: 2027/01/26
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w52
+    operation_task: e10p1o2
+    start_date: 2027/01/14
+    end_date: 2027/01/25
+    work_date_list:
+    - date: 2027/01/14
+      hour: 10
+    - date: 2027/01/15
+      hour: 10
+    - date: 2027/01/18
+      hour: 10
+    - date: 2027/01/19
+      hour: 10
+    - date: 2027/01/20
+      hour: 10
+    - date: 2027/01/21
+      hour: 10
+    - date: 2027/01/22
+      hour: 10
+    - date: 2027/01/25
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w25
+    operation_task: e10p2o1
+    start_date: 2027/02/02
+    end_date: 2027/02/12
+    work_date_list:
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w33
+    operation_task: e10p2o1
+    start_date: 2027/02/02
+    end_date: 2027/02/12
+    work_date_list:
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w4
+    operation_task: e10p2o1
+    start_date: 2027/02/02
+    end_date: 2027/02/12
+    work_date_list:
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w9
+    operation_task: e10p2o1
+    start_date: 2027/02/02
+    end_date: 2027/02/12
+    work_date_list:
+    - date: 2027/02/02
+      hour: 10
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w12
+    operation_task: e10p2o2
+    start_date: 2027/02/03
+    end_date: 2027/02/12
+    work_date_list:
+    - date: 2027/02/03
+      hour: 10
+    - date: 2027/02/04
+      hour: 10
+    - date: 2027/02/05
+      hour: 10
+    - date: 2027/02/08
+      hour: 10
+    - date: 2027/02/09
+      hour: 10
+    - date: 2027/02/10
+      hour: 10
+    - date: 2027/02/11
+      hour: 10
+    - date: 2027/02/12
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w64
+    operation_task: e10p3o1
+    start_date: 2027/02/22
+    end_date: 2027/03/03
+    work_date_list:
+    - date: 2027/02/22
+      hour: 10
+    - date: 2027/02/23
+      hour: 10
+    - date: 2027/02/24
+      hour: 10
+    - date: 2027/02/25
+      hour: 10
+    - date: 2027/02/26
+      hour: 10
+    - date: 2027/03/01
+      hour: 10
+    - date: 2027/03/02
+      hour: 10
+    - date: 2027/03/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w47
+    operation_task: e10p3o2
+    start_date: 2027/02/22
+    end_date: 2027/03/03
+    work_date_list:
+    - date: 2027/02/22
+      hour: 10
+    - date: 2027/02/23
+      hour: 10
+    - date: 2027/02/24
+      hour: 10
+    - date: 2027/02/25
+      hour: 10
+    - date: 2027/02/26
+      hour: 10
+    - date: 2027/03/01
+      hour: 10
+    - date: 2027/03/02
+      hour: 10
+    - date: 2027/03/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w50
+    operation_task: e10p3o2
+    start_date: 2027/02/22
+    end_date: 2027/03/03
+    work_date_list:
+    - date: 2027/02/22
+      hour: 10
+    - date: 2027/02/23
+      hour: 10
+    - date: 2027/02/24
+      hour: 10
+    - date: 2027/02/25
+      hour: 10
+    - date: 2027/02/26
+      hour: 10
+    - date: 2027/03/01
+      hour: 10
+    - date: 2027/03/02
+      hour: 10
+    - date: 2027/03/03
+      hour: 10
+    plan_flexibility: Flexible
+  - worker: w62
+    operation_task: e10p4o1
+    start_date: 2027/03/04
+    end_date: 2027/03/15
+    work_date_list:
+    - date: 2027/03/04
+      hour: 10
+    - date: 2027/03/05
+      hour: 10
+    - date: 2027/03/08
+      hour: 10
+    - date: 2027/03/09
+      hour: 10
+    - date: 2027/03/10
+      hour: 10
+    - date: 2027/03/11
+      hour: 10
+    - date: 2027/03/12
+      hour: 10
+    - date: 2027/03/15
+      hour: 10
+    plan_flexibility: Flexible
+  trip_list:
+  - worker: w1
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/01/23
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/01/25
+      end_date: 2027/02/06
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w11
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/02/06
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w12
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/01/20
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/02
+      end_date: 2027/02/13
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w13
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/01/23
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/01/25
+      end_date: 2027/02/06
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w14
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/02/06
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w15
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/02/06
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w16
+    trips:
+    - start_date: 2027/01/17
+      end_date: 2027/01/28
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w17
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/01/23
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/01/24
+      end_date: 2027/02/05
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/07
+      end_date: 2027/02/19
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w18
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/01/26
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/01/31
+      end_date: 2027/02/12
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w19
+    trips:
+    - start_date: 2027/01/13
+      end_date: 2027/01/27
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/01/31
+      end_date: 2027/02/12
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/22
+      end_date: 2027/02/26
+      region: r3
+      plan_flexibility: Fixed
+      description: null
+  - worker: w2
+    trips:
+    - start_date: 2027/01/11
+      end_date: 2027/01/23
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/01/31
+      end_date: 2027/02/12
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w20
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/01/23
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w21
+    trips:
+    - start_date: 2027/01/13
+      end_date: 2027/01/27
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w22
+    trips:
+    - start_date: 2027/01/11
+      end_date: 2027/01/23
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w23
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/01/26
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w24
+    trips:
+    - start_date: 2027/01/11
+      end_date: 2027/01/23
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w25
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/01/26
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/01
+      end_date: 2027/02/13
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w26
+    trips:
+    - start_date: 2027/01/13
+      end_date: 2027/01/28
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w27
+    trips:
+    - start_date: 2027/01/13
+      end_date: 2027/01/27
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/01/31
+      end_date: 2027/02/12
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w28
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/01/23
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/01/25
+      end_date: 2027/02/06
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w29
+    trips:
+    - start_date: 2027/01/11
+      end_date: 2027/02/05
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w3
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/02/05
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/07
+      end_date: 2027/02/19
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w30
+    trips:
+    - start_date: 2027/01/11
+      end_date: 2027/01/23
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w31
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/01/23
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w32
+    trips:
+    - start_date: 2027/01/11
+      end_date: 2027/01/23
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w33
+    trips:
+    - start_date: 2027/01/13
+      end_date: 2027/01/15
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/01/17
+      end_date: 2027/01/28
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/01
+      end_date: 2027/02/13
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w34
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/02/06
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w35
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/02/06
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w36
+    trips:
+    - start_date: 2027/01/11
+      end_date: 2027/01/23
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/07
+      end_date: 2027/02/19
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w37
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/01/23
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/07
+      end_date: 2027/02/19
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w38
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/02/05
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w39
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/01/26
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w4
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/01/26
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/01
+      end_date: 2027/02/13
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w40
+    trips:
+    - start_date: 2027/01/13
+      end_date: 2027/01/26
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w41
+    trips:
+    - start_date: 2027/01/11
+      end_date: 2027/01/23
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w42
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/02/05
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/07
+      end_date: 2027/02/18
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w43
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/01/23
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w44
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/01/21
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w45
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/01/23
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/01/24
+      end_date: 2027/02/05
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/08
+      end_date: 2027/02/19
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w46
+    trips:
+    - start_date: 2027/01/11
+      end_date: 2027/01/22
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w47
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/01/21
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/21
+      end_date: 2027/03/04
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w48
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/01/21
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w49
+    trips:
+    - start_date: 2027/02/07
+      end_date: 2027/02/18
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/21
+      end_date: 2027/03/04
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w5
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/01/23
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w50
+    trips:
+    - start_date: 2027/01/24
+      end_date: 2027/02/17
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/21
+      end_date: 2027/03/04
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w51
+    trips:
+    - start_date: 2027/01/24
+      end_date: 2027/02/04
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/21
+      end_date: 2027/03/04
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w52
+    trips:
+    - start_date: 2027/01/13
+      end_date: 2027/01/26
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/01/26
+      end_date: 2027/02/06
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w53
+    trips:
+    - start_date: 2027/01/26
+      end_date: 2027/02/06
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w54
+    trips:
+    - start_date: 2027/01/26
+      end_date: 2027/02/06
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w56
+    trips:
+    - start_date: 2027/02/07
+      end_date: 2027/02/18
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/21
+      end_date: 2027/03/04
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w57
+    trips:
+    - start_date: 2027/01/24
+      end_date: 2027/02/04
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w58
+    trips:
+    - start_date: 2027/01/24
+      end_date: 2027/02/04
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/07
+      end_date: 2027/02/18
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w59
+    trips:
+    - start_date: 2027/01/26
+      end_date: 2027/02/06
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w6
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/01/26
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w60
+    trips:
+    - start_date: 2027/02/04
+      end_date: 2027/02/17
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/21
+      end_date: 2027/03/04
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w61
+    trips:
+    - start_date: 2027/01/25
+      end_date: 2027/02/13
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/18
+      end_date: 2027/02/25
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/03/08
+      end_date: 2027/03/13
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w62
+    trips:
+    - start_date: 2027/01/25
+      end_date: 2027/02/06
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/08
+      end_date: 2027/02/16
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/23
+      end_date: 2027/03/16
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w63
+    trips:
+    - start_date: 2027/01/25
+      end_date: 2027/02/06
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/07
+      end_date: 2027/02/12
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/14
+      end_date: 2027/02/19
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/21
+      end_date: 2027/03/05
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/03/07
+      end_date: 2027/03/18
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w64
+    trips:
+    - start_date: 2027/01/24
+      end_date: 2027/02/04
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/21
+      end_date: 2027/03/04
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w65
+    trips:
+    - start_date: 2027/01/12
+      end_date: 2027/01/26
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/07
+      end_date: 2027/02/18
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w66
+    trips:
+    - start_date: 2027/02/07
+      end_date: 2027/02/12
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/14
+      end_date: 2027/02/19
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/23
+      end_date: 2027/03/02
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w67
+    trips:
+    - start_date: 2027/02/18
+      end_date: 2027/02/25
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/03/08
+      end_date: 2027/03/13
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w68
+    trips:
+    - start_date: 2027/01/24
+      end_date: 2027/02/04
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/08
+      end_date: 2027/02/16
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w69
+    trips:
+    - start_date: 2027/02/07
+      end_date: 2027/02/18
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/21
+      end_date: 2027/03/04
+      region: r3
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w7
+    trips:
+    - start_date: 2027/01/13
+      end_date: 2027/01/27
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/07
+      end_date: 2027/02/18
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w70
+    trips:
+    - start_date: 2027/02/04
+      end_date: 2027/02/17
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/21
+      end_date: 2027/03/04
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w71
+    trips:
+    - start_date: 2027/02/07
+      end_date: 2027/02/13
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w72
+    trips:
+    - start_date: 2027/01/11
+      end_date: 2027/01/23
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w8
+    trips:
+    - start_date: 2027/01/10
+      end_date: 2027/01/23
+      region: r2
+      plan_flexibility: Flexible
+      description: ''
+  - worker: w9
+    trips:
+    - start_date: 2027/01/13
+      end_date: 2027/01/28
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+    - start_date: 2027/02/01
+      end_date: 2027/02/13
+      region: r1
+      plan_flexibility: Flexible
+      description: ''
+  solver_version: timefold-scheduler 0.1.0 (timefold-solver 2.7.1)

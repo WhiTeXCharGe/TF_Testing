@@ -48,7 +48,7 @@ For a yellow row (the macro colours a row yellow when its data differs from the 
 For every valid white row:
 1. The customer, fab and region are found or added in the EnvConfig (matched by name; the same fab name under another customer is another fab). The region is the column `エリア` of the seiban list (older workbooks: `Region`). An empty one is taken from `搬入先テーブル` (its `Area` column; older workbooks: `Region`). A new region gets Sunday off (`unavailable_dates`, weekly `sun`).
 2. The process template (`工程選択`) is matched to a workflow with the same operations and minimum / maximum workers. If there is none, a new workflow `wf<n>` (`wf<n>p<P>`, `wf<n>p<P>o<K>`) is created and the workers get skills for its operations (the highest level of the operations with the same work name).
-3. One workflow task is added with the next free id `e<n>`: a phase task per process of the template (start and end date from the row) and an operation task per work (man-hours from the template).
+3. One workflow task is added with the next free id `e<n>`: a phase task per process of the template (every phase starts on the first process's start date, so a later one can begin as soon as the one before is finished; each keeps its own end date from the row) and an operation task per work (man-hours from the template).
 
 A white row is skipped, and nothing is created for it, when its seiban is not a module code, the template is missing or unusable, a process of the template has no start or end date (or the end is before the start), or the seiban already is a workflow task of the Schedule. A seiban on rows of two different colours (white, pink, yellow) is skipped on all of them.
 
